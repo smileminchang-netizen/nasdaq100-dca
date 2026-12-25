@@ -67,6 +67,120 @@ def _compute_rsi(close: pd.Series, period: int = 14) -> Optional[float]:
     return round(100.0 - (100.0 / (1.0 + rs)), 2)
 
 
+def _compute_1y_dca_backtest(closes_3y: pd.Series) -> Dict[str, float]:
+    """Compare Fixed Monthly DCA (1.0x) vs Smart Signal DCA (0.5x~2.0x + cash reserve) over last 12 months."""
+    if closes_3y is None or len(closes_3y) < 260:
+        return {}
+    try:
+        # 12 monthly buy checkpoints over the last ~252 trading days
+        total_len = len(closes_3y)
+        start_idx = max(120, total_len - 252)
+        step = max(1, (total_len - 1 - start_idx) // 11)
+        buy_indices = [min(total_len - 1, start_idx + i * step) for i in range(12)]
+        final_price = float(closes_3y.iloc[-1])
+        if final_price <= 0:
+            return {}
+
+        monthly_budget = 1000.0
+        fixed_shares = 0.0
+        fixed_invested = 0.0
+
+        smart_shares = 0.0
+        smart_invested = 0.0
+        reserve = 0.0
+
+        for idx in buy_indices:
+            px = float(closes_3y.iloc[idx])
+            if px <= 0:
+                continue
+            # Fixed 1.0x DCA
+            fixed_shares += monthly_budget / px
+            fixed_invested += monthly_budget
+
+            # Historical signal at checkpoint: trailing 52w drawdown + RSI(14)
+            win = closes_3y.iloc[max(0, idx - 252) : idx + 1]
+            hi = float(win.max()) if len(win) else px
+            dd = (px - hi) / hi if hi > 0 else 0.0
+            rsi = _compute_rsi(win.tail(40), 14) or 50.0
+
+            # Smart multiplier mirroring our DCA rules (buy more on fear/pullback, save cash on overheated highs)
+            if dd <= -0.20 and rsi <= 42:
+                mult = 2.0
+            elif dd <= -0.10 or rsi <= 38:
+                mult = 1.5
+            elif dd > -0.02 and rsi >= 65:
+                mult = 0.5
+            else:
+                mult = 1.0
+
+            desired = monthly_budget * mult
+            avail = monthly_budget + reserve
+            spend = min(desired, avail)
+            reserve = max(0.0, avail - spend)
+            smart_shares += spend / px
+            smart_invested += spend
+
+        # Total portfolio value includes any unspent cash reserve for fair comparison
+        fixed_val = fixed_shares * final_price
+        smart_val = smart_shares * final_price + reserve
+        total_cash_committed = monthly_budget * len(buy_indices)
+
+        fixed_ret = ((fixed_val - fixed_invested) / fixed_invested) * 100.0 if fixed_invested > 0 else 0.0
+        smart_ret = ((smart_val - total_cash_committed) / total_cash_committed) * 100.0 if total_cash_committed > 0 else 0.0
+
+        fixed_avg = fixed_invested / fixed_shares if fixed_shares > 0 else final_price
+        smart_avg = smart_invested / smart_shares if smart_shares > 0 else final_price
+        avg_cost_diff = ((smart_avg - fixed_avg) / fixed_avg) * 100.0 if fixed_avg > 0 else 0.0
+
+        return {
+            "fixed_dca_return_pct": round(fixed_ret, 1),
+            "smart_dca_return_pct": round(smart_ret, 1),
+            "alpha_pct": round(smart_ret - fixed_ret, 1),
+            "avg_cost_diff_pct": round(avg_cost_diff, 2),
+        }
+    except Exception:
+        return {}
+
+
+def _fetch_insider_summary(tk: yf.Ticker) -> Tuple[int, int, str]:
+    """Count insider buy vs sell transactions over the last 6 months (Stocksera style)."""
+    buys = 0
+    sells = 0
+    try:
+        df = tk.insider_transactions
+        if df is None or df.empty:
+            return 0, 0, "중립"
+        cutoff = pd.Timestamp.now() - pd.Timedelta(days=185)
+        for _, row in df.head(40).iterrows():
+            dt_val = row.get("Start Date")
+            if dt_val is not None:
+                try:
+                    dt = pd.Timestamp(dt_val).tz_localize(None)
+                    if dt < cutoff:
+                        continue
+                except Exception:
+                    pass
+            txt = str(row.get("Text") or row.get("Transaction") or "").lower()
+            if "purchase" in txt or "buy" in txt:
+                buys += 1
+            elif "sale" in txt or "sell" in txt:
+                sells += 1
+    except Exception:
+        return 0, 0, "중립"
+
+    if buys > 0 and buys >= sells:
+        sig = "내부자 매수 우위"
+    elif buys > 0:
+        sig = "매수·매도 혼재"
+    elif sells >= 5:
+        sig = "내부자 매도 집중"
+    elif sells > 0:
+        sig = "일부 차익 실현"
+    else:
+        sig = "중립"
+    return buys, sells, sig
+
+
 def _fetch_cnn_fear_greed() -> Optional[float]:
     url = "https://production.dataviz.cnn.io/index/fearandgreed/graphdata"
     try:
@@ -412,6 +526,13 @@ def _fetch_single_stock(ticker: str) -> Optional[Tuple[StockMetrics, float]]:
         except Exception:
             pass
 
+        short_pct = _safe_float(info.get("shortPercentOfFloat"))
+        if short_pct is not None:
+            short_pct = round(short_pct * 100.0 if short_pct < 1.0 else short_pct, 2)
+
+        in_buys, in_sells, in_sig = _fetch_insider_summary(tk)
+        bt_1y = _compute_1y_dca_backtest(hist_3y["Close"].dropna())
+
         metrics = StockMetrics(
             ticker=ticker,
             name=name,
@@ -447,6 +568,11 @@ def _fetch_single_stock(ticker: str) -> Optional[Tuple[StockMetrics, float]]:
             dividend_yield_pct=div_yield_pct,
             earnings_date=earnings_date_str,
             sparkline_1y=sparkline_1y,
+            short_pct_float=short_pct,
+            insider_buys_6m=in_buys,
+            insider_sells_6m=in_sells,
+            insider_signal=in_sig,
+            backtest_1y=bt_1y,
         )
         return metrics, avg_dollar_vol
     except Exception:

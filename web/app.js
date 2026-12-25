@@ -39,6 +39,8 @@ const state = {
   simDrip: true,
   holdings: {},     // { TICKER: { qty: number, avgUsd: number } }
   memos: {},        // { TICKER: string }
+  trades: [],       // [{ date, ticker, side, qty, priceUsd }]
+  zenMode: false,
   compareA: "NVDA",
   compareB: "AVGO",
 };
@@ -71,6 +73,8 @@ function loadLocalState() {
     if (typeof saved.simDrip === "boolean") state.simDrip = saved.simDrip;
     if (saved.holdings && typeof saved.holdings === "object") state.holdings = saved.holdings;
     if (saved.memos && typeof saved.memos === "object") state.memos = saved.memos;
+    if (Array.isArray(saved.trades)) state.trades = saved.trades;
+    if (typeof saved.zenMode === "boolean") state.zenMode = saved.zenMode;
   } catch (_) {}
 }
 
@@ -94,6 +98,8 @@ function saveLocalState() {
       simDrip: state.simDrip,
       holdings: state.holdings,
       memos: state.memos,
+      trades: state.trades,
+      zenMode: state.zenMode,
     }));
   } catch (_) {}
 }
@@ -271,7 +277,10 @@ function computeAllocationKrw(watchedStocks, budgetKrw, reserveKrw) {
 
 function renderCurrencyUI() {
   document.getElementById("currencyToggleBtn").textContent =
-    state.currency === "KRW" ? "₩ 원화 우선" : "$ 달러 우선";
+    state.currency === "KRW" ? "₩ 원화" : "$ 달러";
+  document.body.classList.toggle("zen-mode", !!state.zenMode);
+  const zenBtn = document.getElementById("zenToggleBtn");
+  if (zenBtn) zenBtn.textContent = state.zenMode ? "🙈" : "👁️";
 
   const fx = getFx();
   document.getElementById("allocFxLabel").textContent = `환율 ₩${Math.round(fx).toLocaleString()}/$`;
@@ -995,8 +1004,8 @@ function renderPortfolioAndCalendar(evaluated) {
               </div>
               <div style="text-align:right; display:flex; align-items:center; gap:8px;">
                 <div>
-                  <div class="score-pill">${fmtKrw(valKrw)}</div>
-                  <div class="price-sub">${fmtUsd(it.qty * it.price, 0)}</div>
+                  <div class="score-pill sensitive-num">${fmtKrw(valKrw)}</div>
+                  <div class="price-sub sensitive-num">${fmtUsd(it.qty * it.price, 0)}</div>
                 </div>
                 ${delBtn}
               </div>
@@ -1005,6 +1014,149 @@ function renderPortfolioAndCalendar(evaluated) {
         })
         .join("")
     : `<div class="muted" style="font-size:13px; text-align:center; padding:12px;">보유 중인 종목을 추가해 보세요.</div>`;
+
+  // Render trade history log if any CSV trades imported
+  const thCard = document.getElementById("tradeHistoryCard");
+  const thList = document.getElementById("tradeHistoryList");
+  if (state.trades.length > 0) {
+    thCard.style.display = "block";
+    thList.innerHTML = state.trades
+      .slice(0, 25)
+      .map((tr) => {
+        const isBuy = tr.side !== "SELL";
+        return `
+          <div class="stock-row" style="padding:8px 2px; cursor:default;">
+            <div>
+              <span class="ticker-code">${tr.ticker}</span>
+              <span class="badge ${isBuy ? "badge-15" : "badge-00"}" style="font-size:10px; margin-left:6px;">${isBuy ? "매수" : "매도"}</span>
+              <div class="price-sub">${tr.date || "-"}</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="score-pill sensitive-num">${tr.qty}주 · ${fmtUsd(tr.priceUsd, 2)}</div>
+              <div class="price-sub sensitive-num">${fmtKrw(tr.qty * tr.priceUsd * fx)}</div>
+            </div>
+          </div>
+        `;
+      })
+      .join("");
+  } else {
+    thCard.style.display = "none";
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Brokerage CSV Parser (Toss, Kiwoom, KIS, Samsung, Generic — 100% local)
+// ---------------------------------------------------------------------------
+
+function parseCsvLine(line) {
+  const out = [];
+  let cur = "";
+  let inQ = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      inQ = !inQ;
+    } else if (ch === "," && !inQ) {
+      out.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur.trim());
+  return out;
+}
+
+function importBrokerageCsvText(csvText) {
+  const lines = csvText
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) {
+    showToast("CSV 데이터가 비어 있습니다");
+    return;
+  }
+
+  const headers = parseCsvLine(lines[0]).map((h) => h.toLowerCase().replace(/\s+/g, ""));
+  const findCol = (keys) => headers.findIndex((h) => keys.some((k) => h.includes(k)));
+
+  const idxTicker = findCol(["티커", "종목코드", "심볼", "ticker", "symbol", "종목"]);
+  const idxQty = findCol(["수량", "체결수량", "주수", "qty", "quantity", "shares"]);
+  const idxPrice = findCol(["단가", "체결단가", "매수가", "가격", "price", "avg"]);
+  const idxSide = findCol(["매매", "구분", "유형", "side", "type", "action"]);
+  const idxDate = findCol(["거래일", "체결일", "일자", "날짜", "date"]);
+
+  if (idxTicker < 0 || idxQty < 0) {
+    showToast("티커·수량 열을 찾지 못했습니다 (양식 샘플 참고)");
+    return;
+  }
+
+  const parsedTrades = [];
+  const fx = getFx();
+
+  for (let i = 1; i < lines.length; i++) {
+    const cols = parseCsvLine(lines[i]);
+    if (cols.length <= Math.max(idxTicker, idxQty)) continue;
+    const rawTicker = (cols[idxTicker] || "").toUpperCase().replace(/[^A-Z0-9.-]/g, "");
+    if (!rawTicker || rawTicker.length > 6) continue;
+
+    const qty = Math.abs(Number(String(cols[idxQty] || "0").replace(/[^0-9.-]/g, "")));
+    if (!qty || qty <= 0) continue;
+
+    let priceRaw = idxPrice >= 0 ? Number(String(cols[idxPrice] || "0").replace(/[^0-9.-]/g, "")) : 0;
+    // Auto-convert KRW price to USD if it clearly looks like KRW (e.g. > 5000 and not BRK-A)
+    const priceUsd = priceRaw > 5000 ? priceRaw / fx : priceRaw;
+
+    const sideTxt = idxSide >= 0 ? String(cols[idxSide] || "").toLowerCase() : "buy";
+    const side = sideTxt.includes("매도") || sideTxt.includes("sell") || sideTxt.includes("판매") ? "SELL" : "BUY";
+    const date = idxDate >= 0 ? cols[idxDate] : "";
+
+    parsedTrades.push({ date, ticker: rawTicker, side, qty, priceUsd: Math.round(priceUsd * 100) / 100 });
+  }
+
+  if (!parsedTrades.length) {
+    showToast("유효한 미국주식 거래 내역을 찾지 못했습니다");
+    return;
+  }
+
+  // Sort oldest -> newest to compute accurate moving-average cost basis
+  const chronological = [...parsedTrades].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  const agg = {};
+  chronological.forEach((tr) => {
+    if (!agg[tr.ticker]) agg[tr.ticker] = { qty: 0, costUsd: 0 };
+    const pos = agg[tr.ticker];
+    if (tr.side === "BUY") {
+      pos.qty += tr.qty;
+      pos.costUsd += tr.qty * tr.priceUsd;
+    } else {
+      const avg = pos.qty > 0 ? pos.costUsd / pos.qty : 0;
+      const sellQty = Math.min(pos.qty, tr.qty);
+      pos.qty -= sellQty;
+      pos.costUsd = Math.max(0, pos.costUsd - sellQty * avg);
+    }
+  });
+
+  let updatedCount = 0;
+  Object.entries(agg).forEach(([tk, pos]) => {
+    const netQty = Math.round(pos.qty * 10000) / 10000;
+    const avgUsd = netQty > 0 ? Math.round((pos.costUsd / netQty) * 100) / 100 : 0;
+    if (tk === "SCHD") {
+      state.schdShares = Math.round(netQty);
+      document.getElementById("schdSharesInput").value = state.schdShares;
+      updatedCount++;
+    } else if (netQty > 0) {
+      state.holdings[tk] = { qty: netQty, avgUsd };
+      updatedCount++;
+    } else {
+      delete state.holdings[tk];
+    }
+  });
+
+  state.trades = [...parsedTrades].sort((a, b) => (b.date || "").localeCompare(a.date || "")).concat(state.trades).slice(0, 100);
+  saveLocalState();
+  renderAll();
+  showToast(`거래 ${parsedTrades.length}건 반영 완료 (${updatedCount}종목 업데이트)`);
 }
 
 // ---------------------------------------------------------------------------
@@ -1089,6 +1241,42 @@ function openStockDetail(ticker) {
       ? `<span class="${s.target_upside_pct >= 0 ? "text-green" : "text-red"}">${s.target_upside_pct >= 0 ? "+" : ""}${s.target_upside_pct}%</span>`
       : "-";
 
+  const pv = s.persona_verdicts || {};
+  const verdictCls = (v) =>
+    v && (v.includes("찬성") || v.includes("포착"))
+      ? "text-green"
+      : v && (v.includes("패스") || v.includes("둔화") || v.includes("경계"))
+      ? "text-red"
+      : "text-amber";
+
+  const bt = s.backtest_1y || {};
+  const btHtml =
+    bt.fixed_dca_return_pct !== undefined
+      ? `
+      <div class="bt-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+          <strong style="font-size:12px;">📈 지난 1년 분할매수 백테스트</strong>
+          <span class="badge ${bt.alpha_pct >= 0 ? "badge-15" : "badge-05"}" style="font-size:11px;">
+            스마트 DCA ${bt.alpha_pct >= 0 ? "+" : ""}${bt.alpha_pct}%p
+          </span>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; text-align:center; font-size:12px;">
+          <div>
+            <div class="muted" style="font-size:10px;">단순 정액매수</div>
+            <strong>${bt.fixed_dca_return_pct >= 0 ? "+" : ""}${bt.fixed_dca_return_pct}%</strong>
+          </div>
+          <div>
+            <div class="muted" style="font-size:10px;">스마트 분할매수</div>
+            <strong class="text-accent">${bt.smart_dca_return_pct >= 0 ? "+" : ""}${bt.smart_dca_return_pct}%</strong>
+          </div>
+          <div>
+            <div class="muted" style="font-size:10px;">평단가 차이</div>
+            <strong class="${bt.avg_cost_diff_pct <= 0 ? "text-green" : "text-amber"}">${bt.avg_cost_diff_pct >= 0 ? "+" : ""}${bt.avg_cost_diff_pct}%</strong>
+          </div>
+        </div>
+      </div>`
+      : "";
+
   document.getElementById("detailBody").innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
       <div>
@@ -1123,10 +1311,35 @@ function openStockDetail(ticker) {
       </div>
     </div>
 
-    <div class="reason-box">
-      <strong>핵심 요약</strong>
-      <ul>${(s.summary_reasons || ["무난한 분할매수 구간"]).map((r) => `<li>${r}</li>`).join("")}</ul>
+    <!-- 3 Investor Persona Verdicts (ai-hedge-fund style) -->
+    <div class="persona-grid">
+      <div class="persona-card">
+        <div class="persona-title">🏛️ 버핏 가치관점</div>
+        <div class="persona-verdict ${verdictCls(pv.buffett)}">${pv.buffett || "중립"}</div>
+      </div>
+      <div class="persona-card">
+        <div class="persona-title">🚀 성장주 관점</div>
+        <div class="persona-verdict ${verdictCls(pv.growth)}">${pv.growth || "중립"}</div>
+      </div>
+      <div class="persona-card">
+        <div class="persona-title">⚡ 역발상 관점</div>
+        <div class="persona-verdict ${verdictCls(pv.contrarian)}">${pv.contrarian || "대기"}</div>
+      </div>
     </div>
+
+    <!-- Bull vs Bear Debate (TradingAgents style) -->
+    <div class="debate-grid">
+      <div class="debate-box debate-bull">
+        <strong class="text-green">🐂 강세 근거</strong>
+        <ul>${(s.bull_points || ["핵심 대형주"]).map((p) => `<li>${p}</li>`).join("")}</ul>
+      </div>
+      <div class="debate-box debate-bear">
+        <strong class="text-red">🐻 약세 리스크</strong>
+        <ul>${(s.bear_points || ["변동성 유의"]).map((p) => `<li>${p}</li>`).join("")}</ul>
+      </div>
+    </div>
+
+    ${btHtml}
 
     <div style="margin-bottom:12px;">
       ${axisBar("① 펀더멘털 & 재투자", s.quality_100, "#38bdf8")}
@@ -1135,10 +1348,12 @@ function openStockDetail(ticker) {
       ${axisBar("④ 인기 & 과열 해소", s.popularity_100, "#f59e0b")}
     </div>
 
-    <div class="muted" style="font-size:11px; margin-bottom:6px; font-weight:700;">실제 핵심 재무 · 시장 지표</div>
+    <div class="muted" style="font-size:11px; margin-bottom:6px; font-weight:700;">실제 핵심 재무 · 내부자 · 공매도 지표</div>
     <div class="breakdown-grid" style="margin-bottom:14px;">
       <div class="bd-item"><span class="muted">시가총액</span><strong>${s.market_cap_b ? "$" + s.market_cap_b + "B" : "-"}</strong></div>
       <div class="bd-item"><span class="muted">목표가 상승여력</span><strong>${upsideStr}</strong></div>
+      <div class="bd-item"><span class="muted">🕵️ 내부자(6개월)</span><strong>${s.insider_signal || "중립"} (${s.insider_buys_6m || 0}/${s.insider_sells_6m || 0})</strong></div>
+      <div class="bd-item"><span class="muted">공매도 비중</span><strong>${s.short_pct_float !== null && s.short_pct_float !== undefined ? s.short_pct_float + "%" : "-"}</strong></div>
       <div class="bd-item"><span class="muted">매출 성장률</span><strong>${rm.rev_growth_pct ?? "-"}%</strong></div>
       <div class="bd-item"><span class="muted">영업이익률(OPM)</span><strong>${rm.opm_pct ?? "-"}%</strong></div>
       <div class="bd-item"><span class="muted">재투자(CapEx+R&D)</span><strong>${rm.reinvestment_pct ?? "-"}%</strong></div>
@@ -1274,6 +1489,13 @@ function bindEvents() {
     });
   });
 
+  document.getElementById("zenToggleBtn").addEventListener("click", () => {
+    state.zenMode = !state.zenMode;
+    saveLocalState();
+    renderCurrencyUI();
+    showToast(state.zenMode ? "🙈 Zen 모드 켜짐 (개인 금액 숨김)" : "👁️ Zen 모드 꺼짐");
+  });
+
   document.getElementById("currencyToggleBtn").addEventListener("click", () => {
     state.currency = state.currency === "KRW" ? "USD" : "KRW";
     saveLocalState();
@@ -1309,6 +1531,65 @@ function bindEvents() {
     saveLocalState();
     renderAll();
     showToast(`공포 총알 잔액이 ${fmtAmountPairFromKrw(state.reserveKrw).primary}로 반영되었습니다`);
+  });
+
+  // CSV Import & JSON Backup/Restore
+  const csvInput = document.getElementById("csvFileInput");
+  document.getElementById("importCsvBtn").addEventListener("click", () => csvInput.click());
+  csvInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => importBrokerageCsvText(String(reader.result || ""));
+    reader.readAsText(file, "utf-8");
+    csvInput.value = "";
+  });
+
+  document.getElementById("downloadSampleCsvBtn").addEventListener("click", () => {
+    const sample = "\uFEFF거래일,티커,매매구분,수량,체결단가\n2026-01-15,SCHD,매수,200,33.50\n2026-02-15,SCHD,매수,300,34.20\n2026-03-10,NVDA,매수,10,135.00\n2026-04-05,QQQ,매수,5,650.00\n";
+    const blob = new Blob([sample], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "거래내역_샘플.csv";
+    a.click();
+  });
+
+  document.getElementById("exportBackupBtn").addEventListener("click", () => {
+    const raw = localStorage.getItem(STORAGE_KEY) || "{}";
+    const blob = new Blob([raw], { type: "application/json;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `n100-schd-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    showToast("내 기록 백업 파일 저장 완료");
+  });
+
+  const restoreInput = document.getElementById("jsonRestoreInput");
+  document.getElementById("importBackupBtn").addEventListener("click", () => restoreInput.click());
+  restoreInput.addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        JSON.parse(String(reader.result || "{}"));
+        localStorage.setItem(STORAGE_KEY, String(reader.result));
+        loadLocalState();
+        renderAll();
+        showToast("백업 기록 복원 완료!");
+      } catch (_) {
+        showToast("올바른 JSON 백업 파일이 아닙니다");
+      }
+    };
+    reader.readAsText(file, "utf-8");
+    restoreInput.value = "";
+  });
+
+  document.getElementById("clearTradesBtn").addEventListener("click", () => {
+    state.trades = [];
+    saveLocalState();
+    renderAll();
+    showToast("매매 이력 로그를 비웠습니다");
   });
 
   // Portfolio add holding button

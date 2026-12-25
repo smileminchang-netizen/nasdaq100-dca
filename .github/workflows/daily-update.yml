@@ -61,3 +61,13 @@ jobs:
       - name: Deploy PWA to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Send Morning Briefing (Telegram / Discord, optional)
+        if: github.event_name != 'push'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          WATCHLIST_TICKERS: ${{ secrets.WATCHLIST_TICKERS }}
+          PWA_URL: ${{ steps.deployment.outputs.page_url }}
+        run: python engine/notify.py

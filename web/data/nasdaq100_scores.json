@@ -1,6 +1,6 @@
 {
   "schema_version": "1.3",
-  "generated_at": "2026-12-25T06:59:06Z",
+  "generated_at": "2026-12-25T07:08:54Z",
   "default_weights": {
     "quality": 35.0,
     "fear": 20.0,
@@ -11,13 +11,13 @@
     "vxn": 20.14,
     "cnn_fear_greed": 66.5,
     "qqq_ma200_gap": -0.0084,
-    "as_of": "2026-12-25T06:59:06Z"
+    "as_of": "2026-12-25T07:08:54Z"
   },
   "schd": {
     "ticker": "SCHD",
     "name": "Schwab U.S. Dividend Equity ETF",
     "price": 34.82,
-    "usd_krw": 1336.2,
+    "usd_krw": 1338.21,
     "annual_dividend_per_share": 1.057,
     "quarterly_avg_per_share": 0.2642,
     "monthly_dividend_per_share": 0.0881,
@@ -41,7 +41,7 @@
         "amount": 0.257
       }
     ],
-    "as_of": "2026-12-25T06:59:29Z"
+    "as_of": "2026-12-25T07:09:27Z"
   },
   "etfs": [
     {
@@ -356,6 +356,29 @@
         "peg_ratio": 0.09,
         "rsi_14": 49.9,
         "analyst_buy_pct": 88.0
+      },
+      "short_pct_float": 2.16,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 12,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +366.3%)",
+        "높은 자본 효율·재투자 성과 (ROIC 115.1%)",
+        "우수한 현금창출력 (FCF 마진 35.5%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (12건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 30.0,
+        "smart_dca_return_pct": 21.7,
+        "alpha_pct": -8.3,
+        "avg_cost_diff_pct": 6.8
       }
     },
     {
@@ -447,6 +470,29 @@
         "peg_ratio": 0.16,
         "rsi_14": 47.4,
         "analyst_buy_pct": 78.0
+      },
+      "short_pct_float": 1.44,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 8,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +103.2%)",
+        "높은 자본 효율·재투자 성과 (ROIC 86.4%)",
+        "우수한 현금창출력 (FCF 마진 35.8%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (8건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -25.0,
+        "smart_dca_return_pct": -25.0,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -539,6 +585,29 @@
         "peg_ratio": 1.61,
         "rsi_14": 47.2,
         "analyst_buy_pct": 93.0
+      },
+      "short_pct_float": 0.55,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +55.2%)",
+        "높은 자본 효율·재투자 성과 (ROIC 101.0%)",
+        "우수한 현금창출력 (FCF 마진 31.8%)"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -9.3,
+        "smart_dca_return_pct": -9.3,
+        "alpha_pct": -0.0,
+        "avg_cost_diff_pct": 0.02
       }
     },
     {
@@ -630,6 +699,29 @@
         "peg_ratio": 1.6,
         "rsi_14": 41.7,
         "analyst_buy_pct": 88.0
+      },
+      "short_pct_float": 2.58,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 10,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +54.4%)",
+        "높은 자본 효율·재투자 성과 (ROIC 73.9%)",
+        "52주 고점 대비 -58.6% 눌림목 진입"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (10건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -28.2,
+        "smart_dca_return_pct": -27.9,
+        "alpha_pct": 0.2,
+        "avg_cost_diff_pct": -0.34
       }
     },
     {
@@ -722,6 +814,29 @@
         "peg_ratio": 4.22,
         "rsi_14": 38.7,
         "analyst_buy_pct": 92.0
+      },
+      "short_pct_float": 2.67,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 17,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +22.0%)",
+        "높은 자본 효율·재투자 성과 (ROIC 19.3%)",
+        "우수한 현금창출력 (FCF 마진 33.0%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (17건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -14.4,
+        "smart_dca_return_pct": -14.1,
+        "alpha_pct": 0.3,
+        "avg_cost_diff_pct": -0.33
       }
     },
     {
@@ -813,6 +928,29 @@
         "peg_ratio": 0.12,
         "rsi_14": 74.2,
         "analyst_buy_pct": 83.0
+      },
+      "short_pct_float": 4.27,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 2,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +55.5%)",
+        "높은 자본 효율·재투자 성과 (ROIC 132.4%)",
+        "우수한 현금창출력 (FCF 마진 67.8%)"
+      ],
+      "bear_points": [
+        "단기 기술적 과열 (RSI 74)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 19.9,
+        "smart_dca_return_pct": 19.9,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -903,6 +1041,29 @@
         "peg_ratio": 0.86,
         "rsi_14": 48.6,
         "analyst_buy_pct": 54.0
+      },
+      "short_pct_float": 3.09,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 5,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 22.8%)",
+        "우수한 현금창출력 (FCF 마진 32.3%)",
+        "52주 고점 대비 -57.4% 눌림목 진입"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (5건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "중립",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -19.8,
+        "smart_dca_return_pct": -19.8,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -993,6 +1154,29 @@
         "peg_ratio": 0.71,
         "rsi_14": 64.2,
         "analyst_buy_pct": 62.0
+      },
+      "short_pct_float": 2.26,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 12,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 29.3%)",
+        "우수한 현금창출력 (FCF 마진 56.4%)",
+        "52주 고점 대비 -39.1% 눌림목 진입"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (12건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "중립",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -16.6,
+        "smart_dca_return_pct": -16.6,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -1084,6 +1268,29 @@
         "peg_ratio": 2.07,
         "rsi_14": 46.0,
         "analyst_buy_pct": 72.0
+      },
+      "short_pct_float": 2.0,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 19,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +28.9%)",
+        "높은 자본 효율·재투자 성과 (ROIC 58.8%)",
+        "우수한 현금창출력 (FCF 마진 20.7%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (19건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -17.4,
+        "smart_dca_return_pct": -17.7,
+        "alpha_pct": -0.3,
+        "avg_cost_diff_pct": 0.34
       }
     },
     {
@@ -1174,6 +1381,29 @@
         "peg_ratio": 0.87,
         "rsi_14": 43.9,
         "analyst_buy_pct": 22.0
+      },
+      "short_pct_float": 5.12,
+      "insider_buys_6m": 1,
+      "insider_sells_6m": 2,
+      "insider_signal": "매수·매도 혼재",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 56.3%)",
+        "우수한 현금창출력 (FCF 마진 41.4%)",
+        "52주 고점 대비 -40.8% 눌림목 진입"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "중립",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -17.4,
+        "smart_dca_return_pct": -17.4,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -1265,6 +1495,29 @@
         "peg_ratio": 0.97,
         "rsi_14": 66.4,
         "analyst_buy_pct": 94.0
+      },
+      "short_pct_float": 1.29,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 12,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +96.7%)",
+        "높은 자본 효율·재투자 성과 (ROIC 18.7%)",
+        "우수한 현금창출력 (FCF 마진 31.2%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (12건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 10.9,
+        "smart_dca_return_pct": 10.9,
+        "alpha_pct": -0.0,
+        "avg_cost_diff_pct": 0.02
       }
     },
     {
@@ -1356,6 +1609,29 @@
         "peg_ratio": 3.0,
         "rsi_14": 38.5,
         "analyst_buy_pct": 86.0
+      },
+      "short_pct_float": 4.82,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +16.6%)",
+        "높은 자본 효율·재투자 성과 (ROIC 23.5%)",
+        "우수한 현금창출력 (FCF 마진 44.1%)"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -9.2,
+        "smart_dca_return_pct": -9.2,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -1446,6 +1722,30 @@
         "peg_ratio": 1.45,
         "rsi_14": 49.8,
         "analyst_buy_pct": 95.0
+      },
+      "short_pct_float": 1.08,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 7,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +18.8%)",
+        "높은 자본 효율·재투자 성과 (ROIC 24.0%)",
+        "52주 고점 대비 -15.9% 눌림목 진입"
+      ],
+      "bear_points": [
+        "현금흐름 압박 또는 과도한 CapEx (FCF 마진 0.9%)",
+        "최근 6개월 내부자 매도 집중 (7건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 4.5,
+        "smart_dca_return_pct": 5.3,
+        "alpha_pct": 0.8,
+        "avg_cost_diff_pct": -0.74
       }
     },
     {
@@ -1536,6 +1836,29 @@
         "peg_ratio": 0.18,
         "rsi_14": 51.7,
         "analyst_buy_pct": 81.0
+      },
+      "short_pct_float": 2.15,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 12,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "우수한 현금창출력 (FCF 마진 28.3%)",
+        "52주 고점 대비 -29.7% 눌림목 진입"
+      ],
+      "bear_points": [
+        "매출 성장 둔화 (YoY -1.3%)",
+        "최근 6개월 내부자 매도 집중 (12건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "성장 둔화",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -12.0,
+        "smart_dca_return_pct": -12.0,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -1626,6 +1949,29 @@
         "peg_ratio": 1.73,
         "rsi_14": 41.6,
         "analyst_buy_pct": 82.0
+      },
+      "short_pct_float": 2.78,
+      "insider_buys_6m": 1,
+      "insider_sells_6m": 4,
+      "insider_signal": "매수·매도 혼재",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +53.1%)",
+        "높은 자본 효율·재투자 성과 (ROIC 36.4%)",
+        "52주 고점 대비 -58.7% 눌림목 진입"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -24.2,
+        "smart_dca_return_pct": -24.7,
+        "alpha_pct": -0.5,
+        "avg_cost_diff_pct": 0.64
       }
     },
     {
@@ -1716,6 +2062,30 @@
         "peg_ratio": 1.49,
         "rsi_14": 50.6,
         "analyst_buy_pct": 91.0
+      },
+      "short_pct_float": 2.55,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 21,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +42.2%)",
+        "우수한 현금창출력 (FCF 마진 29.2%)",
+        "52주 고점 대비 -18.8% 눌림목 진입"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC 5.9%)",
+        "최근 6개월 내부자 매도 집중 (21건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 0.8,
+        "smart_dca_return_pct": 0.8,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": -0.04
       }
     },
     {
@@ -1806,6 +2176,29 @@
         "peg_ratio": 0.51,
         "rsi_14": 56.0,
         "analyst_buy_pct": 88.0
+      },
+      "short_pct_float": 1.49,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +24.7%)",
+        "높은 자본 효율·재투자 성과 (ROIC 33.9%)",
+        "52주 고점 대비 -27.1% 눌림목 진입"
+      ],
+      "bear_points": [
+        "현금흐름 압박 또는 과도한 CapEx (FCF 마진 -0.3%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -10.2,
+        "smart_dca_return_pct": -10.0,
+        "alpha_pct": 0.2,
+        "avg_cost_diff_pct": -0.21
       }
     },
     {
@@ -1896,6 +2289,30 @@
         "peg_ratio": 0.5,
         "rsi_14": 56.1,
         "analyst_buy_pct": 87.0
+      },
+      "short_pct_float": null,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 5,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +24.7%)",
+        "높은 자본 효율·재투자 성과 (ROIC 33.9%)",
+        "52주 고점 대비 -27.4% 눌림목 진입"
+      ],
+      "bear_points": [
+        "현금흐름 압박 또는 과도한 CapEx (FCF 마진 -0.3%)",
+        "최근 6개월 내부자 매도 집중 (5건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -10.8,
+        "smart_dca_return_pct": -10.6,
+        "alpha_pct": 0.2,
+        "avg_cost_diff_pct": -0.21
       }
     },
     {
@@ -1986,6 +2403,29 @@
         "peg_ratio": 4.24,
         "rsi_14": 58.9,
         "analyst_buy_pct": 78.0
+      },
+      "short_pct_float": 2.13,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 24,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +21.7%)",
+        "우수한 현금창출력 (FCF 마진 34.1%)",
+        "52주 고점 대비 -26.1% 눌림목 진입"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (24건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -0.1,
+        "smart_dca_return_pct": -0.1,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -2076,6 +2516,28 @@
         "peg_ratio": 0.28,
         "rsi_14": 43.5,
         "analyst_buy_pct": 45.0
+      },
+      "short_pct_float": 7.35,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 24,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "우수한 현금창출력 (FCF 마진 33.5%)",
+        "52주 고점 대비 -24.3% 눌림목 진입"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (24건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "중립",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 3.9,
+        "smart_dca_return_pct": 3.9,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -2166,6 +2628,29 @@
         "peg_ratio": 0.45,
         "rsi_14": 55.4,
         "analyst_buy_pct": 84.0
+      },
+      "short_pct_float": 2.68,
+      "insider_buys_6m": 1,
+      "insider_sells_6m": 0,
+      "insider_signal": "내부자 매수 우위",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +45.1%)",
+        "52주 고점 대비 -33.3% 눌림목 진입",
+        "최근 6개월 임원 내부자 매수 우위 (매수 1건)"
+      ],
+      "bear_points": [
+        "현금흐름 압박 또는 과도한 CapEx (FCF 마진 -8.9%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "중립",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -13.7,
+        "smart_dca_return_pct": -13.7,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -2254,6 +2739,29 @@
         "peg_ratio": 20.12,
         "rsi_14": 49.5,
         "analyst_buy_pct": 88.0
+      },
+      "short_pct_float": 4.79,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 12,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +52.1%)",
+        "52주 고점 대비 -49.2% 눌림목 진입"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC 6.7%)",
+        "최근 6개월 내부자 매도 집중 (12건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 13.2,
+        "smart_dca_return_pct": 9.5,
+        "alpha_pct": -3.7,
+        "avg_cost_diff_pct": 3.37
       }
     },
     {
@@ -2344,6 +2852,27 @@
         "peg_ratio": 0.55,
         "rsi_14": 48.1,
         "analyst_buy_pct": 83.0
+      },
+      "short_pct_float": 0.21,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -0.9,
+        "smart_dca_return_pct": -0.9,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -2435,6 +2964,30 @@
         "peg_ratio": 5.68,
         "rsi_14": 55.8,
         "analyst_buy_pct": 14.0
+      },
+      "short_pct_float": 18.93,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 1,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 32.9%)",
+        "우수한 현금창출력 (FCF 마진 27.9%)",
+        "52주 고점 대비 -61.8% 눌림목 진입"
+      ],
+      "bear_points": [
+        "매출 성장 둔화 (YoY -0.5%)",
+        "높은 공매도 비중 (18.9%) — 변동성 주의"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "성장 둔화",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -17.6,
+        "smart_dca_return_pct": -17.6,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -2525,6 +3078,29 @@
         "peg_ratio": 1.29,
         "rsi_14": 51.5,
         "analyst_buy_pct": 27.0
+      },
+      "short_pct_float": 3.65,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 14,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "우수한 현금창출력 (FCF 마진 21.1%)",
+        "52주 고점 대비 -33.4% 눌림목 진입"
+      ],
+      "bear_points": [
+        "매출 성장 둔화 (YoY -8.4%)",
+        "최근 6개월 내부자 매도 집중 (14건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "성장 둔화",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 0.3,
+        "smart_dca_return_pct": 0.3,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -2615,6 +3191,30 @@
         "peg_ratio": 16.54,
         "rsi_14": 58.0,
         "analyst_buy_pct": 81.0
+      },
+      "short_pct_float": 9.49,
+      "insider_buys_6m": 1,
+      "insider_sells_6m": 3,
+      "insider_signal": "매수·매도 혼재",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +42.2%)",
+        "우수한 현금창출력 (FCF 마진 32.6%)",
+        "52주 고점 대비 -33.5% 눌림목 진입"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC 3.6%)",
+        "높은 공매도 비중 (9.5%) — 변동성 주의"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -8.3,
+        "smart_dca_return_pct": -7.2,
+        "alpha_pct": 1.1,
+        "avg_cost_diff_pct": -1.2
       }
     },
     {
@@ -2703,6 +3303,28 @@
         "peg_ratio": null,
         "rsi_14": 49.4,
         "analyst_buy_pct": 76.0
+      },
+      "short_pct_float": 1.78,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 20,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 22.6%)",
+        "우수한 현금창출력 (FCF 마진 36.3%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (20건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 16.6,
+        "smart_dca_return_pct": 16.8,
+        "alpha_pct": 0.2,
+        "avg_cost_diff_pct": -0.2
       }
     },
     {
@@ -2791,6 +3413,30 @@
         "peg_ratio": 3.35,
         "rsi_14": 55.1,
         "analyst_buy_pct": 86.0
+      },
+      "short_pct_float": 3.64,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 34,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +34.0%)",
+        "우수한 현금창출력 (FCF 마진 46.5%)",
+        "52주 고점 대비 -25.1% 눌림목 진입"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC 7.8%)",
+        "최근 6개월 내부자 매도 집중 (34건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "매수 찬성",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -4.0,
+        "smart_dca_return_pct": -4.0,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -2882,6 +3528,27 @@
         "peg_ratio": 0.52,
         "rsi_14": 63.0,
         "analyst_buy_pct": 89.0
+      },
+      "short_pct_float": 3.98,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 2,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "52주 고점 대비 -20.5% 눌림목 진입"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -2.9,
+        "smart_dca_return_pct": -2.9,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -2970,6 +3637,28 @@
         "peg_ratio": 4.6,
         "rsi_14": 50.0,
         "analyst_buy_pct": 50.0
+      },
+      "short_pct_float": 6.33,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 2,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 27.8%)",
+        "52주 고점 대비 -30.6% 눌림목 진입"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -9.0,
+        "smart_dca_return_pct": -8.3,
+        "alpha_pct": 0.6,
+        "avg_cost_diff_pct": -0.7
       }
     },
     {
@@ -3058,6 +3747,27 @@
         "peg_ratio": 2.66,
         "rsi_14": 54.6,
         "analyst_buy_pct": 83.0
+      },
+      "short_pct_float": 5.5,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 20,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 31.0%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (20건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 10.9,
+        "smart_dca_return_pct": 10.9,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -3146,6 +3856,29 @@
         "peg_ratio": 1.22,
         "rsi_14": 54.4,
         "analyst_buy_pct": 63.0
+      },
+      "short_pct_float": 3.2,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 3,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +19.3%)",
+        "우수한 현금창출력 (FCF 마진 33.3%)",
+        "52주 고점 대비 -18.6% 눌림목 진입"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "매수 찬성",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 10.5,
+        "smart_dca_return_pct": 10.6,
+        "alpha_pct": 0.1,
+        "avg_cost_diff_pct": -0.07
       }
     },
     {
@@ -3234,6 +3967,30 @@
         "peg_ratio": 14.26,
         "rsi_14": 52.0,
         "analyst_buy_pct": 87.0
+      },
+      "short_pct_float": 2.73,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 17,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +44.7%)",
+        "우수한 현금창출력 (FCF 마진 21.2%)",
+        "52주 고점 대비 -25.9% 눌림목 진입"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC 5.2%)",
+        "최근 6개월 내부자 매도 집중 (17건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "매수 찬성",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 40.8,
+        "smart_dca_return_pct": 40.8,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -3324,6 +4081,29 @@
         "peg_ratio": 0.71,
         "rsi_14": 47.6,
         "analyst_buy_pct": 3.0
+      },
+      "short_pct_float": 12.28,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 29.2%)",
+        "52주 고점 대비 -55.5% 눌림목 진입"
+      ],
+      "bear_points": [
+        "매출 성장 둔화 (YoY -8.7%)",
+        "높은 공매도 비중 (12.3%) — 변동성 주의"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "성장 둔화",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -24.1,
+        "smart_dca_return_pct": -24.1,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -3415,6 +4195,29 @@
         "peg_ratio": 52.06,
         "rsi_14": 53.9,
         "analyst_buy_pct": 60.0
+      },
+      "short_pct_float": 2.97,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 4,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +27.7%)",
+        "높은 자본 효율·재투자 성과 (ROIC 22.4%)",
+        "우수한 현금창출력 (FCF 마진 27.0%)"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "매수 찬성",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 19.0,
+        "smart_dca_return_pct": 19.4,
+        "alpha_pct": 0.4,
+        "avg_cost_diff_pct": -0.35
       }
     },
     {
@@ -3505,6 +4308,28 @@
         "peg_ratio": 1.65,
         "rsi_14": 36.1,
         "analyst_buy_pct": 76.0
+      },
+      "short_pct_float": 3.36,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 3,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 30.9%)",
+        "52주 고점 대비 -23.8% 눌림목 진입"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -9.2,
+        "smart_dca_return_pct": -9.1,
+        "alpha_pct": 0.1,
+        "avg_cost_diff_pct": -0.13
       }
     },
     {
@@ -3596,6 +4421,27 @@
         "peg_ratio": 2.54,
         "rsi_14": 48.1,
         "analyst_buy_pct": 84.0
+      },
+      "short_pct_float": 2.74,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 10,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 19.1%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (10건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 8.5,
+        "smart_dca_return_pct": 8.5,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -3684,6 +4530,29 @@
         "peg_ratio": 1.54,
         "rsi_14": 68.8,
         "analyst_buy_pct": 90.0
+      },
+      "short_pct_float": 2.68,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 27,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +26.1%)",
+        "높은 자본 효율·재투자 성과 (ROIC 26.4%)"
+      ],
+      "bear_points": [
+        "단기 기술적 과열 (RSI 69)",
+        "최근 6개월 내부자 매도 집중 (27건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "매수 찬성",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 15.5,
+        "smart_dca_return_pct": 15.5,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -3772,6 +4641,30 @@
         "peg_ratio": null,
         "rsi_14": 47.7,
         "analyst_buy_pct": 83.0
+      },
+      "short_pct_float": 4.02,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 11,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +24.4%)",
+        "우수한 현금창출력 (FCF 마진 25.6%)",
+        "52주 고점 대비 -40.3% 눌림목 진입"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC -17.5%)",
+        "최근 6개월 내부자 매도 집중 (11건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -15.7,
+        "smart_dca_return_pct": -14.8,
+        "alpha_pct": 0.9,
+        "avg_cost_diff_pct": -1.08
       }
     },
     {
@@ -3860,6 +4753,28 @@
         "peg_ratio": 2.85,
         "rsi_14": 63.7,
         "analyst_buy_pct": 60.0
+      },
+      "short_pct_float": 3.97,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 13,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 24.2%)",
+        "우수한 현금창출력 (FCF 마진 30.5%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (13건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "성장 둔화",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 11.6,
+        "smart_dca_return_pct": 11.6,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -3948,6 +4863,27 @@
         "peg_ratio": 2.39,
         "rsi_14": 49.8,
         "analyst_buy_pct": 80.0
+      },
+      "short_pct_float": 3.11,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 11,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 29.3%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (11건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -1.4,
+        "smart_dca_return_pct": -1.4,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -4038,6 +4974,30 @@
         "peg_ratio": null,
         "rsi_14": 46.4,
         "analyst_buy_pct": 29.0
+      },
+      "short_pct_float": 3.37,
+      "insider_buys_6m": 2,
+      "insider_sells_6m": 0,
+      "insider_signal": "내부자 매수 우위",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +20.9%)",
+        "52주 고점 대비 -59.5% 눌림목 진입",
+        "최근 6개월 임원 내부자 매수 우위 (매수 2건)"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC -0.0%)",
+        "현금흐름 압박 또는 과도한 CapEx (FCF 마진 1.5%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -12.6,
+        "smart_dca_return_pct": -12.6,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -4128,6 +5088,27 @@
         "peg_ratio": 0.47,
         "rsi_14": 54.2,
         "analyst_buy_pct": 83.0
+      },
+      "short_pct_float": 3.28,
+      "insider_buys_6m": 1,
+      "insider_sells_6m": 2,
+      "insider_signal": "매수·매도 혼재",
+      "bull_points": [
+        "52주 고점 대비 -29.1% 눌림목 진입"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -13.6,
+        "smart_dca_return_pct": -12.9,
+        "alpha_pct": 0.7,
+        "avg_cost_diff_pct": -0.78
       }
     },
     {
@@ -4219,6 +5200,28 @@
         "peg_ratio": 2.95,
         "rsi_14": 66.2,
         "analyst_buy_pct": 62.0
+      },
+      "short_pct_float": 5.96,
+      "insider_buys_6m": 1,
+      "insider_sells_6m": 3,
+      "insider_signal": "매수·매도 혼재",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 18.7%)",
+        "52주 고점 대비 -17.8% 눌림목 진입"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "성장 둔화",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 4.6,
+        "smart_dca_return_pct": 4.6,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -4307,6 +5310,27 @@
         "peg_ratio": 2.75,
         "rsi_14": 58.8,
         "analyst_buy_pct": 19.0
+      },
+      "short_pct_float": 2.41,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 1,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "성장 둔화",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 1.2,
+        "smart_dca_return_pct": 1.2,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -4398,6 +5422,28 @@
         "peg_ratio": 0.7,
         "rsi_14": 44.0,
         "analyst_buy_pct": 37.0
+      },
+      "short_pct_float": 5.64,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 7,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "우수한 현금창출력 (FCF 마진 30.8%)"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC 6.0%)",
+        "최근 6개월 내부자 매도 집중 (7건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 18.5,
+        "smart_dca_return_pct": 18.5,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -4486,6 +5532,28 @@
         "peg_ratio": 4.4,
         "rsi_14": 53.3,
         "analyst_buy_pct": 63.0
+      },
+      "short_pct_float": 4.18,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +16.7%)",
+        "높은 자본 효율·재투자 성과 (ROIC 41.2%)"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "매수 찬성",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 6.4,
+        "smart_dca_return_pct": 6.7,
+        "alpha_pct": 0.3,
+        "avg_cost_diff_pct": -0.29
       }
     },
     {
@@ -4574,6 +5642,29 @@
         "peg_ratio": 22.9,
         "rsi_14": 52.4,
         "analyst_buy_pct": 68.0
+      },
+      "short_pct_float": 13.11,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 4,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +27.1%)",
+        "우수한 현금창출력 (FCF 마진 23.1%)",
+        "52주 고점 대비 -58.0% 눌림목 진입"
+      ],
+      "bear_points": [
+        "높은 공매도 비중 (13.1%) — 변동성 주의"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 2.1,
+        "smart_dca_return_pct": 2.1,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -4664,6 +5755,28 @@
         "peg_ratio": 2.52,
         "rsi_14": 52.5,
         "analyst_buy_pct": 14.0
+      },
+      "short_pct_float": 6.37,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 4,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 26.3%)",
+        "우수한 현금창출력 (FCF 마진 29.2%)"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "성장 둔화",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 10.2,
+        "smart_dca_return_pct": 10.2,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -4752,6 +5865,27 @@
         "peg_ratio": 0.84,
         "rsi_14": 44.4,
         "analyst_buy_pct": 45.0
+      },
+      "short_pct_float": 3.28,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 8,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 24.3%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (8건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 14.4,
+        "smart_dca_return_pct": 14.7,
+        "alpha_pct": 0.3,
+        "avg_cost_diff_pct": -0.84
       }
     },
     {
@@ -4840,6 +5974,29 @@
         "peg_ratio": 6.44,
         "rsi_14": 53.4,
         "analyst_buy_pct": 92.0
+      },
+      "short_pct_float": 3.99,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 29,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +35.2%)",
+        "우수한 현금창출력 (FCF 마진 31.1%)",
+        "52주 고점 대비 -32.9% 눌림목 진입"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (29건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 15.3,
+        "smart_dca_return_pct": 17.1,
+        "alpha_pct": 1.8,
+        "avg_cost_diff_pct": -1.54
       }
     },
     {
@@ -4931,6 +6088,29 @@
         "peg_ratio": 1.4,
         "rsi_14": 68.7,
         "analyst_buy_pct": 74.0
+      },
+      "short_pct_float": 2.45,
+      "insider_buys_6m": 1,
+      "insider_sells_6m": 27,
+      "insider_signal": "매수·매도 혼재",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +95.9%)",
+        "우수한 현금창출력 (FCF 마진 59.3%)"
+      ],
+      "bear_points": [
+        "52주 신고가 부근으로 단기 추격 부담",
+        "단기 기술적 과열 (RSI 69)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "매수 찬성",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 29.5,
+        "smart_dca_return_pct": 30.5,
+        "alpha_pct": 1.0,
+        "avg_cost_diff_pct": -0.76
       }
     },
     {
@@ -5021,6 +6201,28 @@
         "peg_ratio": 3.86,
         "rsi_14": 53.1,
         "analyst_buy_pct": 59.0
+      },
+      "short_pct_float": 1.14,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 26,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 83.3%)",
+        "우수한 현금창출력 (FCF 마진 22.1%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (26건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 16.6,
+        "smart_dca_return_pct": 16.2,
+        "alpha_pct": -0.5,
+        "avg_cost_diff_pct": -0.2
       }
     },
     {
@@ -5109,6 +6311,27 @@
         "peg_ratio": 1.92,
         "rsi_14": 50.8,
         "analyst_buy_pct": 83.0
+      },
+      "short_pct_float": 1.56,
+      "insider_buys_6m": 1,
+      "insider_sells_6m": 1,
+      "insider_signal": "내부자 매수 우위",
+      "bull_points": [
+        "최근 6개월 임원 내부자 매수 우위 (매수 1건)"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 4.9,
+        "smart_dca_return_pct": 5.1,
+        "alpha_pct": 0.1,
+        "avg_cost_diff_pct": -0.13
       }
     },
     {
@@ -5197,6 +6420,27 @@
         "peg_ratio": 3.48,
         "rsi_14": 51.5,
         "analyst_buy_pct": 56.0
+      },
+      "short_pct_float": 2.0,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 9,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 43.7%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (9건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 11.5,
+        "smart_dca_return_pct": 11.5,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -5285,6 +6529,28 @@
         "peg_ratio": 2.24,
         "rsi_14": 54.4,
         "analyst_buy_pct": 13.0
+      },
+      "short_pct_float": 3.9,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 8,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 20.9%)"
+      ],
+      "bear_points": [
+        "매출 성장 둔화 (YoY +2.0%)",
+        "최근 6개월 내부자 매도 집중 (8건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "성장 둔화",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 12.3,
+        "smart_dca_return_pct": 12.3,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -5375,6 +6641,27 @@
         "peg_ratio": 0.81,
         "rsi_14": 49.3,
         "analyst_buy_pct": 54.0
+      },
+      "short_pct_float": 9.21,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "높은 공매도 비중 (9.2%) — 변동성 주의"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "성장 둔화",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 17.0,
+        "smart_dca_return_pct": 17.0,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -5463,6 +6750,27 @@
         "peg_ratio": 2.13,
         "rsi_14": 59.2,
         "analyst_buy_pct": 54.0
+      },
+      "short_pct_float": 2.59,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 4,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 20.8%)"
+      ],
+      "bear_points": [
+        "매출 성장 둔화 (YoY +1.3%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "성장 둔화",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 4.9,
+        "smart_dca_return_pct": 5.6,
+        "alpha_pct": 0.7,
+        "avg_cost_diff_pct": -0.66
       }
     },
     {
@@ -5553,6 +6861,27 @@
         "peg_ratio": 2.23,
         "rsi_14": 56.1,
         "analyst_buy_pct": 37.0
+      },
+      "short_pct_float": 2.75,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 3,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "우수한 현금창출력 (FCF 마진 20.1%)"
+      ],
+      "bear_points": [
+        "52주 신고가 부근으로 단기 추격 부담"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 27.7,
+        "smart_dca_return_pct": 28.9,
+        "alpha_pct": 1.2,
+        "avg_cost_diff_pct": -0.94
       }
     },
     {
@@ -5644,6 +6973,28 @@
         "peg_ratio": 4.32,
         "rsi_14": 65.0,
         "analyst_buy_pct": 57.0
+      },
+      "short_pct_float": 3.09,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 4,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 45.1%)",
+        "우수한 현금창출력 (FCF 마진 24.7%)"
+      ],
+      "bear_points": [
+        "52주 신고가 부근으로 단기 추격 부담"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 22.1,
+        "smart_dca_return_pct": 22.1,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -5735,6 +7086,30 @@
         "peg_ratio": 34.31,
         "rsi_14": 45.6,
         "analyst_buy_pct": 96.0
+      },
+      "short_pct_float": 2.77,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 5,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +15.9%)",
+        "우수한 현금창출력 (FCF 마진 35.5%)",
+        "52주 고점 대비 -20.4% 눌림목 진입"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC 2.0%)",
+        "최근 6개월 내부자 매도 집중 (5건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -5.5,
+        "smart_dca_return_pct": -5.5,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -5829,6 +7204,30 @@
         "peg_ratio": null,
         "rsi_14": 39.6,
         "analyst_buy_pct": 82.0
+      },
+      "short_pct_float": 3.0,
+      "insider_buys_6m": 21,
+      "insider_sells_6m": 14,
+      "insider_signal": "내부자 매수 우위",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +23.7%)",
+        "우수한 현금창출력 (FCF 마진 30.4%)",
+        "52주 고점 대비 -43.5% 눌림목 진입"
+      ],
+      "bear_points": [
+        "재무 경고: 재무 레버리지 경고 (이자보상배율<2 또는 순부채/EBITDA>5)",
+        "낮은 자본 효율성 (ROIC 0.7%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 13.6,
+        "smart_dca_return_pct": 14.6,
+        "alpha_pct": 1.0,
+        "avg_cost_diff_pct": -0.89
       }
     },
     {
@@ -5921,6 +7320,27 @@
         "peg_ratio": 1.21,
         "rsi_14": 47.5,
         "analyst_buy_pct": 37.0
+      },
+      "short_pct_float": 6.15,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 9,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "52주 고점 대비 -28.4% 눌림목 진입"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (9건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "성장 둔화",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 2.5,
+        "smart_dca_return_pct": 2.5,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -6013,6 +7433,27 @@
         "peg_ratio": 0.12,
         "rsi_14": 51.7,
         "analyst_buy_pct": 55.0
+      },
+      "short_pct_float": 3.51,
+      "insider_buys_6m": 1,
+      "insider_sells_6m": 3,
+      "insider_signal": "매수·매도 혼재",
+      "bull_points": [
+        "52주 고점 대비 -52.6% 눌림목 진입"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC -0.6%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -10.5,
+        "smart_dca_return_pct": -10.5,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -6105,6 +7546,27 @@
         "peg_ratio": 0.38,
         "rsi_14": 59.6,
         "analyst_buy_pct": 71.0
+      },
+      "short_pct_float": 3.27,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 1,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "52주 고점 대비 -26.5% 눌림목 진입"
+      ],
+      "bear_points": [
+        "매출 성장 둔화 (YoY +0.1%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "성장 둔화",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -1.5,
+        "smart_dca_return_pct": -1.5,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -6198,6 +7660,31 @@
         "peg_ratio": 0.76,
         "rsi_14": 48.5,
         "analyst_buy_pct": 81.0
+      },
+      "short_pct_float": 4.85,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 14,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +32.0%)",
+        "우수한 현금창출력 (FCF 마진 40.2%)",
+        "52주 고점 대비 -17.0% 눌림목 진입"
+      ],
+      "bear_points": [
+        "재무 경고: 영업이익률 3년 평균 대비 50% 이상 급락",
+        "낮은 자본 효율성 (ROIC 7.8%)",
+        "최근 6개월 내부자 매도 집중 (14건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -2.7,
+        "smart_dca_return_pct": -2.5,
+        "alpha_pct": 0.2,
+        "avg_cost_diff_pct": -0.24
       }
     },
     {
@@ -6289,6 +7776,28 @@
         "peg_ratio": 0.59,
         "rsi_14": 63.7,
         "analyst_buy_pct": 95.0
+      },
+      "short_pct_float": 1.03,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 19,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "현금흐름 압박 또는 과도한 CapEx (FCF 마진 -4.8%)",
+        "최근 6개월 내부자 매도 집중 (19건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 11.4,
+        "smart_dca_return_pct": 11.9,
+        "alpha_pct": 0.5,
+        "avg_cost_diff_pct": -0.44
       }
     },
     {
@@ -6381,6 +7890,29 @@
         "peg_ratio": 0.69,
         "rsi_14": 62.3,
         "analyst_buy_pct": 73.0
+      },
+      "short_pct_float": 3.66,
+      "insider_buys_6m": 1,
+      "insider_sells_6m": 0,
+      "insider_signal": "내부자 매수 우위",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +45.4%)",
+        "52주 고점 대비 -22.9% 눌림목 진입",
+        "최근 6개월 임원 내부자 매수 우위 (매수 1건)"
+      ],
+      "bear_points": [
+        "현금흐름 압박 또는 과도한 CapEx (FCF 마진 -21.1%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "중립",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -0.4,
+        "smart_dca_return_pct": -0.4,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -6475,6 +8007,29 @@
         "peg_ratio": null,
         "rsi_14": 45.4,
         "analyst_buy_pct": 97.0
+      },
+      "short_pct_float": 5.62,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 12,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "52주 고점 대비 -18.2% 눌림목 진입"
+      ],
+      "bear_points": [
+        "재무 경고: 재무 레버리지 경고 (이자보상배율<2 또는 순부채/EBITDA>5)",
+        "매출 성장 둔화 (YoY -15.6%)",
+        "낮은 자본 효율성 (ROIC -1.8%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "성장 둔화",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -6.6,
+        "smart_dca_return_pct": -6.6,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -6569,6 +8124,29 @@
         "peg_ratio": 5.7,
         "rsi_14": 46.5,
         "analyst_buy_pct": 68.0
+      },
+      "short_pct_float": 4.79,
+      "insider_buys_6m": 2,
+      "insider_sells_6m": 3,
+      "insider_signal": "매수·매도 혼재",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +70.6%)",
+        "우수한 현금창출력 (FCF 마진 27.2%)"
+      ],
+      "bear_points": [
+        "재무 경고: 재무 레버리지 경고 (이자보상배율<2 또는 순부채/EBITDA>5)",
+        "낮은 자본 효율성 (ROIC 5.1%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 12.4,
+        "smart_dca_return_pct": 12.9,
+        "alpha_pct": 0.5,
+        "avg_cost_diff_pct": -0.46
       }
     },
     {
@@ -6659,6 +8237,28 @@
         "peg_ratio": 1.12,
         "rsi_14": 68.8,
         "analyst_buy_pct": 25.0
+      },
+      "short_pct_float": 40.76,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 1,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "52주 고점 대비 -25.7% 눌림목 진입"
+      ],
+      "bear_points": [
+        "단기 기술적 과열 (RSI 69)",
+        "높은 공매도 비중 (40.8%) — 변동성 주의"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 18.9,
+        "smart_dca_return_pct": 18.9,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -6749,6 +8349,28 @@
         "peg_ratio": null,
         "rsi_14": 46.7,
         "analyst_buy_pct": 56.0
+      },
+      "short_pct_float": 15.27,
+      "insider_buys_6m": 1,
+      "insider_sells_6m": 20,
+      "insider_signal": "매수·매도 혼재",
+      "bull_points": [
+        "52주 고점 대비 -57.8% 눌림목 진입"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC 5.5%)",
+        "높은 공매도 비중 (15.3%) — 변동성 주의"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -22.2,
+        "smart_dca_return_pct": -22.2,
+        "alpha_pct": -0.0,
+        "avg_cost_diff_pct": 0.01
       }
     },
     {
@@ -6839,6 +8461,28 @@
         "peg_ratio": null,
         "rsi_14": 58.8,
         "analyst_buy_pct": 80.0
+      },
+      "short_pct_float": 2.93,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 38,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +28.3%)",
+        "우수한 현금창출력 (FCF 마진 43.3%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (38건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 70.2,
+        "smart_dca_return_pct": 71.2,
+        "alpha_pct": 1.0,
+        "avg_cost_diff_pct": -0.6
       }
     },
     {
@@ -6929,6 +8573,27 @@
         "peg_ratio": 26.98,
         "rsi_14": 51.1,
         "analyst_buy_pct": 72.0
+      },
+      "short_pct_float": 4.57,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 11.4,
+        "smart_dca_return_pct": 11.4,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -7019,6 +8684,29 @@
         "peg_ratio": 18.48,
         "rsi_14": 52.3,
         "analyst_buy_pct": 52.0
+      },
+      "short_pct_float": 10.29,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 1,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "우수한 현금창출력 (FCF 마진 26.9%)",
+        "52주 고점 대비 -48.5% 눌림목 진입"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC 7.4%)",
+        "높은 공매도 비중 (10.3%) — 변동성 주의"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -6.8,
+        "smart_dca_return_pct": -5.5,
+        "alpha_pct": 1.3,
+        "avg_cost_diff_pct": -1.4
       }
     },
     {
@@ -7109,6 +8797,28 @@
         "peg_ratio": 4.0,
         "rsi_14": 53.8,
         "analyst_buy_pct": 66.0
+      },
+      "short_pct_float": 3.24,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 16,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +18.9%)",
+        "우수한 현금창출력 (FCF 마진 26.6%)"
+      ],
+      "bear_points": [
+        "최근 6개월 내부자 매도 집중 (16건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 23.5,
+        "smart_dca_return_pct": 23.7,
+        "alpha_pct": 0.2,
+        "avg_cost_diff_pct": -0.17
       }
     },
     {
@@ -7199,6 +8909,28 @@
         "peg_ratio": 2.14,
         "rsi_14": 56.1,
         "analyst_buy_pct": 58.0
+      },
+      "short_pct_float": 2.95,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 4,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +19.0%)",
+        "52주 고점 대비 -20.3% 눌림목 진입"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -5.7,
+        "smart_dca_return_pct": -5.8,
+        "alpha_pct": -0.1,
+        "avg_cost_diff_pct": 0.12
       }
     },
     {
@@ -7289,6 +9021,27 @@
         "peg_ratio": 2.99,
         "rsi_14": 59.1,
         "analyst_buy_pct": 50.0
+      },
+      "short_pct_float": 4.36,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 2,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 26.1%)"
+      ],
+      "bear_points": [
+        "52주 신고가 부근으로 단기 추격 부담"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 19.0,
+        "smart_dca_return_pct": 19.0,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -7379,6 +9132,27 @@
         "peg_ratio": 6.52,
         "rsi_14": 50.8,
         "analyst_buy_pct": 60.0
+      },
+      "short_pct_float": 2.11,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 3,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 11.2,
+        "smart_dca_return_pct": 10.6,
+        "alpha_pct": -0.5,
+        "avg_cost_diff_pct": 0.49
       }
     },
     {
@@ -7470,6 +9244,30 @@
         "peg_ratio": 1.78,
         "rsi_14": 73.0,
         "analyst_buy_pct": 20.0
+      },
+      "short_pct_float": 2.08,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 9,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +20.5%)",
+        "우수한 현금창출력 (FCF 마진 36.6%)"
+      ],
+      "bear_points": [
+        "52주 신고가 부근으로 단기 추격 부담",
+        "단기 기술적 과열 (RSI 73)",
+        "최근 6개월 내부자 매도 집중 (9건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "매수 찬성",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 77.5,
+        "smart_dca_return_pct": 81.1,
+        "alpha_pct": 3.7,
+        "avg_cost_diff_pct": -2.03
       }
     },
     {
@@ -7560,6 +9358,28 @@
         "peg_ratio": 4.26,
         "rsi_14": 50.5,
         "analyst_buy_pct": 22.0
+      },
+      "short_pct_float": 4.28,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 4,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +15.5%)",
+        "높은 자본 효율·재투자 성과 (ROIC 31.3%)"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 11.1,
+        "smart_dca_return_pct": 11.2,
+        "alpha_pct": 0.1,
+        "avg_cost_diff_pct": -1.01
       }
     },
     {
@@ -7650,6 +9470,28 @@
         "peg_ratio": 7.36,
         "rsi_14": 66.5,
         "analyst_buy_pct": 69.0
+      },
+      "short_pct_float": 2.81,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 17,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +36.3%)"
+      ],
+      "bear_points": [
+        "52주 신고가 부근으로 단기 추격 부담",
+        "최근 6개월 내부자 매도 집중 (17건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "매수 찬성",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 36.5,
+        "smart_dca_return_pct": 37.1,
+        "alpha_pct": 0.5,
+        "avg_cost_diff_pct": -1.56
       }
     },
     {
@@ -7740,6 +9582,29 @@
         "peg_ratio": null,
         "rsi_14": 52.9,
         "analyst_buy_pct": 10.0
+      },
+      "short_pct_float": 13.0,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "매출 성장 둔화 (YoY -2.0%)",
+        "낮은 자본 효율성 (ROIC 6.3%)",
+        "높은 공매도 비중 (13.0%) — 변동성 주의"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "성장 둔화",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 7.8,
+        "smart_dca_return_pct": 7.8,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -7830,6 +9695,29 @@
         "peg_ratio": 2.23,
         "rsi_14": 59.6,
         "analyst_buy_pct": 30.0
+      },
+      "short_pct_float": 2.84,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 13,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 55.0%)",
+        "우수한 현금창출력 (FCF 마진 29.4%)"
+      ],
+      "bear_points": [
+        "52주 신고가 부근으로 단기 추격 부담",
+        "최근 6개월 내부자 매도 집중 (13건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 30.1,
+        "smart_dca_return_pct": 30.1,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -7920,6 +9808,28 @@
         "peg_ratio": 5.04,
         "rsi_14": 53.7,
         "analyst_buy_pct": 43.0
+      },
+      "short_pct_float": 4.48,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 7,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "높은 자본 효율·재투자 성과 (ROIC 29.6%)"
+      ],
+      "bear_points": [
+        "매출 성장 둔화 (YoY -4.5%)",
+        "최근 6개월 내부자 매도 집중 (7건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "성장 둔화",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 10.6,
+        "smart_dca_return_pct": 11.2,
+        "alpha_pct": 0.6,
+        "avg_cost_diff_pct": -0.94
       }
     },
     {
@@ -8011,6 +9921,30 @@
         "peg_ratio": 5.05,
         "rsi_14": 76.5,
         "analyst_buy_pct": 64.0
+      },
+      "short_pct_float": 1.84,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 21,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +24.4%)",
+        "높은 자본 효율·재투자 성과 (ROIC 19.3%)"
+      ],
+      "bear_points": [
+        "52주 신고가 부근으로 단기 추격 부담",
+        "단기 기술적 과열 (RSI 76)",
+        "최근 6개월 내부자 매도 집중 (21건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "매수 찬성",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 37.3,
+        "smart_dca_return_pct": 37.0,
+        "alpha_pct": -0.3,
+        "avg_cost_diff_pct": 0.19
       }
     },
     {
@@ -8101,6 +10035,29 @@
         "peg_ratio": null,
         "rsi_14": 63.9,
         "analyst_buy_pct": 44.0
+      },
+      "short_pct_float": 3.58,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 17,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +20.5%)",
+        "우수한 현금창출력 (FCF 마진 32.1%)"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC -16.8%)",
+        "최근 6개월 내부자 매도 집중 (17건)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 68.1,
+        "smart_dca_return_pct": 68.1,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -8192,6 +10149,27 @@
         "peg_ratio": 5.68,
         "rsi_14": 62.6,
         "analyst_buy_pct": 70.0
+      },
+      "short_pct_float": 7.72,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 1,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +17.7%)"
+      ],
+      "bear_points": [
+        "52주 신고가 부근으로 단기 추격 부담"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 37.2,
+        "smart_dca_return_pct": 37.2,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -8286,6 +10264,29 @@
         "peg_ratio": 2.28,
         "rsi_14": 56.7,
         "analyst_buy_pct": 90.0
+      },
+      "short_pct_float": 10.9,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "재무 경고: 재무 레버리지 경고 (이자보상배율<2 또는 순부채/EBITDA>5)",
+        "낮은 자본 효율성 (ROIC 3.6%)",
+        "현금흐름 압박 또는 과도한 CapEx (FCF 마진 -56.9%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 4.3,
+        "smart_dca_return_pct": 4.7,
+        "alpha_pct": 0.4,
+        "avg_cost_diff_pct": -0.43
       }
     },
     {
@@ -8379,6 +10380,29 @@
         "peg_ratio": 1.99,
         "rsi_14": 47.1,
         "analyst_buy_pct": 18.0
+      },
+      "short_pct_float": 4.31,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "재무 경고: 재무 레버리지 경고 (이자보상배율<2 또는 순부채/EBITDA>5)",
+        "낮은 자본 효율성 (ROIC 5.1%)",
+        "현금흐름 압박 또는 과도한 CapEx (FCF 마진 -13.6%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -0.9,
+        "smart_dca_return_pct": -0.5,
+        "alpha_pct": 0.4,
+        "avg_cost_diff_pct": -0.35
       }
     },
     {
@@ -8473,6 +10497,29 @@
         "peg_ratio": 38.59,
         "rsi_14": 55.3,
         "analyst_buy_pct": 45.0
+      },
+      "short_pct_float": 1.95,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 3,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "52주 고점 대비 -18.9% 눌림목 진입"
+      ],
+      "bear_points": [
+        "재무 경고: 영업이익률 3년 평균 대비 50% 이상 급락",
+        "매출 성장 둔화 (YoY -0.2%)",
+        "낮은 자본 효율성 (ROIC 7.2%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "성장 둔화",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 1.1,
+        "smart_dca_return_pct": 1.1,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -8564,6 +10611,28 @@
         "peg_ratio": 104.28,
         "rsi_14": 45.5,
         "analyst_buy_pct": 71.0
+      },
+      "short_pct_float": 2.97,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 2,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "매출 성장 둔화 (YoY +2.3%)",
+        "낮은 자본 효율성 (ROIC 6.1%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "성장 둔화",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 7.1,
+        "smart_dca_return_pct": 7.1,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -8658,6 +10727,29 @@
         "peg_ratio": 3.93,
         "rsi_14": 54.1,
         "analyst_buy_pct": 65.0
+      },
+      "short_pct_float": 4.7,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 2,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "재무 경고: 재무 레버리지 경고 (이자보상배율<2 또는 순부채/EBITDA>5)",
+        "낮은 자본 효율성 (ROIC 5.0%)",
+        "현금흐름 압박 또는 과도한 CapEx (FCF 마진 -35.5%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 1.9,
+        "smart_dca_return_pct": 2.1,
+        "alpha_pct": 0.2,
+        "avg_cost_diff_pct": -0.21
       }
     },
     {
@@ -8749,6 +10841,27 @@
         "peg_ratio": 25.98,
         "rsi_14": 63.9,
         "analyst_buy_pct": 42.0
+      },
+      "short_pct_float": 2.82,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 1,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "매출 성장 둔화 (YoY -6.1%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "성장 둔화",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 9.2,
+        "smart_dca_return_pct": 9.2,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -8840,6 +10953,28 @@
         "peg_ratio": 4.06,
         "rsi_14": 66.9,
         "analyst_buy_pct": 67.0
+      },
+      "short_pct_float": 3.88,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 2,
+      "insider_signal": "일부 차익 실현",
+      "bull_points": [
+        "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC 7.9%)",
+        "52주 신고가 부근으로 단기 추격 부담"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 49.2,
+        "smart_dca_return_pct": 49.2,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -8931,6 +11066,30 @@
         "peg_ratio": 16.52,
         "rsi_14": 72.2,
         "analyst_buy_pct": 79.0
+      },
+      "short_pct_float": 2.9,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 18,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +39.2%)",
+        "우수한 현금창출력 (FCF 마진 39.0%)"
+      ],
+      "bear_points": [
+        "낮은 자본 효율성 (ROIC 2.0%)",
+        "52주 신고가 부근으로 단기 추격 부담",
+        "단기 기술적 과열 (RSI 72)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "중립",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": 105.6,
+        "smart_dca_return_pct": 105.6,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -9026,6 +11185,29 @@
         "peg_ratio": null,
         "rsi_14": 40.7,
         "analyst_buy_pct": 94.0
+      },
+      "short_pct_float": 7.5,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 12,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "52주 고점 대비 -66.4% 눌림목 진입"
+      ],
+      "bear_points": [
+        "재무 경고: 재무 레버리지 경고 (이자보상배율<2 또는 순부채/EBITDA>5)",
+        "재무 경고: TTM 영업현금흐름(OCF) 적자",
+        "매출 성장 둔화 (YoY -2.5%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "성장 둔화",
+        "contrarian": "대기/관망"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -44.7,
+        "smart_dca_return_pct": -44.7,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     },
     {
@@ -9121,6 +11303,30 @@
         "peg_ratio": 8.82,
         "rsi_14": 65.1,
         "analyst_buy_pct": 82.0
+      },
+      "short_pct_float": 8.01,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 9,
+      "insider_signal": "내부자 매도 집중",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +27.9%)",
+        "52주 고점 대비 -31.8% 눌림목 진입"
+      ],
+      "bear_points": [
+        "재무 경고: 재무 레버리지 경고 (이자보상배율<2 또는 순부채/EBITDA>5)",
+        "재무 경고: 영업이익률 3년 평균 대비 50% 이상 급락",
+        "낮은 자본 효율성 (ROIC -1.1%)"
+      ],
+      "persona_verdicts": {
+        "buffett": "신중/패스",
+        "growth": "성장 둔화",
+        "contrarian": "과열 경계"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -5.4,
+        "smart_dca_return_pct": -5.4,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       }
     }
   ]

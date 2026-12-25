@@ -115,6 +115,11 @@ class StockMetrics:
     dividend_yield_pct: float = 0.0
     earnings_date: Optional[str] = None
     sparkline_1y: List[float] = field(default_factory=list)
+    short_pct_float: Optional[float] = None
+    insider_buys_6m: int = 0
+    insider_sells_6m: int = 0
+    insider_signal: str = "중립"
+    backtest_1y: Dict[str, float] = field(default_factory=dict)
 
 
 @dataclass
@@ -168,6 +173,14 @@ class ScoredStock:
     earnings_date: Optional[str] = None
     sparkline_1y: List[float] = field(default_factory=list)
     raw_metrics: Dict[str, Optional[float]] = field(default_factory=dict)
+    short_pct_float: Optional[float] = None
+    insider_buys_6m: int = 0
+    insider_sells_6m: int = 0
+    insider_signal: str = "중립"
+    bull_points: List[str] = field(default_factory=list)
+    bear_points: List[str] = field(default_factory=list)
+    persona_verdicts: Dict[str, str] = field(default_factory=dict)
+    backtest_1y: Dict[str, float] = field(default_factory=dict)
 
     def to_dict(self) -> Dict:
         return asdict(self)
@@ -526,6 +539,85 @@ def build_summary_reasons(
     return reasons[:3]
 
 
+def build_bull_bear_and_personas(
+    s: StockMetrics,
+    q_100: float,
+    p_100: float,
+    h_100: float,
+    flags: List[str],
+) -> Tuple[List[str], List[str], Dict[str, str]]:
+    """Generate Bull vs Bear debate points & 3 investor-style verdicts (Buffett / Growth / Contrarian)."""
+    bulls: List[str] = []
+    bears: List[str] = []
+
+    if s.revenue_growth_yoy is not None:
+        if s.revenue_growth_yoy >= 0.15:
+            bulls.append(f"강한 외형 성장세 (매출 YoY {s.revenue_growth_yoy*100:+.1f}%)")
+        elif s.revenue_growth_yoy < 0.03:
+            bears.append(f"매출 성장 둔화 (YoY {s.revenue_growth_yoy*100:+.1f}%)")
+
+    if s.roic is not None:
+        if s.roic >= 0.18:
+            bulls.append(f"높은 자본 효율·재투자 성과 (ROIC {s.roic*100:.1f}%)")
+        elif s.roic < 0.08:
+            bears.append(f"낮은 자본 효율성 (ROIC {s.roic*100:.1f}%)")
+
+    if s.fcf_margin is not None:
+        if s.fcf_margin >= 0.20:
+            bulls.append(f"우수한 현금창출력 (FCF 마진 {s.fcf_margin*100:.1f}%)")
+        elif s.fcf_margin < 0.02:
+            bears.append(f"현금흐름 압박 또는 과도한 CapEx (FCF 마진 {s.fcf_margin*100:.1f}%)")
+
+    if s.drawdown_52w is not None and s.drawdown_52w <= -0.15:
+        bulls.append(f"52주 고점 대비 {s.drawdown_52w*100:.1f}% 눌림목 진입")
+    elif s.drawdown_52w is not None and s.drawdown_52w > -0.03:
+        bears.append("52주 신고가 부근으로 단기 추격 부담")
+
+    if s.rsi_14 is not None and s.rsi_14 >= 68:
+        bears.append(f"단기 기술적 과열 (RSI {s.rsi_14:.0f})")
+    elif s.rsi_14 is not None and s.rsi_14 <= 36:
+        bulls.append(f"단기 과매도 구간 진입 (RSI {s.rsi_14:.0f})")
+
+    if s.short_pct_float is not None and s.short_pct_float >= 8.0:
+        bears.append(f"높은 공매도 비중 ({s.short_pct_float:.1f}%) — 변동성 주의")
+
+    if s.insider_buys_6m > 0 and s.insider_buys_6m >= s.insider_sells_6m:
+        bulls.append(f"최근 6개월 임원 내부자 매수 우위 (매수 {s.insider_buys_6m}건)")
+    elif s.insider_sells_6m >= 5 and s.insider_buys_6m == 0:
+        bears.append(f"최근 6개월 내부자 매도 집중 ({s.insider_sells_6m}건)")
+
+    for fl in flags:
+        bears.insert(0, f"재무 경고: {fl}")
+
+    if not bulls:
+        bulls.append("나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유")
+    if not bears:
+        bears.append("뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)")
+
+    buffett_score = 0.55 * q_100 + 0.45 * p_100 - (25 if flags else 0)
+    buffett = "매수 찬성" if buffett_score >= 68 else ("중립" if buffett_score >= 48 else "신중/패스")
+
+    rev_g = (s.revenue_growth_yoy or 0.0) * 100
+    growth = (
+        "매수 찬성"
+        if (rev_g >= 15 and q_100 >= 60 and not flags)
+        else ("중립" if (rev_g >= 6 and len(flags) <= 1) else "성장 둔화")
+    )
+
+    contra_score = 0.55 * p_100 + 0.45 * h_100
+    contrarian = (
+        "기회 포착"
+        if (contra_score >= 68 and q_100 >= 45 and not flags)
+        else ("대기/관망" if contra_score >= 45 else "과열 경계")
+    )
+
+    return bulls[:3], bears[:3], {
+        "buffett": buffett,
+        "growth": growth,
+        "contrarian": contrarian,
+    }
+
+
 def score_universe(
     stocks: List[StockMetrics],
     macro: MarketMacro,
@@ -564,6 +656,8 @@ def score_universe(
         if s.target_mean_price and s.price > 0:
             target_upside = round(((s.target_mean_price - s.price) / s.price) * 100.0, 1)
 
+        bulls, bears, personas = build_bull_bear_and_personas(s, q_100, p_100, h_100, flags)
+
         scored.append(
             ScoredStock(
                 ticker=s.ticker,
@@ -594,6 +688,14 @@ def score_universe(
                 dividend_yield_pct=round(s.dividend_yield_pct, 2),
                 earnings_date=s.earnings_date,
                 sparkline_1y=s.sparkline_1y,
+                short_pct_float=s.short_pct_float,
+                insider_buys_6m=s.insider_buys_6m,
+                insider_sells_6m=s.insider_sells_6m,
+                insider_signal=s.insider_signal,
+                bull_points=bulls,
+                bear_points=bears,
+                persona_verdicts=personas,
+                backtest_1y=s.backtest_1y,
                 raw_metrics={
                     "rev_growth_pct": round(s.revenue_growth_yoy * 100, 1) if s.revenue_growth_yoy is not None else None,
                     "oi_growth_pct": round(s.operating_income_growth_yoy * 100, 1) if s.operating_income_growth_yoy is not None else None,
