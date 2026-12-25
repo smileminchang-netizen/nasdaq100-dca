@@ -43,6 +43,8 @@ const state = {
   trades: [],       // [{ date, ticker, side, qty, priceUsd }]
   zenMode: false,
   finnhubKey: "",
+  finnhubAuto: true,
+  liveQuotes: {},   // { TICKER: { price, pct, ts } }
   maPeriods: [20, 50, 200],
   compareA: "NVDA",
   compareB: "AVGO",
@@ -80,6 +82,7 @@ function loadLocalState() {
     if (Array.isArray(saved.trades)) state.trades = saved.trades;
     if (typeof saved.zenMode === "boolean") state.zenMode = saved.zenMode;
     if (typeof saved.finnhubKey === "string") state.finnhubKey = saved.finnhubKey;
+    if (typeof saved.finnhubAuto === "boolean") state.finnhubAuto = saved.finnhubAuto;
     if (Array.isArray(saved.maPeriods) && saved.maPeriods.length === 3) {
       state.maPeriods = saved.maPeriods.map((n, i) => {
         const v = Math.round(Number(n));
@@ -113,6 +116,7 @@ function saveLocalState() {
       trades: state.trades,
       zenMode: state.zenMode,
       finnhubKey: state.finnhubKey,
+      finnhubAuto: state.finnhubAuto,
       maPeriods: state.maPeriods,
     }));
   } catch (_) {}
@@ -427,10 +431,75 @@ async function fetchFinnhubLivePrice(ticker) {
     if (!res.ok) return null;
     const q = await res.json();
     if (q && typeof q.c === "number" && q.c > 0) {
-      return { price: q.c, pct: typeof q.dp === "number" ? q.dp : 0 };
+      const item = { price: Number(q.c.toFixed(2)), pct: typeof q.dp === "number" ? Number(q.dp.toFixed(2)) : 0, ts: Date.now() };
+      state.liveQuotes[ticker] = item;
+      applyLiveQuoteToPayload(ticker, item);
+      return item;
     }
   } catch (_) {}
   return null;
+}
+
+function applyLiveQuoteToPayload(ticker, live) {
+  if (!state.payload || !live) return;
+  const st = (state.payload.stocks || []).find((x) => x.ticker === ticker);
+  if (st) {
+    st.price = live.price;
+    st.day_change_pct = live.pct;
+  }
+  const etf = (state.payload.etfs || []).find((x) => x.ticker === ticker);
+  if (etf) {
+    etf.price = live.price;
+    etf.day_change_pct = live.pct;
+  }
+  if (ticker === "SCHD" && state.payload.schd) {
+    state.payload.schd.price = live.price;
+    if (state.payload.schd.annual_dividend_per_share > 0 && live.price > 0) {
+      state.payload.schd.dividend_yield_pct = Number(
+        ((state.payload.schd.annual_dividend_per_share / live.price) * 100).toFixed(2)
+      );
+    }
+  }
+}
+
+let livePollTimer = null;
+
+async function refreshLiveQuotesBatch(silent = true) {
+  if (!state.finnhubKey || !state.finnhubKey.trim() || !state.payload) return 0;
+  // Collect priority tickers: Core ETFs + Watchlist + Held Assets (capped at 25 to stay well within 60/min free tier)
+  const set = new Set(["QQQ", "QQQM", "VOO", "SCHD", "SOXX"]);
+  state.watchlist.forEach((t) => set.add(t));
+  Object.keys(state.holdings || {}).forEach((t) => set.add(t));
+  const list = Array.from(set).slice(0, 25);
+
+  let okCount = 0;
+  // Fetch in small parallel batches of 5
+  for (let i = 0; i < list.length; i += 5) {
+    const chunk = list.slice(i, i + 5);
+    const res = await Promise.all(chunk.map((tk) => fetchFinnhubLivePrice(tk)));
+    res.forEach((r) => { if (r) okCount++; });
+  }
+
+  if (okCount > 0) {
+    const nowStr = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    document.getElementById("lastUpdated").innerHTML =
+      `<span class="live-dot"></span>LIVE ${nowStr} · ₩${Math.round(getFx()).toLocaleString()}/$`;
+    renderAll();
+    if (!silent) showToast(`실시간 시세 ${okCount}종목 업데이트 완료`);
+  }
+  return okCount;
+}
+
+function restartLivePolling() {
+  if (livePollTimer) {
+    clearInterval(livePollTimer);
+    livePollTimer = null;
+  }
+  if (state.finnhubKey && state.finnhubKey.trim() && state.finnhubAuto) {
+    livePollTimer = setInterval(() => {
+      if (!document.hidden) refreshLiveQuotesBatch(true);
+    }, 60000);
+  }
 }
 
 async function mountTradingViewChart(ticker, fallbackPoints) {
@@ -456,11 +525,15 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
 
   if (state.finnhubKey && state.finnhubKey.trim()) {
     fetchFinnhubLivePrice(ticker).then((live) => {
+      if (!live) return;
       const subEl = document.getElementById("tvLiveSub");
-      if (live && subEl) {
-        const cls = live.pct >= 0 ? "text-green" : "text-red";
-        subEl.innerHTML = `<span class="${cls}" style="font-weight:700;">LIVE ${fmtPricePair(live.price).primary} (${live.pct >= 0 ? "+" : ""}${live.pct.toFixed(2)}%)</span>`;
+      const cls = live.pct >= 0 ? "text-green" : "text-red";
+      if (subEl) {
+        subEl.innerHTML = `<span class="live-pill">LIVE</span> <span class="${cls}" style="font-weight:700;">${fmtPricePair(live.price).primary} (${live.pct >= 0 ? "+" : ""}${live.pct.toFixed(2)}%)</span>`;
       }
+      const hdrPx = document.getElementById("detailHeaderPrice");
+      if (hdrPx) hdrPx.textContent = fmtPricePair(live.price).primary;
+      renderAll();
     });
   }
 
@@ -2313,7 +2386,7 @@ function openStockDetail(ticker) {
   document.getElementById("detailBody").innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
       <div>
-        <div style="font-size:20px; font-weight:800; color:var(--text-strong);">${s.ticker} <span style="font-size:15px; color:var(--text); font-weight:700;">${px.primary}</span></div>
+        <div style="font-size:20px; font-weight:800; color:var(--text-strong);">${s.ticker} <span id="detailHeaderPrice" style="font-size:15px; color:var(--text); font-weight:700;">${px.primary}</span></div>
         <div style="font-size:11px; color:var(--muted);">${s.name} · ${px.secondary} · ${SECTOR_KO[s.sector] || s.sector}</div>
       </div>
       <button class="secondary-btn" id="modalStarBtn" type="button">${starred ? "★ 관심" : "☆ 관심"}</button>
@@ -2460,6 +2533,19 @@ function syncSettingsUI() {
   if (document.activeElement !== fxSet) fxSet.value = fxRounded;
   const fhInput = document.getElementById("finnhubKeyInput");
   if (fhInput && document.activeElement !== fhInput) fhInput.value = state.finnhubKey || "";
+  const fhAuto = document.getElementById("finnhubAutoCheck");
+  if (fhAuto) fhAuto.checked = !!state.finnhubAuto;
+  const fhStatus = document.getElementById("finnhubStatusText");
+  if (fhStatus) {
+    if (state.finnhubKey && state.finnhubKey.trim()) {
+      const cnt = Object.keys(state.liveQuotes || {}).length;
+      fhStatus.innerHTML = cnt > 0
+        ? `<span class="text-green">LIVE 연결됨 (${cnt}종목)</span>`
+        : `<span class="text-accent">키 저장됨</span>`;
+    } else {
+      fhStatus.textContent = "미연결 (일일 배치)";
+    }
+  }
 
   const m1 = document.getElementById("setMa1Input");
   const m2 = document.getElementById("setMa2Input");
@@ -2504,7 +2590,12 @@ async function fetchData(forceReload = false) {
     document.getElementById("lastUpdated").textContent =
       `기준: ${formatted} · ₩${Math.round(getFx()).toLocaleString()}/$`;
     renderAll();
-    if (forceReload) showToast("최신 데이터로 갱신했습니다");
+    if (state.finnhubKey && state.finnhubKey.trim()) {
+      await refreshLiveQuotesBatch(!forceReload);
+      restartLivePolling();
+    } else if (forceReload) {
+      showToast("최신 데이터로 갱신했습니다");
+    }
   } catch (err) {
     document.getElementById("lastUpdated").textContent = "데이터 로드 실패 (오프라인 확인)";
     console.error(err);
@@ -2933,6 +3024,41 @@ function bindEvents() {
     fhInput.addEventListener("input", () => {
       state.finnhubKey = fhInput.value.trim();
       saveLocalState();
+      syncSettingsUI();
+      restartLivePolling();
+    });
+  }
+
+  const fhAuto = document.getElementById("finnhubAutoCheck");
+  if (fhAuto) {
+    fhAuto.addEventListener("change", () => {
+      state.finnhubAuto = fhAuto.checked;
+      saveLocalState();
+      restartLivePolling();
+    });
+  }
+
+  const testFhBtn = document.getElementById("testFinnhubBtn");
+  if (testFhBtn) {
+    testFhBtn.addEventListener("click", async () => {
+      const key = (document.getElementById("finnhubKeyInput")?.value || "").trim();
+      if (!key) {
+        showToast("먼저 Finnhub 무료 API Key를 입력해 주세요");
+        return;
+      }
+      state.finnhubKey = key;
+      saveLocalState();
+      testFhBtn.textContent = "연결 확인 중...";
+      const probe = await fetchFinnhubLivePrice("AAPL");
+      if (probe) {
+        const cnt = await refreshLiveQuotesBatch(true);
+        restartLivePolling();
+        syncSettingsUI();
+        showToast(`실시간 연동 성공! (${cnt}종목 LIVE 반영 · AAPL ${fmtPricePair(probe.price).primary})`);
+      } else {
+        showToast("API 키 연결 실패 — 키가 올바른지 확인해 주세요");
+      }
+      testFhBtn.textContent = "연결 테스트 & 실시간 시세 불러오기";
     });
   }
 

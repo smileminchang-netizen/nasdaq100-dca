@@ -875,6 +875,33 @@ html, body {
   text-align: center;
 }
 
+.live-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--up);
+  margin-right: 4px;
+  vertical-align: middle;
+  box-shadow: 0 0 6px var(--up);
+}
+
+.live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--up-bg);
+  color: #26a69a;
+  border: 1px solid rgba(8, 153, 129, 0.4);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+  vertical-align: middle;
+  margin-left: 4px;
+}
+
 .range-track {
   height: 4px;
   background: var(--surface-3);

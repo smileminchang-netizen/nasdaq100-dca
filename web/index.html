@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=11" />
+  <link rel="stylesheet" href="./styles.css?v=12" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
@@ -687,14 +687,21 @@
 
       <div class="card" style="background:var(--surface-2); border-radius:6px; border:1px solid var(--border); margin-bottom:10px;">
         <div class="card-title">
-          <strong>실시간 시세 연동 (선택 · Finnhub 무료 API)</strong>
+          <strong>실시간 시세 연동 (Finnhub 무료 API)</strong>
+          <a href="https://finnhub.io/register" target="_blank" rel="noopener" style="font-size:11px; color:#6ea0ff; text-decoration:none; font-weight:700;">무료 키 발급 ↗</a>
         </div>
-        <div class="field">
-          <label for="finnhubKeyInput">Finnhub API Key (미입력 시 매일 장중·장마감 자동 배치 시세 사용)</label>
-          <input id="finnhubKeyInput" type="password" placeholder="무료 키 입력 시 종목 상세·새로고침에 실시간 현재가 반영" />
+        <div class="field" style="margin-bottom:8px;">
+          <label for="finnhubKeyInput">Finnhub API Key (무료 · 카드 불필요 · 분당 60회 · 폰 로컬 저장)</label>
+          <input id="finnhubKeyInput" type="password" placeholder="여기에 발급받은 API Key 붙여넣기" />
         </div>
-        <div style="font-size:10px; color:var(--muted); margin-top:5px;">
-          키가 없어도 평일 새벽 1시 · 아침 7시(KST) 자동 갱신됩니다. 입력한 키는 폰 내부에만 저장됩니다.
+        <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
+          <button id="testFinnhubBtn" class="primary-btn" style="margin-top:0; padding:8px; font-size:12px;" type="button">연결 테스트 &amp; 실시간 시세 불러오기</button>
+        </div>
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:var(--muted);">
+          <label style="display:flex; align-items:center; gap:5px; cursor:pointer; color:var(--text);">
+            <input id="finnhubAutoCheck" type="checkbox" checked /> 장중 60초마다 자동 실시간 갱신
+          </label>
+          <span id="finnhubStatusText">미연결</span>
         </div>
       </div>
 
@@ -711,7 +718,7 @@
     </div>
   </div>
 
-  <script src="./lib/lightweight-charts.min.js?v=11"></script>
-  <script src="./app.js?v=11"></script>
+  <script src="./lib/lightweight-charts.min.js?v=12"></script>
+  <script src="./app.js?v=12"></script>
 </body>
 </html>
