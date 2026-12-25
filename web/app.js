@@ -42,6 +42,7 @@ const state = {
   memos: {},        // { TICKER: string }
   trades: [],       // [{ date, ticker, side, qty, priceUsd }]
   zenMode: false,
+  finnhubKey: "",
   compareA: "NVDA",
   compareB: "AVGO",
 };
@@ -77,6 +78,7 @@ function loadLocalState() {
     if (saved.memos && typeof saved.memos === "object") state.memos = saved.memos;
     if (Array.isArray(saved.trades)) state.trades = saved.trades;
     if (typeof saved.zenMode === "boolean") state.zenMode = saved.zenMode;
+    if (typeof saved.finnhubKey === "string") state.finnhubKey = saved.finnhubKey;
   } catch (_) {}
 }
 
@@ -103,6 +105,7 @@ function saveLocalState() {
       memos: state.memos,
       trades: state.trades,
       zenMode: state.zenMode,
+      finnhubKey: state.finnhubKey,
     }));
   } catch (_) {}
 }
@@ -229,19 +232,21 @@ function renderSvgSparkline(points, width = 320, height = 90) {
 }
 
 // ---------------------------------------------------------------------------
-// TradingView Lightweight Charts Interactive Controller (Daily OHLCV + MA20/50/200)
+// TradingView Lightweight Charts Controller (D/W/M/Y + 6 Drawing/Measure Tools)
 // ---------------------------------------------------------------------------
 
 const chartCache = {};
 let activeTvChart = null;
 let activeTvResizeObserver = null;
 const tvPrefs = {
-  range: "6M",     // 1M | 3M | 6M | 1Y | 2Y
-  type: "candle",  // candle | line
+  tf: "d",          // d (일봉) | w (주봉) | m (월봉) | y (년봉)
+  range: "6M",      // 1M | 3M | 6M | 1Y | ALL
+  type: "candle",   // candle | line
   ma20: true,
   ma50: true,
   ma200: true,
   expanded: false,
+  tool: "crosshair", // crosshair | hline | prange | drange | vline | box
 };
 
 function destroyActiveChart() {
@@ -265,19 +270,19 @@ function tvChartShellHtml(earningsDate) {
         </div>
         <div style="text-align:right;">
           <span id="tvRangePctBadge" class="badge badge-10" style="font-size:11px;">-</span>
-          <div class="price-sub" style="margin-top:2px;">${earningsDate ? "실적: " + earningsDate : "차트 터치·드래그 → 일자별 확인"}</div>
+          <div class="price-sub" id="tvLiveSub" style="margin-top:2px;">${earningsDate ? "실적: " + earningsDate : "터치·드래그 → 일자별 확인"}</div>
         </div>
       </div>
 
       <div class="tv-ma-readout" id="tvMaReadout"></div>
 
+      <!-- Timeframe (일봉 / 주봉 / 월봉 / 년봉) + Chart Type -->
       <div class="tv-toolbar">
-        <div class="tv-btn-group" id="tvRangeBtns">
-          <button class="tv-btn ${tvPrefs.range === "1M" ? "active" : ""}" data-range="1M" type="button">1M</button>
-          <button class="tv-btn ${tvPrefs.range === "3M" ? "active" : ""}" data-range="3M" type="button">3M</button>
-          <button class="tv-btn ${tvPrefs.range === "6M" ? "active" : ""}" data-range="6M" type="button">6M</button>
-          <button class="tv-btn ${tvPrefs.range === "1Y" ? "active" : ""}" data-range="1Y" type="button">1Y</button>
-          <button class="tv-btn ${tvPrefs.range === "2Y" ? "active" : ""}" data-range="2Y" type="button">2Y</button>
+        <div class="tv-btn-group" id="tvTfBtns">
+          <button class="tv-btn ${tvPrefs.tf === "d" ? "active" : ""}" data-tf="d" type="button">일봉</button>
+          <button class="tv-btn ${tvPrefs.tf === "w" ? "active" : ""}" data-tf="w" type="button">주봉</button>
+          <button class="tv-btn ${tvPrefs.tf === "m" ? "active" : ""}" data-tf="m" type="button">월봉</button>
+          <button class="tv-btn ${tvPrefs.tf === "y" ? "active" : ""}" data-tf="y" type="button">년봉</button>
         </div>
         <div class="tv-btn-group">
           <button class="tv-btn ${tvPrefs.type === "candle" ? "active" : ""}" id="tvTypeCandle" type="button">캔들</button>
@@ -286,68 +291,170 @@ function tvChartShellHtml(earningsDate) {
         </div>
       </div>
 
-      <div class="tv-toolbar" style="margin-bottom:6px;">
+      <!-- Range + Moving Averages -->
+      <div class="tv-toolbar">
+        <div class="tv-btn-group" id="tvRangeBtns">
+          <button class="tv-btn ${tvPrefs.range === "1M" ? "active" : ""}" data-range="1M" type="button">1M</button>
+          <button class="tv-btn ${tvPrefs.range === "3M" ? "active" : ""}" data-range="3M" type="button">3M</button>
+          <button class="tv-btn ${tvPrefs.range === "6M" ? "active" : ""}" data-range="6M" type="button">6M</button>
+          <button class="tv-btn ${tvPrefs.range === "1Y" ? "active" : ""}" data-range="1Y" type="button">1Y</button>
+          <button class="tv-btn ${tvPrefs.range === "ALL" ? "active" : ""}" data-range="ALL" type="button">전체</button>
+        </div>
         <div class="tv-btn-group">
           <button class="tv-ma-chip ${tvPrefs.ma20 ? "active-20" : ""}" id="tvToggleMa20" type="button">MA20</button>
           <button class="tv-ma-chip ${tvPrefs.ma50 ? "active-50" : ""}" id="tvToggleMa50" type="button">MA50</button>
           <button class="tv-ma-chip ${tvPrefs.ma200 ? "active-200" : ""}" id="tvToggleMa200" type="button">MA200</button>
         </div>
-        <span id="tvMaStatus" style="font-size:10px; color:var(--muted);"></span>
       </div>
 
-      <div id="tvCanvas" class="tv-canvas ${tvPrefs.expanded ? "expanded" : ""}"></div>
+      <!-- TradingView Floating Drawing & Measurement Toolbar (matching user reference) -->
+      <div class="tv-draw-bar">
+        <div class="tv-draw-tools" id="tvDrawTools">
+          <button class="tv-tool-btn ${tvPrefs.tool === "crosshair" ? "active" : ""}" data-tool="crosshair" title="십자선 조회" type="button">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="9"/><line x1="12" y1="15" x2="12" y2="21"/><line x1="3" y1="12" x2="9" y2="12"/><line x1="15" y1="12" x2="21" y2="12"/></svg>
+          </button>
+          <button class="tv-tool-btn ${tvPrefs.tool === "hline" ? "active" : ""}" data-tool="hline" title="수평 가격선" type="button">
+            <svg viewBox="0 0 24 24"><line x1="3" y1="12" x2="9" y2="12"/><circle cx="12" cy="12" r="2.5"/><line x1="15" y1="12" x2="21" y2="12"/></svg>
+          </button>
+          <button class="tv-tool-btn ${tvPrefs.tool === "prange" ? "active" : ""}" data-tool="prange" title="가격 변동(% 측정)" type="button">
+            <svg viewBox="0 0 24 24"><line x1="4" y1="5" x2="16" y2="5"/><circle cx="18.5" cy="5" r="2"/><line x1="8" y1="19" x2="20" y2="19"/><circle cx="5.5" cy="19" r="2"/><line x1="12" y1="7" x2="12" y2="17"/><polyline points="9 10 12 7 15 10"/></svg>
+          </button>
+          <button class="tv-tool-btn ${tvPrefs.tool === "drange" ? "active" : ""}" data-tool="drange" title="기간 범위 측정" type="button">
+            <svg viewBox="0 0 24 24"><line x1="5" y1="4" x2="5" y2="16"/><circle cx="5" cy="18.5" r="2"/><line x1="19" y1="8" x2="19" y2="20"/><circle cx="19" cy="5.5" r="2"/><line x1="7" y1="12" x2="17" y2="12"/><polyline points="14 9 17 12 14 15"/></svg>
+          </button>
+          <button class="tv-tool-btn ${tvPrefs.tool === "vline" ? "active" : ""}" data-tool="vline" title="수직 기준선" type="button">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="9"/><circle cx="12" cy="12" r="2.5"/><line x1="12" y1="15" x2="12" y2="21"/></svg>
+          </button>
+          <button class="tv-tool-btn ${tvPrefs.tool === "box" ? "active" : ""}" data-tool="box" title="구간 상승·하락 박스 측정" type="button">
+            <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><circle cx="5" cy="5" r="2" fill="#131722"/><circle cx="19" cy="5" r="2" fill="#131722"/><circle cx="5" cy="19" r="2" fill="#131722"/><circle cx="19" cy="19" r="2" fill="#131722"/></svg>
+          </button>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span id="tvMaStatus" style="font-size:10px; color:var(--muted);"></span>
+          <button class="tv-tool-clear" id="tvClearDrawBtn" type="button">지우기</button>
+        </div>
+      </div>
+
+      <div id="tvMeasureBanner" class="tv-measure-banner">
+        <span id="tvMeasureText">시작 지점을 차트에서 터치하세요</span>
+      </div>
+
+      <div class="tv-canvas-stage">
+        <div id="tvCanvas" class="tv-canvas ${tvPrefs.expanded ? "expanded" : ""}"></div>
+        <svg id="tvOverlaySvg" class="tv-overlay-svg"></svg>
+      </div>
     </div>
   `;
 }
 
-async function fetchTickerBars(ticker) {
+async function fetchTickerChartData(ticker) {
   if (chartCache[ticker]) return chartCache[ticker];
   const res = await fetch(`./data/charts/${encodeURIComponent(ticker)}.json`);
   if (!res.ok) throw new Error(`Chart HTTP ${res.status}`);
   const data = await res.json();
-  chartCache[ticker] = data.bars || [];
+  // Backward-compatible with both { d, w, m, y } and legacy { bars }
+  chartCache[ticker] = {
+    d: data.d || data.bars || [],
+    w: data.w || [],
+    m: data.m || [],
+    y: data.y || [],
+  };
   return chartCache[ticker];
 }
 
-function sliceBarsByRange(bars, range) {
-  const daysMap = { "1M": 22, "3M": 65, "6M": 130, "1Y": 252, "2Y": 504 };
-  const count = daysMap[range] || 130;
-  return bars.length > count ? bars.slice(-count) : bars;
+function sliceBarsForTfAndRange(bars, tf, range) {
+  if (range === "ALL" || tf === "y") return bars;
+  if (tf === "d") {
+    const map = { "1M": 22, "3M": 65, "6M": 130, "1Y": 252 };
+    return bars.slice(-(map[range] || 130));
+  }
+  if (tf === "w") {
+    const map = { "1M": 8, "3M": 15, "6M": 26, "1Y": 52 };
+    return bars.slice(-(map[range] || 104));
+  }
+  if (tf === "m") {
+    const map = { "1M": 12, "3M": 24, "6M": 36, "1Y": 60 };
+    return bars.slice(-(map[range] || 120));
+  }
+  return bars;
+}
+
+async function fetchFinnhubLivePrice(ticker) {
+  if (!state.finnhubKey || !state.finnhubKey.trim()) return null;
+  try {
+    const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(ticker)}&token=${encodeURIComponent(state.finnhubKey.trim())}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const q = await res.json();
+    if (q && typeof q.c === "number" && q.c > 0) {
+      return { price: q.c, pct: typeof q.dp === "number" ? q.dp : 0 };
+    }
+  } catch (_) {}
+  return null;
 }
 
 async function mountTradingViewChart(ticker, fallbackPoints) {
   destroyActiveChart();
   const canvasEl = document.getElementById("tvCanvas");
+  const overlaySvg = document.getElementById("tvOverlaySvg");
   if (!canvasEl) return;
 
-  let allBars = [];
+  let tfBundle = null;
   try {
-    allBars = await fetchTickerBars(ticker);
+    tfBundle = await fetchTickerChartData(ticker);
   } catch (_) {
-    allBars = [];
+    tfBundle = null;
   }
 
-  if (!allBars.length || typeof window.LightweightCharts === "undefined") {
+  if (!tfBundle || !tfBundle.d.length || typeof window.LightweightCharts === "undefined") {
     canvasEl.style.height = "auto";
     canvasEl.innerHTML = renderSvgSparkline(fallbackPoints || [], 320, 110);
     const dl = document.getElementById("tvDateLabel");
-    if (dl) dl.textContent = "간편 1년 추이 차트 (오프라인)";
+    if (dl) dl.textContent = "간편 추이 차트 (오프라인)";
     return;
   }
 
-  const barByTime = Object.fromEntries(allBars.map((b) => [b.t, b]));
+  // Optional Finnhub live quote check
+  if (state.finnhubKey && state.finnhubKey.trim()) {
+    fetchFinnhubLivePrice(ticker).then((live) => {
+      const subEl = document.getElementById("tvLiveSub");
+      if (live && subEl) {
+        const cls = live.pct >= 0 ? "text-green" : "text-red";
+        subEl.innerHTML = `<span class="${cls}" style="font-weight:700;">LIVE ${fmtPricePair(live.price).primary} (${live.pct >= 0 ? "+" : ""}${live.pct.toFixed(2)}%)</span>`;
+      }
+    });
+  }
+
   const fx = getFx();
+  let drawings = [];     // { kind: 'prange'|'drange'|'vline'|'box', p1, p2 }
+  let pendingAnchor = null;
+  let priceLines = [];
+
+  const setBanner = (msg, show = true) => {
+    const b = document.getElementById("tvMeasureBanner");
+    const t = document.getElementById("tvMeasureText");
+    if (!b || !t) return;
+    t.innerHTML = msg;
+    b.classList.toggle("show", show);
+  };
 
   const renderChartView = () => {
     destroyActiveChart();
     canvasEl.innerHTML = "";
-    const sliced = sliceBarsByRange(allBars, tvPrefs.range);
+    if (overlaySvg) overlaySvg.innerHTML = "";
+    priceLines = [];
+    pendingAnchor = null;
+
+    const rawBars = (tfBundle[tvPrefs.tf] && tfBundle[tvPrefs.tf].length) ? tfBundle[tvPrefs.tf] : tfBundle.d;
+    const sliced = sliceBarsForTfAndRange(rawBars, tvPrefs.tf, tvPrefs.range);
     if (!sliced.length) return;
 
+    const barByTime = Object.fromEntries(sliced.map((b, i) => [b.t, { ...b, _idx: i }]));
     const first = sliced[0];
     const last = sliced[sliced.length - 1];
     const rangePct = first.c > 0 ? ((last.c - first.c) / first.c) * 100 : 0;
     const rangeDiffUsd = last.c - first.c;
+    const tfNameMap = { d: "일봉", w: "주봉", m: "월봉", y: "년봉" };
 
     const updateHudForBar = (b, isDefault = false) => {
       const dateEl = document.getElementById("tvDateLabel");
@@ -357,7 +464,8 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
 
       const dayChgCls = b.p >= 0 ? "text-green" : "text-red";
       const dayChgStr = `${b.p >= 0 ? "+" : ""}${b.p.toFixed(2)}%`;
-      dateEl.innerHTML = `${b.t} ${isDefault ? "(최근 종가)" : ""} · <span class="${dayChgCls}">전일비 ${dayChgStr}</span>`;
+      const periodLabel = tvPrefs.tf === "y" ? b.t.slice(0, 4) + "년" : tvPrefs.tf === "m" ? b.t.slice(0, 7) : b.t;
+      dateEl.innerHTML = `${periodLabel} [${tfNameMap[tvPrefs.tf]}] ${isDefault ? "최근" : ""} · <span class="${dayChgCls}">${dayChgStr}</span>`;
       ohlcEl.innerHTML =
         `종가 <strong>${fmtPricePair(b.c).primary}</strong> (${fmtPricePair(b.c).secondary}) · ` +
         `<span class="muted">시${b.o} 고${b.h} 저${b.l}</span>`;
@@ -377,24 +485,29 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         state.currency === "KRW"
           ? `${rangeDiffUsd >= 0 ? "+" : "-"}${fmtKrw(Math.abs(rangeDiffUsd * fx))}`
           : `${rangeDiffUsd >= 0 ? "+" : "-"}${fmtUsd(Math.abs(rangeDiffUsd), 2)}`;
-      pctBadge.textContent = `${tvPrefs.range} ${sign}${rangePct.toFixed(1)}% (${diffTxt})`;
+      const rangeLbl = tvPrefs.tf === "y" ? "전체" : tvPrefs.range === "ALL" ? "전체" : tvPrefs.range;
+      pctBadge.textContent = `${rangeLbl} ${sign}${rangePct.toFixed(1)}% (${diffTxt})`;
       pctBadge.className = `badge ${rangePct >= 0 ? "badge-15" : "badge-00"}`;
     }
 
     const maStatusEl = document.getElementById("tvMaStatus");
-    if (maStatusEl && last.m20 && last.m50 && last.m200) {
-      if (last.c > last.m20 && last.m20 > last.m50 && last.m50 > last.m200) {
-        maStatusEl.innerHTML = `<span class="text-green">● 완전 정배열</span>`;
-      } else if (last.c >= last.m200) {
-        maStatusEl.innerHTML = `<span class="text-accent">● 200일선 위</span>`;
+    if (maStatusEl) {
+      if (last.m20 && last.m50 && last.m200) {
+        if (last.c > last.m20 && last.m20 > last.m50 && last.m50 > last.m200) {
+          maStatusEl.innerHTML = `<span class="text-green">정배열</span>`;
+        } else if (last.c >= last.m200) {
+          maStatusEl.innerHTML = `<span class="text-accent">200선 위</span>`;
+        } else {
+          maStatusEl.innerHTML = `<span class="text-amber">200선 아래</span>`;
+        }
       } else {
-        maStatusEl.innerHTML = `<span class="text-amber">● 200일선 아래</span>`;
+        maStatusEl.textContent = `${sliced.length}봉`;
       }
     }
 
     updateHudForBar(last, true);
 
-    const chartH = tvPrefs.expanded ? 360 : 245;
+    const chartH = tvPrefs.expanded ? 375 : 255;
     canvasEl.classList.toggle("expanded", tvPrefs.expanded);
     const chartW = Math.max(260, canvasEl.clientWidth || (window.innerWidth - 60));
 
@@ -430,33 +543,25 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     const chart = window.LightweightCharts.createChart(canvasEl, chartOpts);
     activeTvChart = chart;
 
-    if (typeof ResizeObserver !== "undefined") {
-      activeTvResizeObserver = new ResizeObserver(() => {
-        if (activeTvChart && canvasEl.clientWidth > 50) {
-          activeTvChart.applyOptions({ width: canvasEl.clientWidth });
-        }
-      });
-      activeTvResizeObserver.observe(canvasEl);
-    }
-
+    let mainSeries = null;
     if (tvPrefs.type === "candle") {
-      const candleSeries = chart.addCandlestickSeries({
+      mainSeries = chart.addCandlestickSeries({
         upColor: "#089981",
         downColor: "#f23645",
         borderVisible: false,
         wickUpColor: "#089981",
         wickDownColor: "#f23645",
       });
-      candleSeries.setData(sliced.map((b) => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })));
+      mainSeries.setData(sliced.map((b) => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })));
     } else {
       const isUp = rangePct >= 0;
-      const areaSeries = chart.addAreaSeries({
+      mainSeries = chart.addAreaSeries({
         lineColor: isUp ? "#089981" : "#f23645",
         topColor: isUp ? "rgba(8,153,129,0.28)" : "rgba(242,54,69,0.28)",
         bottomColor: "rgba(19,23,34,0.0)",
         lineWidth: 2,
       });
-      areaSeries.setData(sliced.map((b) => ({ time: b.t, value: b.c })));
+      mainSeries.setData(sliced.map((b) => ({ time: b.t, value: b.c })));
     }
 
     const volSeries = chart.addHistogramSeries({
@@ -491,26 +596,224 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
 
     chart.timeScale().fitContent();
 
+    // --- SVG Overlay Renderer for TradingView Measurement Tools ---
+    const redrawOverlay = () => {
+      if (!overlaySvg || !activeTvChart || !mainSeries) return;
+      const w = canvasEl.clientWidth || chartW;
+      const h = canvasEl.clientHeight || chartH;
+      const els = [];
+
+      const toXY = (pt) => {
+        const x = chart.timeScale().timeToCoordinate(pt.time);
+        const y = mainSeries.priceToCoordinate(pt.price);
+        return { x, y };
+      };
+
+      if (pendingAnchor) {
+        const p = toXY(pendingAnchor);
+        if (p.x !== null && p.y !== null) {
+          els.push(`<circle cx="${p.x}" cy="${p.y}" r="5" fill="#2962ff" stroke="#ffffff" stroke-width="1.5"/>`);
+        }
+      }
+
+      drawings.forEach((d) => {
+        if (d.kind === "vline") {
+          const x = chart.timeScale().timeToCoordinate(d.p1.time);
+          if (x !== null) {
+            els.push(`<line x1="${x}" y1="0" x2="${x}" y2="${h - 24}" stroke="#2962ff" stroke-width="1.4" stroke-dasharray="4 3"/>`);
+            els.push(`<rect x="${Math.max(2, Math.min(w - 72, x - 34))}" y="4" width="68" height="16" rx="3" fill="#2962ff"/>`);
+            els.push(`<text x="${Math.max(36, Math.min(w - 38, x))}" y="15" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">${d.p1.time}</text>`);
+          }
+          return;
+        }
+
+        const a = toXY(d.p1);
+        const b = toXY(d.p2);
+        if (a.x === null || a.y === null || b.x === null || b.y === null) return;
+
+        const diffUsd = d.p2.price - d.p1.price;
+        const pct = d.p1.price > 0 ? (diffUsd / d.p1.price) * 100 : 0;
+        const isUp = pct >= 0;
+        const mainColor = isUp ? "#089981" : "#f23645";
+        const fillCol = isUp ? "rgba(8,153,129,0.2)" : "rgba(242,54,69,0.2)";
+        const barDiff = Math.abs((d.p2.idx ?? 0) - (d.p1.idx ?? 0));
+        const dayDiff = Math.round(Math.abs(new Date(d.p2.time) - new Date(d.p1.time)) / 86400000);
+
+        const rx = Math.min(a.x, b.x);
+        const ry = Math.min(a.y, b.y);
+        const rw = Math.max(4, Math.abs(b.x - a.x));
+        const rh = Math.max(4, Math.abs(b.y - a.y));
+        const cx = rx + rw / 2;
+        const cy = ry + rh / 2;
+
+        if (d.kind === "box" || d.kind === "prange") {
+          els.push(`<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fillCol}" stroke="${mainColor}" stroke-width="1.2"/>`);
+          els.push(`<line x1="${cx}" y1="${a.y}" x2="${cx}" y2="${b.y}" stroke="${mainColor}" stroke-width="1.4"/>`);
+          if (d.kind === "box") {
+            els.push(`<line x1="${a.x}" y1="${cy}" x2="${b.x}" y2="${cy}" stroke="${mainColor}" stroke-width="1" stroke-dasharray="3 2"/>`);
+          }
+        } else if (d.kind === "drange") {
+          els.push(`<rect x="${rx}" y="0" width="${rw}" height="${h - 24}" fill="rgba(41,98,255,0.14)" stroke="#2962ff" stroke-width="1"/>`);
+          els.push(`<line x1="${a.x}" y1="${cy}" x2="${b.x}" y2="${cy}" stroke="#2962ff" stroke-width="1.6"/>`);
+        }
+
+        const sign = pct >= 0 ? "+" : "";
+        const labelLine =
+          d.kind === "drange"
+            ? `${barDiff}봉 · ${dayDiff}일 (${sign}${pct.toFixed(1)}%)`
+            : `${sign}${pct.toFixed(2)}% (${diffUsd >= 0 ? "+" : ""}${fmtUsd(diffUsd, 1)} · ${barDiff}봉)`;
+        const boxW = Math.min(w - 16, Math.max(128, labelLine.length * 6.5));
+        const lx = Math.max(8, Math.min(w - boxW - 58, cx - boxW / 2));
+        const ly = Math.max(6, Math.min(h - 46, ry > 26 ? ry - 22 : ry + rh + 6));
+        const tagColor = d.kind === "drange" ? "#2962ff" : mainColor;
+        els.push(`<rect x="${lx}" y="${ly}" width="${boxW}" height="19" rx="3" fill="${tagColor}"/>`);
+        els.push(`<text x="${lx + boxW / 2}" y="${ly + 13}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="700">${labelLine}</text>`);
+      });
+
+      overlaySvg.innerHTML = els.join("");
+    };
+
+    chart.timeScale().subscribeVisibleLogicalRangeChange(redrawOverlay);
+
+    if (typeof ResizeObserver !== "undefined") {
+      activeTvResizeObserver = new ResizeObserver(() => {
+        if (activeTvChart && canvasEl.clientWidth > 50) {
+          activeTvChart.applyOptions({ width: canvasEl.clientWidth });
+          redrawOverlay();
+        }
+      });
+      activeTvResizeObserver.observe(canvasEl);
+    }
+
+    const timeKeyOf = (t) =>
+      typeof t === "string"
+        ? t
+        : `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}`;
+
     chart.subscribeCrosshairMove((param) => {
       if (!param || !param.time) {
         updateHudForBar(last, true);
         return;
       }
-      const key = typeof param.time === "string"
-        ? param.time
-        : `${param.time.year}-${String(param.time.month).padStart(2, "0")}-${String(param.time.day).padStart(2, "0")}`;
-      const bar = barByTime[key];
+      const bar = barByTime[timeKeyOf(param.time)];
       if (bar) updateHudForBar(bar, false);
+    });
+
+    // --- Interactive Click/Tap Handler for Drawing & Measuring ---
+    chart.subscribeClick((param) => {
+      if (!param || !param.point || tvPrefs.tool === "crosshair") return;
+      const clickedPrice = mainSeries.coordinateToPrice(param.point.y);
+      const tKey = param.time ? timeKeyOf(param.time) : null;
+      const bar = tKey ? barByTime[tKey] : null;
+      const snapPrice = bar ? bar.c : clickedPrice;
+      const usePrice = tvPrefs.tool === "hline" ? (clickedPrice ?? snapPrice) : snapPrice;
+      if (usePrice === null || usePrice === undefined) return;
+
+      if (tvPrefs.tool === "hline") {
+        const pl = mainSeries.createPriceLine({
+          price: Number(usePrice.toFixed(2)),
+          color: "#2962ff",
+          lineWidth: 1.5,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: fmtPricePair(usePrice).primary,
+        });
+        priceLines.push(pl);
+        setBanner(`수평선 추가: <strong>${fmtPricePair(usePrice).primary}</strong> (${fmtPricePair(usePrice).secondary})`, true);
+        return;
+      }
+
+      if (!bar) return;
+      const anchor = { time: bar.t, price: bar.c, idx: bar._idx };
+
+      if (tvPrefs.tool === "vline") {
+        drawings.push({ kind: "vline", p1: anchor, p2: anchor });
+        redrawOverlay();
+        setBanner(`수직 기준선: <strong>${bar.t}</strong> (종가 ${fmtPricePair(bar.c).primary})`, true);
+        return;
+      }
+
+      // 2-tap measurement tools: prange, drange, box
+      if (!pendingAnchor) {
+        pendingAnchor = anchor;
+        redrawOverlay();
+        setBanner(`시작점 <strong>${bar.t} (${fmtPricePair(bar.c).primary})</strong> 설정됨 → 끝 지점을 터치하세요`, true);
+      } else {
+        const p1 = pendingAnchor.idx <= anchor.idx ? pendingAnchor : anchor;
+        const p2 = pendingAnchor.idx <= anchor.idx ? anchor : pendingAnchor;
+        drawings.push({ kind: tvPrefs.tool, p1, p2 });
+        pendingAnchor = null;
+        redrawOverlay();
+
+        const diffUsd = p2.price - p1.price;
+        const pct = p1.price > 0 ? (diffUsd / p1.price) * 100 : 0;
+        const dayDiff = Math.round(Math.abs(new Date(p2.time) - new Date(p1.time)) / 86400000);
+        const barDiff = Math.abs(p2.idx - p1.idx);
+        const cls = pct >= 0 ? "text-green" : "text-red";
+        const diffPair = fmtPricePair(Math.abs(diffUsd));
+        const sign = pct >= 0 ? "+" : "-";
+        setBanner(
+          `${p1.time} → ${p2.time} (${barDiff}봉·${dayDiff}일): <strong class="${cls}">${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%</strong> (${sign}${diffPair.primary} / ${sign}${diffPair.secondary})`,
+          true
+        );
+      }
     });
   };
 
+  // Wire Timeframe buttons (일봉 / 주봉 / 월봉 / 년봉)
+  document.querySelectorAll("#tvTfBtns button").forEach((btn) => {
+    btn.onclick = () => {
+      tvPrefs.tf = btn.dataset.tf;
+      if (tvPrefs.tf === "w" || tvPrefs.tf === "m" || tvPrefs.tf === "y") tvPrefs.range = "ALL";
+      else if (tvPrefs.range === "ALL") tvPrefs.range = "6M";
+      document.querySelectorAll("#tvTfBtns button").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b.dataset.range === tvPrefs.range));
+      drawings = [];
+      setBanner("", false);
+      renderChartView();
+    };
+  });
+
+  // Wire Range buttons
   document.querySelectorAll("#tvRangeBtns button").forEach((btn) => {
     btn.onclick = () => {
       tvPrefs.range = btn.dataset.range;
       document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b === btn));
+      drawings = [];
       renderChartView();
     };
   });
+
+  // Wire Drawing & Measurement Toolbar
+  const toolHints = {
+    crosshair: "",
+    hline: "수평선 모드: 차트에서 원하는 가격 위치를 터치하세요",
+    prange: "가격 범위 측정: 1) 시작 지점을 차트에서 터치하세요",
+    drange: "기간 범위 측정: 1) 시작 날짜를 차트에서 터치하세요",
+    vline: "수직선 모드: 차트에서 기준 날짜를 터치하세요",
+    box: "구간 측정 박스: 1) 시작 지점을 터치 → 2) 끝 지점을 터치하세요",
+  };
+  document.querySelectorAll("#tvDrawTools button").forEach((btn) => {
+    btn.onclick = () => {
+      tvPrefs.tool = btn.dataset.tool;
+      pendingAnchor = null;
+      document.querySelectorAll("#tvDrawTools button").forEach((b) => b.classList.toggle("active", b === btn));
+      const hint = toolHints[tvPrefs.tool];
+      setBanner(hint, !!hint);
+    };
+  });
+
+  const clearBtn = document.getElementById("tvClearDrawBtn");
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      drawings = [];
+      pendingAnchor = null;
+      setBanner("", false);
+      renderChartView();
+      showToast("차트 표시선을 모두 지웠습니다");
+    };
+  }
+
   const btnCandle = document.getElementById("tvTypeCandle");
   const btnLine = document.getElementById("tvTypeLine");
   if (btnCandle && btnLine) {
@@ -527,6 +830,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       renderChartView();
     };
   }
+
   const bindMaBtn = (id, key, activeCls) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -1895,6 +2199,8 @@ function syncSettingsUI() {
   const fxSet = document.getElementById("settingsFxInput");
   if (document.activeElement !== fxSchd) fxSchd.value = fxRounded;
   if (document.activeElement !== fxSet) fxSet.value = fxRounded;
+  const fhInput = document.getElementById("finnhubKeyInput");
+  if (fhInput && document.activeElement !== fhInput) fhInput.value = state.finnhubKey || "";
 }
 
 function renderAll() {
@@ -2355,6 +2661,14 @@ function bindEvents() {
   bindSlider("wFear", "fear");
   bindSlider("wPrice", "price");
   bindSlider("wPopularity", "popularity");
+
+  const fhInput = document.getElementById("finnhubKeyInput");
+  if (fhInput) {
+    fhInput.addEventListener("input", () => {
+      state.finnhubKey = fhInput.value.trim();
+      saveLocalState();
+    });
+  }
 
   document.getElementById("resetWeightsBtn").addEventListener("click", () => {
     state.weights = { ...DEFAULT_WEIGHTS };

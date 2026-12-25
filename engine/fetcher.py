@@ -310,60 +310,90 @@ def _compute_3y_median_pe(hist_3y: pd.DataFrame, inc: pd.DataFrame) -> Optional[
     return round(median_pe, 2)
 
 
-def _export_chart_json(ticker: str, hist_3y: pd.DataFrame, charts_dir: Optional[Path]) -> None:
-    """Export up to 2 years (~504 trading days) of daily OHLCV + MA20/MA50/MA200 for TradingView chart."""
-    if charts_dir is None or hist_3y is None or hist_3y.empty:
+def _df_to_bars(df: pd.DataFrame, max_bars: int) -> List[Dict]:
+    """Convert an OHLCV DataFrame to compact TradingView bar dicts with MA20/50/200."""
+    if df is None or df.empty:
+        return []
+    work = df[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Close"]).copy()
+    if work.empty:
+        return []
+    work["ma20"] = work["Close"].rolling(20).mean()
+    work["ma50"] = work["Close"].rolling(50).mean()
+    work["ma200"] = work["Close"].rolling(200).mean()
+
+    tail = work.tail(max_bars)
+    bars: List[Dict] = []
+    prev_c: Optional[float] = None
+    for dt, row in tail.iterrows():
+        o = _safe_float(row["Open"])
+        h = _safe_float(row["High"])
+        l = _safe_float(row["Low"])
+        c = _safe_float(row["Close"])
+        v = _safe_float(row["Volume"]) or 0.0
+        if c is None or c <= 0:
+            continue
+        o = o if (o and o > 0) else c
+        h = h if (h and h > 0) else max(o, c)
+        l = l if (l and l > 0) else min(o, c)
+        chg = round(((c - prev_c) / prev_c) * 100.0, 2) if (prev_c and prev_c > 0) else 0.0
+        prev_c = c
+        item: Dict = {
+            "t": pd.Timestamp(dt).strftime("%Y-%m-%d"),
+            "o": round(o, 2),
+            "h": round(h, 2),
+            "l": round(l, 2),
+            "c": round(c, 2),
+            "v": int(v),
+            "p": chg,
+        }
+        m20 = _safe_float(row["ma20"])
+        m50 = _safe_float(row["ma50"])
+        m200 = _safe_float(row["ma200"])
+        if m20 is not None:
+            item["m20"] = round(m20, 2)
+        if m50 is not None:
+            item["m50"] = round(m50, 2)
+        if m200 is not None:
+            item["m200"] = round(m200, 2)
+        bars.append(item)
+    return bars
+
+
+def _export_chart_json(ticker: str, hist_full: pd.DataFrame, charts_dir: Optional[Path]) -> None:
+    """Export Daily(2Y), Weekly(5Y), Monthly(15Y), and Yearly(All) OHLCV + MA bars."""
+    if charts_dir is None or hist_full is None or hist_full.empty:
         return
     try:
-        df = hist_3y[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Close"]).copy()
-        if df.empty:
+        base = hist_full[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Close"]).copy()
+        if base.empty:
             return
-        df["ma20"] = df["Close"].rolling(20).mean()
-        df["ma50"] = df["Close"].rolling(50).mean()
-        df["ma200"] = df["Close"].rolling(200).mean()
+        if base.index.tz is not None:
+            base.index = base.index.tz_localize(None)
 
-        # Keep last ~504 trading days (~2 years) while MA200 is accurate from day 1 using 3y history
-        tail = df.tail(504)
-        bars: List[Dict] = []
-        prev_c: Optional[float] = None
-        for dt, row in tail.iterrows():
-            o = _safe_float(row["Open"])
-            h = _safe_float(row["High"])
-            l = _safe_float(row["Low"])
-            c = _safe_float(row["Close"])
-            v = _safe_float(row["Volume"]) or 0.0
-            if c is None or c <= 0:
-                continue
-            o = o if (o and o > 0) else c
-            h = h if (h and h > 0) else max(o, c)
-            l = l if (l and l > 0) else min(o, c)
-            chg = round(((c - prev_c) / prev_c) * 100.0, 2) if (prev_c and prev_c > 0) else 0.0
-            prev_c = c
-            item: Dict = {
-                "t": pd.Timestamp(dt).strftime("%Y-%m-%d"),
-                "o": round(o, 2),
-                "h": round(h, 2),
-                "l": round(l, 2),
-                "c": round(c, 2),
-                "v": int(v),
-                "p": chg,
-            }
-            m20 = _safe_float(row["ma20"])
-            m50 = _safe_float(row["ma50"])
-            m200 = _safe_float(row["ma200"])
-            if m20 is not None:
-                item["m20"] = round(m20, 2)
-            if m50 is not None:
-                item["m50"] = round(m50, 2)
-            if m200 is not None:
-                item["m200"] = round(m200, 2)
-            bars.append(item)
+        agg = {"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}
+        df_w = base.resample("W-FRI").agg(agg).dropna(subset=["Close"])
+        df_m = base.resample("ME").agg(agg).dropna(subset=["Close"])
+        df_y = base.resample("YE").agg(agg).dropna(subset=["Close"])
 
-        if bars:
+        bars_d = _df_to_bars(base, 504)
+        bars_w = _df_to_bars(df_w, 260)
+        bars_m = _df_to_bars(df_m, 180)
+        bars_y = _df_to_bars(df_y, 40)
+
+        if bars_d:
             charts_dir.mkdir(parents=True, exist_ok=True)
             out = charts_dir / f"{ticker}.json"
             out.write_text(
-                json.dumps({"ticker": ticker, "bars": bars}, separators=(",", ":")),
+                json.dumps(
+                    {
+                        "ticker": ticker,
+                        "d": bars_d,
+                        "w": bars_w,
+                        "m": bars_m,
+                        "y": bars_y,
+                    },
+                    separators=(",", ":"),
+                ),
                 encoding="utf-8",
             )
     except Exception:
@@ -376,11 +406,12 @@ def _fetch_single_stock(
     """Fetch all required metrics for one ticker. Returns (StockMetrics, avg_dollar_vol)."""
     try:
         tk = yf.Ticker(ticker)
-        hist_3y = tk.history(period="3y")
-        if hist_3y is None or hist_3y.empty or len(hist_3y) < 30:
+        hist_full = tk.history(period="max")
+        if hist_full is None or hist_full.empty or len(hist_full) < 30:
             return None
-        _export_chart_json(ticker, hist_3y, charts_dir)
-        hist = hist_3y.tail(252)
+        _export_chart_json(ticker, hist_full, charts_dir)
+        hist_3y = hist_full.tail(756)
+        hist = hist_full.tail(252)
 
         closes = hist["Close"].dropna()
         vols = hist["Volume"].dropna()
@@ -754,11 +785,11 @@ def _fetch_single_etf(
 
     try:
         tk = yf.Ticker(ticker)
-        hist_3y = tk.history(period="3y")
-        if hist_3y is None or hist_3y.empty or len(hist_3y) < 30:
+        hist_full = tk.history(period="max")
+        if hist_full is None or hist_full.empty or len(hist_full) < 30:
             return None
-        _export_chart_json(ticker, hist_3y, charts_dir)
-        hist = hist_3y.tail(252)
+        _export_chart_json(ticker, hist_full, charts_dir)
+        hist = hist_full.tail(252)
 
         closes = hist["Close"].dropna()
         price = _safe_float(closes.iloc[-1])

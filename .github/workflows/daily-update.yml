@@ -2,8 +2,8 @@ name: Daily Nasdaq-100 & SCHD Update + Deploy PWA
 
 on:
   schedule:
-    # Runs at 22:00 UTC Mon-Fri (07:00 KST Tue-Sat, after US market close)
-    - cron: "0 22 * * 1-5"
+    # Runs at 16:00 UTC (01:00 KST, US midday) & 22:00 UTC (07:00 KST, after US close) Mon-Fri
+    - cron: "0 16,22 * * 1-5"
   push:
     branches: ["main"]
   workflow_dispatch:
