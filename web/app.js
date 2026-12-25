@@ -185,6 +185,297 @@ function renderSvgSparkline(points, width = 320, height = 90) {
 }
 
 // ---------------------------------------------------------------------------
+// TradingView Lightweight Charts Interactive Controller (Daily OHLCV + MA20/50/200)
+// ---------------------------------------------------------------------------
+
+const chartCache = {};
+let activeTvChart = null;
+const tvPrefs = {
+  range: "6M",     // 1M | 3M | 6M | 1Y | 2Y
+  type: "candle",  // candle | line
+  ma20: true,
+  ma50: true,
+  ma200: true,
+};
+
+function destroyActiveChart() {
+  if (activeTvChart) {
+    try { activeTvChart.remove(); } catch (_) {}
+    activeTvChart = null;
+  }
+}
+
+function tvChartShellHtml(earningsDate) {
+  return `
+    <div id="tvChartWrapper">
+      <div class="tv-hud">
+        <div>
+          <div class="tv-date" id="tvDateLabel">차트 로딩 중...</div>
+          <div class="tv-ohlc" id="tvOhlcLabel">-</div>
+        </div>
+        <div style="text-align:right;">
+          <span id="tvRangePctBadge" class="badge badge-10" style="font-size:11px;">-</span>
+          <div class="price-sub" style="margin-top:2px;">${earningsDate ? "실적: " + earningsDate : "터치·드래그로 일자 확인"}</div>
+        </div>
+      </div>
+
+      <div class="tv-ma-readout" id="tvMaReadout"></div>
+
+      <div class="tv-toolbar">
+        <div class="tv-btn-group" id="tvRangeBtns">
+          <button class="tv-btn ${tvPrefs.range === "1M" ? "active" : ""}" data-range="1M" type="button">1M</button>
+          <button class="tv-btn ${tvPrefs.range === "3M" ? "active" : ""}" data-range="3M" type="button">3M</button>
+          <button class="tv-btn ${tvPrefs.range === "6M" ? "active" : ""}" data-range="6M" type="button">6M</button>
+          <button class="tv-btn ${tvPrefs.range === "1Y" ? "active" : ""}" data-range="1Y" type="button">1Y</button>
+          <button class="tv-btn ${tvPrefs.range === "2Y" ? "active" : ""}" data-range="2Y" type="button">2Y</button>
+        </div>
+        <div class="tv-btn-group">
+          <button class="tv-btn ${tvPrefs.type === "candle" ? "active" : ""}" id="tvTypeCandle" type="button">🕯️</button>
+          <button class="tv-btn ${tvPrefs.type === "line" ? "active" : ""}" id="tvTypeLine" type="button">📈</button>
+        </div>
+      </div>
+
+      <div class="tv-toolbar" style="margin-bottom:6px;">
+        <div class="tv-btn-group">
+          <button class="tv-ma-chip ${tvPrefs.ma20 ? "active-20" : ""}" id="tvToggleMa20" type="button">MA20</button>
+          <button class="tv-ma-chip ${tvPrefs.ma50 ? "active-50" : ""}" id="tvToggleMa50" type="button">MA50</button>
+          <button class="tv-ma-chip ${tvPrefs.ma200 ? "active-200" : ""}" id="tvToggleMa200" type="button">MA200</button>
+        </div>
+        <span id="tvMaStatus" style="font-size:10px; color:var(--muted);"></span>
+      </div>
+
+      <div id="tvCanvas" class="tv-canvas"></div>
+    </div>
+  `;
+}
+
+async function fetchTickerBars(ticker) {
+  if (chartCache[ticker]) return chartCache[ticker];
+  const res = await fetch(`./data/charts/${encodeURIComponent(ticker)}.json`);
+  if (!res.ok) throw new Error(`Chart HTTP ${res.status}`);
+  const data = await res.json();
+  chartCache[ticker] = data.bars || [];
+  return chartCache[ticker];
+}
+
+function sliceBarsByRange(bars, range) {
+  const daysMap = { "1M": 22, "3M": 65, "6M": 130, "1Y": 252, "2Y": 504 };
+  const count = daysMap[range] || 130;
+  return bars.length > count ? bars.slice(-count) : bars;
+}
+
+async function mountTradingViewChart(ticker, fallbackPoints) {
+  destroyActiveChart();
+  const canvasEl = document.getElementById("tvCanvas");
+  if (!canvasEl) return;
+
+  let allBars = [];
+  try {
+    allBars = await fetchTickerBars(ticker);
+  } catch (_) {
+    allBars = [];
+  }
+
+  if (!allBars.length || typeof window.LightweightCharts === "undefined") {
+    canvasEl.style.height = "auto";
+    canvasEl.innerHTML = renderSvgSparkline(fallbackPoints || [], 320, 110);
+    const dl = document.getElementById("tvDateLabel");
+    if (dl) dl.textContent = "간편 1년 추이 차트 (오프라인)";
+    return;
+  }
+
+  const barByTime = Object.fromEntries(allBars.map((b) => [b.t, b]));
+  const fx = getFx();
+
+  const renderChartView = () => {
+    destroyActiveChart();
+    canvasEl.innerHTML = "";
+    const sliced = sliceBarsByRange(allBars, tvPrefs.range);
+    if (!sliced.length) return;
+
+    const first = sliced[0];
+    const last = sliced[sliced.length - 1];
+    const rangePct = first.c > 0 ? ((last.c - first.c) / first.c) * 100 : 0;
+    const rangeDiffUsd = last.c - first.c;
+
+    const updateHudForBar = (b, isDefault = false) => {
+      const dateEl = document.getElementById("tvDateLabel");
+      const ohlcEl = document.getElementById("tvOhlcLabel");
+      const maEl = document.getElementById("tvMaReadout");
+      if (!dateEl || !ohlcEl || !maEl) return;
+
+      const dayChgCls = b.p >= 0 ? "text-green" : "text-red";
+      const dayChgStr = `${b.p >= 0 ? "+" : ""}${b.p.toFixed(2)}%`;
+      dateEl.innerHTML = `${b.t} ${isDefault ? "(최근 종가)" : ""} · <span class="${dayChgCls}">전일비 ${dayChgStr}</span>`;
+      ohlcEl.innerHTML =
+        `종가 <strong>${fmtPricePair(b.c).primary}</strong> (${fmtPricePair(b.c).secondary}) · ` +
+        `<span class="muted">시${b.o} 고${b.h} 저${b.l}</span>`;
+
+      const maParts = [];
+      if (tvPrefs.ma20 && b.m20) maParts.push(`<span style="color:#facc15;">MA20 ${fmtUsd(b.m20, 1)}</span>`);
+      if (tvPrefs.ma50 && b.m50) maParts.push(`<span style="color:#38bdf8;">MA50 ${fmtUsd(b.m50, 1)}</span>`);
+      if (tvPrefs.ma200 && b.m200) maParts.push(`<span style="color:#c084fc;">MA200 ${fmtUsd(b.m200, 1)}</span>`);
+      if (b.v) maParts.push(`<span class="muted">거래량 ${(b.v / 1e6).toFixed(1)}M</span>`);
+      maEl.innerHTML = maParts.join("");
+    };
+
+    const pctBadge = document.getElementById("tvRangePctBadge");
+    if (pctBadge) {
+      const sign = rangePct >= 0 ? "+" : "";
+      const diffTxt =
+        state.currency === "KRW"
+          ? `${rangeDiffUsd >= 0 ? "+" : "-"}${fmtKrw(Math.abs(rangeDiffUsd * fx))}`
+          : `${rangeDiffUsd >= 0 ? "+" : "-"}${fmtUsd(Math.abs(rangeDiffUsd), 2)}`;
+      pctBadge.textContent = `${tvPrefs.range} ${sign}${rangePct.toFixed(1)}% (${diffTxt})`;
+      pctBadge.className = `badge ${rangePct >= 0 ? "badge-15" : "badge-00"}`;
+    }
+
+    const maStatusEl = document.getElementById("tvMaStatus");
+    if (maStatusEl && last.m20 && last.m50 && last.m200) {
+      if (last.c > last.m20 && last.m20 > last.m50 && last.m50 > last.m200) {
+        maStatusEl.innerHTML = `<span class="text-green">● 완전 정배열</span>`;
+      } else if (last.c >= last.m200) {
+        maStatusEl.innerHTML = `<span class="text-accent">● 200일선 위</span>`;
+      } else {
+        maStatusEl.innerHTML = `<span class="text-amber">● 200일선 아래</span>`;
+      }
+    }
+
+    updateHudForBar(last, true);
+
+    const chart = window.LightweightCharts.createChart(canvasEl, {
+      width: canvasEl.clientWidth || 320,
+      height: 235,
+      layout: {
+        background: { type: "solid", color: "#151b26" },
+        textColor: "#9ca3af",
+        fontSize: 10,
+      },
+      grid: {
+        vertLines: { color: "rgba(255,255,255,0.04)" },
+        horzLines: { color: "rgba(255,255,255,0.05)" },
+      },
+      rightPriceScale: {
+        borderColor: "rgba(255,255,255,0.08)",
+        scaleMargins: { top: 0.08, bottom: 0.22 },
+      },
+      timeScale: {
+        borderColor: "rgba(255,255,255,0.08)",
+        timeVisible: false,
+      },
+      crosshair: {
+        mode: window.LightweightCharts.CrosshairMode.Normal,
+      },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { pinch: true, mouseWheel: true, axisPressedMouseMove: true },
+    });
+    activeTvChart = chart;
+
+    if (tvPrefs.type === "candle") {
+      const candleSeries = chart.addCandlestickSeries({
+        upColor: "#22c55e",
+        downColor: "#ef4444",
+        borderVisible: false,
+        wickUpColor: "#22c55e",
+        wickDownColor: "#ef4444",
+      });
+      candleSeries.setData(sliced.map((b) => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })));
+    } else {
+      const isUp = rangePct >= 0;
+      const areaSeries = chart.addAreaSeries({
+        lineColor: isUp ? "#22c55e" : "#ef4444",
+        topColor: isUp ? "rgba(34,197,94,0.28)" : "rgba(239,68,68,0.28)",
+        bottomColor: "rgba(15,23,42,0.0)",
+        lineWidth: 2,
+      });
+      areaSeries.setData(sliced.map((b) => ({ time: b.t, value: b.c })));
+    }
+
+    const volSeries = chart.addHistogramSeries({
+      priceFormat: { type: "volume" },
+      priceScaleId: "",
+    });
+    volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    volSeries.setData(
+      sliced.map((b) => ({
+        time: b.t,
+        value: b.v,
+        color: b.c >= b.o ? "rgba(34,197,94,0.28)" : "rgba(239,68,68,0.28)",
+      }))
+    );
+
+    const addMa = (key, color, enabled) => {
+      if (!enabled) return;
+      const pts = sliced.filter((b) => b[key] !== undefined).map((b) => ({ time: b.t, value: b[key] }));
+      if (!pts.length) return;
+      const line = chart.addLineSeries({
+        color,
+        lineWidth: 1.5,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+      });
+      line.setData(pts);
+    };
+    addMa("m20", "#facc15", tvPrefs.ma20);
+    addMa("m50", "#38bdf8", tvPrefs.ma50);
+    addMa("m200", "#c084fc", tvPrefs.ma200);
+
+    chart.timeScale().fitContent();
+
+    chart.subscribeCrosshairMove((param) => {
+      if (!param || !param.time) {
+        updateHudForBar(last, true);
+        return;
+      }
+      const key = typeof param.time === "string"
+        ? param.time
+        : `${param.time.year}-${String(param.time.month).padStart(2, "0")}-${String(param.time.day).padStart(2, "0")}`;
+      const bar = barByTime[key];
+      if (bar) updateHudForBar(bar, false);
+    });
+  };
+
+  document.querySelectorAll("#tvRangeBtns button").forEach((btn) => {
+    btn.onclick = () => {
+      tvPrefs.range = btn.dataset.range;
+      document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b === btn));
+      renderChartView();
+    };
+  });
+  const btnCandle = document.getElementById("tvTypeCandle");
+  const btnLine = document.getElementById("tvTypeLine");
+  if (btnCandle && btnLine) {
+    btnCandle.onclick = () => {
+      tvPrefs.type = "candle";
+      btnCandle.classList.add("active");
+      btnLine.classList.remove("active");
+      renderChartView();
+    };
+    btnLine.onclick = () => {
+      tvPrefs.type = "line";
+      btnLine.classList.add("active");
+      btnCandle.classList.remove("active");
+      renderChartView();
+    };
+  }
+  const bindMaBtn = (id, key, activeCls) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.onclick = () => {
+      tvPrefs[key] = !tvPrefs[key];
+      el.classList.toggle(activeCls, tvPrefs[key]);
+      renderChartView();
+    };
+  };
+  bindMaBtn("tvToggleMa20", "ma20", "active-20");
+  bindMaBtn("tvToggleMa50", "ma50", "active-50");
+  bindMaBtn("tvToggleMa200", "ma200", "active-200");
+
+  renderChartView();
+}
+
+// ---------------------------------------------------------------------------
 // Core Client-Side Scoring Engine
 // ---------------------------------------------------------------------------
 
@@ -1163,8 +1454,8 @@ function importBrokerageCsvText(csvText) {
 // Detail Bottom Sheets (Stock & ETF)
 // ---------------------------------------------------------------------------
 
-function openEtfDetail(ticker) {
-  if (ticker === "SCHD") {
+function openEtfDetail(ticker, forceModal = false) {
+  if (ticker === "SCHD" && !forceModal) {
     switchTab("schd");
     return;
   }
@@ -1190,8 +1481,7 @@ function openEtfDetail(ticker) {
     </div>
 
     <div class="chart-box">
-      <div style="font-size:11px; color:var(--muted); margin-bottom:6px;">최근 1년 주가 추이</div>
-      ${renderSvgSparkline(e.sparkline_1y || [])}
+      ${tvChartShellHtml("")}
     </div>
 
     <div class="breakdown-grid">
@@ -1204,6 +1494,7 @@ function openEtfDetail(ticker) {
     </div>
   `;
   document.getElementById("detailModal").classList.add("open");
+  mountTradingViewChart(e.ticker, e.sparkline_1y || []);
 }
 
 function openStockDetail(ticker) {
@@ -1298,12 +1589,8 @@ function openStockDetail(ticker) {
     ${capHtml}
 
     <div class="chart-box">
-      <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-bottom:6px;">
-        <span>최근 1년 주가 추이</span>
-        <span>${s.earnings_date ? "실적발표: " + s.earnings_date : ""}</span>
-      </div>
-      ${renderSvgSparkline(s.sparkline_1y || [])}
-      <div class="range-track"><div class="range-dot" style="left:${rangePos}%"></div></div>
+      ${tvChartShellHtml(s.earnings_date || "")}
+      <div class="range-track" style="margin-top:10px;"><div class="range-dot" style="left:${rangePos}%"></div></div>
       <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted);">
         <span>52주 최저 ${s.low_52w ? fmtUsd(s.low_52w) : "-"}</span>
         <span>현재 위치 ${Math.round(rangePos)}%</span>
@@ -1398,6 +1685,7 @@ function openStockDetail(ticker) {
     showToast(`${s.ticker} 보유량·메모 저장 완료`);
   };
   document.getElementById("detailModal").classList.add("open");
+  mountTradingViewChart(s.ticker, s.sparkline_1y || []);
 }
 
 function toggleWatchlist(ticker) {
@@ -1656,10 +1944,19 @@ function bindEvents() {
   });
 
   const modal = document.getElementById("detailModal");
-  document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.remove("open"));
+  const closeModal = () => {
+    destroyActiveChart();
+    modal.classList.remove("open");
+  };
+  document.getElementById("closeModalBtn").addEventListener("click", closeModal);
   modal.addEventListener("click", (e) => {
-    if (e.target === modal) modal.classList.remove("open");
+    if (e.target === modal) closeModal();
   });
+
+  const schdChartBtn = document.getElementById("openSchdChartBtn");
+  if (schdChartBtn) {
+    schdChartBtn.addEventListener("click", () => openEtfDetail("SCHD", true));
+  }
 
   // Explore controls
   document.getElementById("searchInput").addEventListener("input", (e) => {

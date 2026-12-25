@@ -8,6 +8,7 @@ import re
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import pandas as pd
@@ -309,13 +310,76 @@ def _compute_3y_median_pe(hist_3y: pd.DataFrame, inc: pd.DataFrame) -> Optional[
     return round(median_pe, 2)
 
 
-def _fetch_single_stock(ticker: str) -> Optional[Tuple[StockMetrics, float]]:
+def _export_chart_json(ticker: str, hist_3y: pd.DataFrame, charts_dir: Optional[Path]) -> None:
+    """Export up to 2 years (~504 trading days) of daily OHLCV + MA20/MA50/MA200 for TradingView chart."""
+    if charts_dir is None or hist_3y is None or hist_3y.empty:
+        return
+    try:
+        df = hist_3y[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Close"]).copy()
+        if df.empty:
+            return
+        df["ma20"] = df["Close"].rolling(20).mean()
+        df["ma50"] = df["Close"].rolling(50).mean()
+        df["ma200"] = df["Close"].rolling(200).mean()
+
+        # Keep last ~504 trading days (~2 years) while MA200 is accurate from day 1 using 3y history
+        tail = df.tail(504)
+        bars: List[Dict] = []
+        prev_c: Optional[float] = None
+        for dt, row in tail.iterrows():
+            o = _safe_float(row["Open"])
+            h = _safe_float(row["High"])
+            l = _safe_float(row["Low"])
+            c = _safe_float(row["Close"])
+            v = _safe_float(row["Volume"]) or 0.0
+            if c is None or c <= 0:
+                continue
+            o = o if (o and o > 0) else c
+            h = h if (h and h > 0) else max(o, c)
+            l = l if (l and l > 0) else min(o, c)
+            chg = round(((c - prev_c) / prev_c) * 100.0, 2) if (prev_c and prev_c > 0) else 0.0
+            prev_c = c
+            item: Dict = {
+                "t": pd.Timestamp(dt).strftime("%Y-%m-%d"),
+                "o": round(o, 2),
+                "h": round(h, 2),
+                "l": round(l, 2),
+                "c": round(c, 2),
+                "v": int(v),
+                "p": chg,
+            }
+            m20 = _safe_float(row["ma20"])
+            m50 = _safe_float(row["ma50"])
+            m200 = _safe_float(row["ma200"])
+            if m20 is not None:
+                item["m20"] = round(m20, 2)
+            if m50 is not None:
+                item["m50"] = round(m50, 2)
+            if m200 is not None:
+                item["m200"] = round(m200, 2)
+            bars.append(item)
+
+        if bars:
+            charts_dir.mkdir(parents=True, exist_ok=True)
+            out = charts_dir / f"{ticker}.json"
+            out.write_text(
+                json.dumps({"ticker": ticker, "bars": bars}, separators=(",", ":")),
+                encoding="utf-8",
+            )
+    except Exception:
+        pass
+
+
+def _fetch_single_stock(
+    ticker: str, charts_dir: Optional[Path] = None
+) -> Optional[Tuple[StockMetrics, float]]:
     """Fetch all required metrics for one ticker. Returns (StockMetrics, avg_dollar_vol)."""
     try:
         tk = yf.Ticker(ticker)
         hist_3y = tk.history(period="3y")
         if hist_3y is None or hist_3y.empty or len(hist_3y) < 30:
             return None
+        _export_chart_json(ticker, hist_3y, charts_dir)
         hist = hist_3y.tail(252)
 
         closes = hist["Close"].dropna()
@@ -579,11 +643,13 @@ def _fetch_single_stock(ticker: str) -> Optional[Tuple[StockMetrics, float]]:
         return None
 
 
-def fetch_stocks_universe(tickers: List[str], max_workers: int = 8) -> List[StockMetrics]:
+def fetch_stocks_universe(
+    tickers: List[str], max_workers: int = 8, charts_dir: Optional[Path] = None
+) -> List[StockMetrics]:
     """Concurrently fetch metrics for all tickers and compute dollar-volume ranks."""
     raw_results: List[Tuple[StockMetrics, float]] = []
     with ThreadPoolExecutor(max_workers=max_workers) as pool:
-        futures = {pool.submit(_fetch_single_stock, t): t for t in tickers}
+        futures = {pool.submit(_fetch_single_stock, t, charts_dir): t for t in tickers}
         for fut in as_completed(futures):
             res = fut.result()
             if res is not None:
@@ -680,15 +746,19 @@ CORE_ETFS = [
 ]
 
 
-def _fetch_single_etf(ticker: str, label: str, fear_100: float) -> Optional[Dict]:
+def _fetch_single_etf(
+    ticker: str, label: str, fear_100: float, charts_dir: Optional[Path] = None
+) -> Optional[Dict]:
     """Fetch price, drawdown, 200MA gap, RSI, yield, and DCA signal for an ETF."""
     from scoring import piecewise_linear
 
     try:
         tk = yf.Ticker(ticker)
-        hist = tk.history(period="1y")
-        if hist is None or hist.empty or len(hist) < 30:
+        hist_3y = tk.history(period="3y")
+        if hist_3y is None or hist_3y.empty or len(hist_3y) < 30:
             return None
+        _export_chart_json(ticker, hist_3y, charts_dir)
+        hist = hist_3y.tail(252)
 
         closes = hist["Close"].dropna()
         price = _safe_float(closes.iloc[-1])
@@ -765,7 +835,9 @@ def _fetch_single_etf(ticker: str, label: str, fear_100: float) -> Optional[Dict
         return None
 
 
-def fetch_etf_summaries(macro: MarketMacro) -> List[Dict]:
+def fetch_etf_summaries(
+    macro: MarketMacro, charts_dir: Optional[Path] = None
+) -> List[Dict]:
     """Fetch live summaries for core DCA ETFs (QQQ, QQQM, VOO, SCHD, SOXX)."""
     from scoring import score_market_fear
 
@@ -775,7 +847,7 @@ def fetch_etf_summaries(macro: MarketMacro) -> List[Dict]:
     results: Dict[str, Dict] = {}
     with ThreadPoolExecutor(max_workers=5) as pool:
         futures = {
-            pool.submit(_fetch_single_etf, tk, lbl, fear_100): tk
+            pool.submit(_fetch_single_etf, tk, lbl, fear_100, charts_dir): tk
             for tk, lbl in CORE_ETFS
         }
         for fut in as_completed(futures):

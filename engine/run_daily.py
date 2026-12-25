@@ -47,8 +47,11 @@ def main() -> None:
         f"QQQ vs 200MA={macro.qqq_ma200_gap:+.1%}"
     )
 
-    print(f"[2/3] Fetching {len(tickers)} tickers...")
-    stocks = fetch_stocks_universe(tickers, max_workers=args.workers)
+    out_path = Path(args.output)
+    charts_dir = out_path.parent / "charts"
+
+    print(f"[2/5] Fetching {len(tickers)} tickers + daily chart data...")
+    stocks = fetch_stocks_universe(tickers, max_workers=args.workers, charts_dir=charts_dir)
     print(f"      Successfully fetched {len(stocks)}/{len(tickers)} tickers.")
 
     print("[3/5] Fetching SCHD dividend history & USD/KRW rate...")
@@ -60,7 +63,7 @@ def main() -> None:
     )
 
     print("[4/5] Fetching core ETF summaries (QQQ, QQQM, VOO, SCHD, SOXX)...")
-    etfs = fetch_etf_summaries(macro)
+    etfs = fetch_etf_summaries(macro, charts_dir=charts_dir)
     for e in etfs:
         print(
             f"      {e['signal_emoji']} {e['ticker']:4s} | {e['multiplier']:.1f}x | "
@@ -71,7 +74,6 @@ def main() -> None:
     weights = ScoreWeights()
     scored = score_universe(stocks, macro, weights)
 
-    out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "schema_version": "1.3",
