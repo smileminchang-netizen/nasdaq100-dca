@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=12" />
+  <link rel="stylesheet" href="./styles.css?v=13" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
@@ -606,7 +606,7 @@
   <!-- Stock / ETF / Compare Bottom Sheet Modal -->
   <div id="detailModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-sheet">
-      <div class="sheet-handle"></div>
+      <div class="sheet-drag-zone"><div class="sheet-handle"></div></div>
       <div id="detailBody"></div>
       <button id="closeModalBtn" class="secondary-btn" style="width:100%; margin-top:12px;" type="button">닫기</button>
     </div>
@@ -615,7 +615,7 @@
   <!-- Settings Bottom Sheet Modal (Opened via Header Sliders Button) -->
   <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-sheet">
-      <div class="sheet-handle"></div>
+      <div class="sheet-drag-zone"><div class="sheet-handle"></div></div>
       <div style="font-size:17px; font-weight:700; color:var(--text-strong); margin-bottom:12px;">투자 기준 · 설정</div>
 
       <div class="card" style="background:var(--surface-2); border-radius:6px; border:1px solid var(--border); margin-bottom:10px;">
@@ -718,7 +718,7 @@
     </div>
   </div>
 
-  <script src="./lib/lightweight-charts.min.js?v=12"></script>
-  <script src="./app.js?v=12"></script>
+  <script src="./lib/lightweight-charts.min.js?v=13"></script>
+  <script src="./app.js?v=13"></script>
 </body>
 </html>

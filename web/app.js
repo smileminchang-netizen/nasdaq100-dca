@@ -205,6 +205,130 @@ function showToast(msg) {
   showToast._t = setTimeout(() => el.classList.remove("show"), 2200);
 }
 
+// Smooth iOS Bottom Sheet Open / Close + Finger-Following Swipe-Down Dismiss
+function openModalSheet(modalEl) {
+  if (!modalEl) return;
+  const sheet = modalEl.querySelector(".modal-sheet");
+  if (sheet) {
+    sheet.scrollTop = 0;
+    sheet.style.transform = "";
+    sheet.classList.remove("dragging");
+  }
+  modalEl.style.opacity = "";
+  modalEl.classList.remove("dragging");
+  modalEl.classList.add("open");
+  document.body.style.overflow = "hidden";
+}
+
+function closeModalSheet(modalEl, afterClose) {
+  if (!modalEl) return;
+  const sheet = modalEl.querySelector(".modal-sheet");
+  if (sheet) {
+    sheet.classList.remove("dragging");
+    sheet.style.transform = "";
+  }
+  modalEl.classList.remove("dragging");
+  modalEl.style.opacity = "";
+  modalEl.classList.remove("open");
+  document.body.style.overflow = "";
+  if (afterClose) setTimeout(afterClose, 260);
+}
+
+function attachSheetSwipeDismiss(modalEl, onClose) {
+  if (!modalEl) return;
+  const sheet = modalEl.querySelector(".modal-sheet");
+  if (!sheet) return;
+
+  let startY = 0;
+  let startX = 0;
+  let startTime = 0;
+  let dy = 0;
+  let tracking = false;
+  let activeDrag = false;
+  let fromHandle = false;
+
+  sheet.addEventListener(
+    "touchstart",
+    (e) => {
+      if (!modalEl.classList.contains("open") || !e.touches || e.touches.length !== 1) return;
+      // Never hijack touch inside the TradingView chart canvas or range sliders
+      if (e.target.closest("#tvCanvas, .tv-canvas-stage, input[type='range']")) {
+        tracking = false;
+        return;
+      }
+      fromHandle = !!e.target.closest(".sheet-drag-zone");
+      // Allow drag from the sticky top handle anytime, OR from sheet body when scrolled to top
+      if (!fromHandle && sheet.scrollTop > 2) {
+        tracking = false;
+        return;
+      }
+      startY = e.touches[0].clientY;
+      startX = e.touches[0].clientX;
+      startTime = Date.now();
+      dy = 0;
+      tracking = true;
+      activeDrag = false;
+    },
+    { passive: true }
+  );
+
+  sheet.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!tracking || !e.touches || e.touches.length !== 1) return;
+      const curY = e.touches[0].clientY;
+      const curX = e.touches[0].clientX;
+      const deltaY = curY - startY;
+      const deltaX = Math.abs(curX - startX);
+
+      if (!activeDrag) {
+        // Cancel if scrolling up or horizontal gesture
+        if (deltaY < 8 || (!fromHandle && deltaX > deltaY)) {
+          if (deltaY < -6 || deltaX > 14) tracking = false;
+          return;
+        }
+        activeDrag = true;
+        sheet.classList.add("dragging");
+        modalEl.classList.add("dragging");
+      }
+
+      dy = Math.max(0, deltaY);
+      if (dy > 0) {
+        if (e.cancelable) e.preventDefault();
+        sheet.style.transform = `translateY(${dy}px)`;
+        const fade = Math.max(0.15, 1 - dy / 420);
+        modalEl.style.opacity = String(fade);
+      }
+    },
+    { passive: false }
+  );
+
+  const finishDrag = () => {
+    if (!tracking) return;
+    tracking = false;
+    if (!activeDrag) return;
+    activeDrag = false;
+
+    const elapsed = Math.max(1, Date.now() - startTime);
+    const velocity = dy / elapsed; // px/ms
+    sheet.classList.remove("dragging");
+    modalEl.classList.remove("dragging");
+
+    if (dy > 95 || (velocity > 0.5 && dy > 36)) {
+      // Smoothly glide down off-screen and close
+      onClose();
+    } else {
+      // Spring smoothly back to open position
+      sheet.style.transform = "";
+      modalEl.style.opacity = "";
+    }
+    dy = 0;
+  };
+
+  sheet.addEventListener("touchend", finishDrag, { passive: true });
+  sheet.addEventListener("touchcancel", finishDrag, { passive: true });
+}
+
 function switchTab(tab) {
   const titles = {
     home: "오늘의 시장 & 매수",
@@ -1669,7 +1793,7 @@ function openCompareModal() {
     state.compareB = e.target.value;
     openCompareModal();
   };
-  document.getElementById("detailModal").classList.add("open");
+  openModalSheet(document.getElementById("detailModal"));
 }
 
 // ---------------------------------------------------------------------------
@@ -2308,7 +2432,7 @@ function openEtfDetail(ticker, forceModal = false) {
       <div class="bd-item"><span class="muted">연 배당률</span><strong>${e.dividend_yield_pct.toFixed(2)}%</strong></div>
     </div>
   `;
-  document.getElementById("detailModal").classList.add("open");
+  openModalSheet(document.getElementById("detailModal"));
   mountTradingViewChart(e.ticker, e.sparkline_1y || []);
 }
 
@@ -2497,7 +2621,7 @@ function openStockDetail(ticker) {
     renderAll();
     showToast(`${s.ticker} 보유량·메모 저장 완료`);
   };
-  document.getElementById("detailModal").classList.add("open");
+  openModalSheet(document.getElementById("detailModal"));
   mountTradingViewChart(s.ticker, s.sparkline_1y || []);
 }
 
@@ -2607,18 +2731,18 @@ function bindEvents() {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  // Top-right Settings Modal (⚙️)
+  // Top-right Settings Modal (⚙️) with smooth swipe-down dismiss
   const settingsModal = document.getElementById("settingsModal");
+  const closeSettings = () => closeModalSheet(settingsModal);
   document.getElementById("openSettingsBtn").addEventListener("click", () => {
     syncSettingsUI();
-    settingsModal.classList.add("open");
+    openModalSheet(settingsModal);
   });
-  document.getElementById("closeSettingsBtn").addEventListener("click", () => {
-    settingsModal.classList.remove("open");
-  });
+  document.getElementById("closeSettingsBtn").addEventListener("click", closeSettings);
   settingsModal.addEventListener("click", (e) => {
-    if (e.target === settingsModal) settingsModal.classList.remove("open");
+    if (e.target === settingsModal) closeSettings();
   });
+  attachSheetSwipeDismiss(settingsModal, closeSettings);
 
   // Assets tab: Stock/ETF vs Custom Asset form toggle
   document.querySelectorAll("#assetFormTypeToggle button").forEach((btn) => {
@@ -2878,14 +3002,12 @@ function bindEvents() {
   });
 
   const modal = document.getElementById("detailModal");
-  const closeModal = () => {
-    destroyActiveChart();
-    modal.classList.remove("open");
-  };
+  const closeModal = () => closeModalSheet(modal, destroyActiveChart);
   document.getElementById("closeModalBtn").addEventListener("click", closeModal);
   modal.addEventListener("click", (e) => {
     if (e.target === modal) closeModal();
   });
+  attachSheetSwipeDismiss(modal, closeModal);
 
   const schdChartBtn = document.getElementById("openSchdChartBtn");
   if (schdChartBtn) {
