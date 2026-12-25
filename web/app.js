@@ -43,6 +43,7 @@ const state = {
   trades: [],       // [{ date, ticker, side, qty, priceUsd }]
   zenMode: false,
   finnhubKey: "",
+  maPeriods: [20, 50, 200],
   compareA: "NVDA",
   compareB: "AVGO",
 };
@@ -79,6 +80,12 @@ function loadLocalState() {
     if (Array.isArray(saved.trades)) state.trades = saved.trades;
     if (typeof saved.zenMode === "boolean") state.zenMode = saved.zenMode;
     if (typeof saved.finnhubKey === "string") state.finnhubKey = saved.finnhubKey;
+    if (Array.isArray(saved.maPeriods) && saved.maPeriods.length === 3) {
+      state.maPeriods = saved.maPeriods.map((n, i) => {
+        const v = Math.round(Number(n));
+        return v >= 2 && v <= 400 ? v : [20, 50, 200][i];
+      });
+    }
   } catch (_) {}
 }
 
@@ -106,6 +113,7 @@ function saveLocalState() {
       trades: state.trades,
       zenMode: state.zenMode,
       finnhubKey: state.finnhubKey,
+      maPeriods: state.maPeriods,
     }));
   } catch (_) {}
 }
@@ -232,19 +240,19 @@ function renderSvgSparkline(points, width = 320, height = 90) {
 }
 
 // ---------------------------------------------------------------------------
-// TradingView Lightweight Charts Controller (D/W/M/Y + 6 Drawing/Measure Tools)
+// TradingView Lightweight Charts Controller (일/주/달 + Custom MA + Precision Touch Tools)
 // ---------------------------------------------------------------------------
 
 const chartCache = {};
 let activeTvChart = null;
 let activeTvResizeObserver = null;
 const tvPrefs = {
-  tf: "d",          // d (일봉) | w (주봉) | m (월봉) | y (년봉)
-  range: "6M",      // 1M | 3M | 6M | 1Y | ALL
-  type: "candle",   // candle | line
-  ma20: true,
-  ma50: true,
-  ma200: true,
+  tf: "d",           // d (일) | w (주) | m (달)
+  range: "6M",       // 1M | 3M | 6M | 1Y | ALL
+  type: "candle",    // candle | line
+  ma1On: true,
+  ma2On: true,
+  ma3On: true,
   expanded: false,
   tool: "crosshair", // crosshair | hline | prange | drange | vline | box
 };
@@ -260,7 +268,23 @@ function destroyActiveChart() {
   }
 }
 
+function computeSmaByTime(bars, period) {
+  const out = {};
+  const p = Math.max(2, Math.round(Number(period) || 20));
+  let sum = 0;
+  for (let i = 0; i < bars.length; i++) {
+    sum += bars[i].c;
+    if (i >= p) sum -= bars[i - p].c;
+    if (i >= p - 1) {
+      out[bars[i].t] = Math.round((sum / p) * 100) / 100;
+    }
+  }
+  return out;
+}
+
 function tvChartShellHtml(earningsDate) {
+  const [p1, p2, p3] = state.maPeriods;
+  if (!["d", "w", "m"].includes(tvPrefs.tf)) tvPrefs.tf = "d";
   return `
     <div id="tvChartWrapper">
       <div class="tv-hud">
@@ -270,19 +294,18 @@ function tvChartShellHtml(earningsDate) {
         </div>
         <div style="text-align:right;">
           <span id="tvRangePctBadge" class="badge badge-10" style="font-size:11px;">-</span>
-          <div class="price-sub" id="tvLiveSub" style="margin-top:2px;">${earningsDate ? "실적: " + earningsDate : "터치·드래그 → 일자별 확인"}</div>
+          <div class="price-sub" id="tvLiveSub" style="margin-top:2px;">${earningsDate ? "실적: " + earningsDate : "드래그로 일자 조회"}</div>
         </div>
       </div>
 
       <div class="tv-ma-readout" id="tvMaReadout"></div>
 
-      <!-- Timeframe (일봉 / 주봉 / 월봉 / 년봉) + Chart Type -->
+      <!-- Timeframe (일 / 주 / 달) + Chart Type -->
       <div class="tv-toolbar">
         <div class="tv-btn-group" id="tvTfBtns">
-          <button class="tv-btn ${tvPrefs.tf === "d" ? "active" : ""}" data-tf="d" type="button">일봉</button>
-          <button class="tv-btn ${tvPrefs.tf === "w" ? "active" : ""}" data-tf="w" type="button">주봉</button>
-          <button class="tv-btn ${tvPrefs.tf === "m" ? "active" : ""}" data-tf="m" type="button">월봉</button>
-          <button class="tv-btn ${tvPrefs.tf === "y" ? "active" : ""}" data-tf="y" type="button">년봉</button>
+          <button class="tv-btn ${tvPrefs.tf === "d" ? "active" : ""}" data-tf="d" type="button">일</button>
+          <button class="tv-btn ${tvPrefs.tf === "w" ? "active" : ""}" data-tf="w" type="button">주</button>
+          <button class="tv-btn ${tvPrefs.tf === "m" ? "active" : ""}" data-tf="m" type="button">달</button>
         </div>
         <div class="tv-btn-group">
           <button class="tv-btn ${tvPrefs.type === "candle" ? "active" : ""}" id="tvTypeCandle" type="button">캔들</button>
@@ -291,7 +314,7 @@ function tvChartShellHtml(earningsDate) {
         </div>
       </div>
 
-      <!-- Range + Moving Averages -->
+      <!-- Range + Customizable Moving Averages -->
       <div class="tv-toolbar">
         <div class="tv-btn-group" id="tvRangeBtns">
           <button class="tv-btn ${tvPrefs.range === "1M" ? "active" : ""}" data-range="1M" type="button">1M</button>
@@ -301,13 +324,31 @@ function tvChartShellHtml(earningsDate) {
           <button class="tv-btn ${tvPrefs.range === "ALL" ? "active" : ""}" data-range="ALL" type="button">전체</button>
         </div>
         <div class="tv-btn-group">
-          <button class="tv-ma-chip ${tvPrefs.ma20 ? "active-20" : ""}" id="tvToggleMa20" type="button">MA20</button>
-          <button class="tv-ma-chip ${tvPrefs.ma50 ? "active-50" : ""}" id="tvToggleMa50" type="button">MA50</button>
-          <button class="tv-ma-chip ${tvPrefs.ma200 ? "active-200" : ""}" id="tvToggleMa200" type="button">MA200</button>
+          <button class="tv-ma-chip ${tvPrefs.ma1On ? "active-20" : ""}" id="tvToggleMa1" type="button">MA${p1}</button>
+          <button class="tv-ma-chip ${tvPrefs.ma2On ? "active-50" : ""}" id="tvToggleMa2" type="button">MA${p2}</button>
+          <button class="tv-ma-chip ${tvPrefs.ma3On ? "active-200" : ""}" id="tvToggleMa3" type="button">MA${p3}</button>
+          <button class="tv-ma-chip" id="tvEditMaBtn" type="button" title="이평선 기간 수정">편집</button>
         </div>
       </div>
 
-      <!-- TradingView Floating Drawing & Measurement Toolbar (matching user reference) -->
+      <!-- Inline MA Period Editor -->
+      <div id="tvMaEditor" class="tv-ma-editor">
+        <div>
+          <label style="color:#f7931a;">MA1</label>
+          <input id="tvMa1Input" type="number" min="2" max="400" value="${p1}" />
+        </div>
+        <div>
+          <label style="color:#6ea0ff;">MA2</label>
+          <input id="tvMa2Input" type="number" min="2" max="400" value="${p2}" />
+        </div>
+        <div>
+          <label style="color:#ce93d8;">MA3</label>
+          <input id="tvMa3Input" type="number" min="2" max="400" value="${p3}" />
+        </div>
+        <button id="tvApplyMaBtn" class="tv-confirm-btn" style="height:28px;" type="button">적용</button>
+      </div>
+
+      <!-- TradingView Floating Drawing & Measurement Toolbar -->
       <div class="tv-draw-bar">
         <div class="tv-draw-tools" id="tvDrawTools">
           <button class="tv-tool-btn ${tvPrefs.tool === "crosshair" ? "active" : ""}" data-tool="crosshair" title="십자선 조회" type="button">
@@ -336,7 +377,8 @@ function tvChartShellHtml(earningsDate) {
       </div>
 
       <div id="tvMeasureBanner" class="tv-measure-banner">
-        <span id="tvMeasureText">시작 지점을 차트에서 터치하세요</span>
+        <span id="tvMeasureText">시작 지점을 드래그 후 탭하세요</span>
+        <button id="tvConfirmPointBtn" class="tv-confirm-btn" style="display:none;" type="button">여기에 확정</button>
       </div>
 
       <div class="tv-canvas-stage">
@@ -352,18 +394,16 @@ async function fetchTickerChartData(ticker) {
   const res = await fetch(`./data/charts/${encodeURIComponent(ticker)}.json`);
   if (!res.ok) throw new Error(`Chart HTTP ${res.status}`);
   const data = await res.json();
-  // Backward-compatible with both { d, w, m, y } and legacy { bars }
   chartCache[ticker] = {
     d: data.d || data.bars || [],
     w: data.w || [],
     m: data.m || [],
-    y: data.y || [],
   };
   return chartCache[ticker];
 }
 
 function sliceBarsForTfAndRange(bars, tf, range) {
-  if (range === "ALL" || tf === "y") return bars;
+  if (range === "ALL") return bars;
   if (tf === "d") {
     const map = { "1M": 22, "3M": 65, "6M": 130, "1Y": 252 };
     return bars.slice(-(map[range] || 130));
@@ -414,7 +454,6 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     return;
   }
 
-  // Optional Finnhub live quote check
   if (state.finnhubKey && state.finnhubKey.trim()) {
     fetchFinnhubLivePrice(ticker).then((live) => {
       const subEl = document.getElementById("tvLiveSub");
@@ -426,26 +465,76 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
   }
 
   const fx = getFx();
-  let drawings = [];     // { kind: 'prange'|'drange'|'vline'|'box', p1, p2 }
+  let drawings = [];
   let pendingAnchor = null;
-  let priceLines = [];
+  let lastAimedPoint = null;       // Exact last dragged crosshair target!
+  let draggedBeforeTap = false;    // True after finger/mouse drags across chart to aim
+  let activeChartCommitFn = null;  // Bound per render so confirm button works cleanly
+  let activeAimFromClientXY = null;
+  let pointerStart = null;
+  let gestureMoved = false;
 
-  const setBanner = (msg, show = true) => {
+  const setBanner = (msg, show = true, confirmLabel = "") => {
     const b = document.getElementById("tvMeasureBanner");
     const t = document.getElementById("tvMeasureText");
+    const cBtn = document.getElementById("tvConfirmPointBtn");
     if (!b || !t) return;
     t.innerHTML = msg;
     b.classList.toggle("show", show);
+    if (cBtn) {
+      if (confirmLabel) {
+        cBtn.textContent = confirmLabel;
+        cBtn.style.display = "inline-block";
+      } else {
+        cBtn.style.display = "none";
+      }
+    }
+  };
+
+  // Detect finger drag vs tap on canvas so dragging smoothly aims crosshair on iPhone
+  // and the subsequent single tap ALWAYS locks to the EXACT last dragged point!
+  canvasEl.onpointerdown = (ev) => {
+    pointerStart = { x: ev.clientX, y: ev.clientY };
+    gestureMoved = false;
+  };
+  canvasEl.onpointermove = (ev) => {
+    if (!pointerStart) return;
+    if (Math.hypot(ev.clientX - pointerStart.x, ev.clientY - pointerStart.y) > 5) {
+      gestureMoved = true;
+      draggedBeforeTap = true;
+      if (tvPrefs.tool !== "crosshair" && activeAimFromClientXY) {
+        activeAimFromClientXY(ev.clientX, ev.clientY);
+      }
+    }
+  };
+  canvasEl.onpointerup = () => {
+    pointerStart = null;
+  };
+  canvasEl.ontouchmove = (ev) => {
+    if (tvPrefs.tool === "crosshair" || !ev.touches || !ev.touches.length) return;
+    const t = ev.touches[0];
+    if (pointerStart && Math.hypot(t.clientX - pointerStart.x, t.clientY - pointerStart.y) > 5) {
+      gestureMoved = true;
+      draggedBeforeTap = true;
+      if (activeAimFromClientXY) activeAimFromClientXY(t.clientX, t.clientY);
+    }
   };
 
   const renderChartView = () => {
     destroyActiveChart();
     canvasEl.innerHTML = "";
     if (overlaySvg) overlaySvg.innerHTML = "";
-    priceLines = [];
     pendingAnchor = null;
+    lastAimedPoint = null;
+    draggedBeforeTap = false;
 
     const rawBars = (tfBundle[tvPrefs.tf] && tfBundle[tvPrefs.tf].length) ? tfBundle[tvPrefs.tf] : tfBundle.d;
+    const [p1, p2, p3] = state.maPeriods;
+    // Dynamically compute custom SMA(p1, p2, p3) over full history before slicing!
+    const ma1Map = computeSmaByTime(rawBars, p1);
+    const ma2Map = computeSmaByTime(rawBars, p2);
+    const ma3Map = computeSmaByTime(rawBars, p3);
+
     const sliced = sliceBarsForTfAndRange(rawBars, tvPrefs.tf, tvPrefs.range);
     if (!sliced.length) return;
 
@@ -454,7 +543,15 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     const last = sliced[sliced.length - 1];
     const rangePct = first.c > 0 ? ((last.c - first.c) / first.c) * 100 : 0;
     const rangeDiffUsd = last.c - first.c;
-    const tfNameMap = { d: "일봉", w: "주봉", m: "월봉", y: "년봉" };
+    const tfNameMap = { d: "일", w: "주", m: "달" };
+
+    // Sync MA chip button labels with custom periods
+    const m1Btn = document.getElementById("tvToggleMa1");
+    const m2Btn = document.getElementById("tvToggleMa2");
+    const m3Btn = document.getElementById("tvToggleMa3");
+    if (m1Btn) m1Btn.textContent = `MA${p1}`;
+    if (m2Btn) m2Btn.textContent = `MA${p2}`;
+    if (m3Btn) m3Btn.textContent = `MA${p3}`;
 
     const updateHudForBar = (b, isDefault = false) => {
       const dateEl = document.getElementById("tvDateLabel");
@@ -464,16 +561,16 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
 
       const dayChgCls = b.p >= 0 ? "text-green" : "text-red";
       const dayChgStr = `${b.p >= 0 ? "+" : ""}${b.p.toFixed(2)}%`;
-      const periodLabel = tvPrefs.tf === "y" ? b.t.slice(0, 4) + "년" : tvPrefs.tf === "m" ? b.t.slice(0, 7) : b.t;
+      const periodLabel = tvPrefs.tf === "m" ? b.t.slice(0, 7) : b.t;
       dateEl.innerHTML = `${periodLabel} [${tfNameMap[tvPrefs.tf]}] ${isDefault ? "최근" : ""} · <span class="${dayChgCls}">${dayChgStr}</span>`;
       ohlcEl.innerHTML =
         `종가 <strong>${fmtPricePair(b.c).primary}</strong> (${fmtPricePair(b.c).secondary}) · ` +
         `<span class="muted">시${b.o} 고${b.h} 저${b.l}</span>`;
 
       const maParts = [];
-      if (tvPrefs.ma20 && b.m20) maParts.push(`<span style="color:#f7931a;">MA20 ${fmtUsd(b.m20, 1)}</span>`);
-      if (tvPrefs.ma50 && b.m50) maParts.push(`<span style="color:#6ea0ff;">MA50 ${fmtUsd(b.m50, 1)}</span>`);
-      if (tvPrefs.ma200 && b.m200) maParts.push(`<span style="color:#ce93d8;">MA200 ${fmtUsd(b.m200, 1)}</span>`);
+      if (tvPrefs.ma1On && ma1Map[b.t]) maParts.push(`<span style="color:#f7931a;">MA${p1} ${fmtUsd(ma1Map[b.t], 1)}</span>`);
+      if (tvPrefs.ma2On && ma2Map[b.t]) maParts.push(`<span style="color:#6ea0ff;">MA${p2} ${fmtUsd(ma2Map[b.t], 1)}</span>`);
+      if (tvPrefs.ma3On && ma3Map[b.t]) maParts.push(`<span style="color:#ce93d8;">MA${p3} ${fmtUsd(ma3Map[b.t], 1)}</span>`);
       if (b.v) maParts.push(`<span class="muted">Vol ${(b.v / 1e6).toFixed(1)}M</span>`);
       maEl.innerHTML = maParts.join("");
     };
@@ -485,20 +582,21 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         state.currency === "KRW"
           ? `${rangeDiffUsd >= 0 ? "+" : "-"}${fmtKrw(Math.abs(rangeDiffUsd * fx))}`
           : `${rangeDiffUsd >= 0 ? "+" : "-"}${fmtUsd(Math.abs(rangeDiffUsd), 2)}`;
-      const rangeLbl = tvPrefs.tf === "y" ? "전체" : tvPrefs.range === "ALL" ? "전체" : tvPrefs.range;
+      const rangeLbl = tvPrefs.range === "ALL" ? "전체" : tvPrefs.range;
       pctBadge.textContent = `${rangeLbl} ${sign}${rangePct.toFixed(1)}% (${diffTxt})`;
       pctBadge.className = `badge ${rangePct >= 0 ? "badge-15" : "badge-00"}`;
     }
 
     const maStatusEl = document.getElementById("tvMaStatus");
     if (maStatusEl) {
-      if (last.m20 && last.m50 && last.m200) {
-        if (last.c > last.m20 && last.m20 > last.m50 && last.m50 > last.m200) {
+      const v1 = ma1Map[last.t], v2 = ma2Map[last.t], v3 = ma3Map[last.t];
+      if (v1 && v2 && v3) {
+        if (last.c > v1 && v1 > v2 && v2 > v3) {
           maStatusEl.innerHTML = `<span class="text-green">정배열</span>`;
-        } else if (last.c >= last.m200) {
-          maStatusEl.innerHTML = `<span class="text-accent">200선 위</span>`;
+        } else if (last.c >= v3) {
+          maStatusEl.innerHTML = `<span class="text-accent">MA${p3} 위</span>`;
         } else {
-          maStatusEl.innerHTML = `<span class="text-amber">200선 아래</span>`;
+          maStatusEl.innerHTML = `<span class="text-amber">MA${p3} 아래</span>`;
         }
       } else {
         maStatusEl.textContent = `${sliced.length}봉`;
@@ -511,6 +609,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     canvasEl.classList.toggle("expanded", tvPrefs.expanded);
     const chartW = Math.max(260, canvasEl.clientWidth || (window.innerWidth - 60));
 
+    const isMeasureMode = tvPrefs.tool !== "crosshair";
     const chartOpts = {
       width: chartW,
       height: chartH,
@@ -534,7 +633,13 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       crosshair: {
         mode: window.LightweightCharts.CrosshairMode.Normal,
       },
-      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      // When a drawing/measurement tool is active, keep chart steady so finger drag aims crosshair cleanly!
+      handleScroll: {
+        mouseWheel: true,
+        pressedMouseMove: !isMeasureMode,
+        horzTouchDrag: !isMeasureMode,
+        vertTouchDrag: false,
+      },
       handleScale: { pinch: true, mouseWheel: true, axisPressedMouseMove: true },
     };
     if (window.LightweightCharts.TrackingModeExitMode) {
@@ -577,9 +682,9 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       }))
     );
 
-    const addMa = (key, color, enabled) => {
+    const addMaSeries = (maMap, color, enabled) => {
       if (!enabled) return;
-      const pts = sliced.filter((b) => b[key] !== undefined).map((b) => ({ time: b.t, value: b[key] }));
+      const pts = sliced.filter((b) => maMap[b.t] !== undefined).map((b) => ({ time: b.t, value: maMap[b.t] }));
       if (!pts.length) return;
       const line = chart.addLineSeries({
         color,
@@ -590,33 +695,25 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       });
       line.setData(pts);
     };
-    addMa("m20", "#f7931a", tvPrefs.ma20);
-    addMa("m50", "#2962ff", tvPrefs.ma50);
-    addMa("m200", "#ab47bc", tvPrefs.ma200);
+    addMaSeries(ma1Map, "#f7931a", tvPrefs.ma1On);
+    addMaSeries(ma2Map, "#2962ff", tvPrefs.ma2On);
+    addMaSeries(ma3Map, "#ab47bc", tvPrefs.ma3On);
 
     chart.timeScale().fitContent();
 
-    // --- SVG Overlay Renderer for TradingView Measurement Tools ---
+    // --- SVG Overlay Renderer (Locked Drawings + Live Rubber-Band Preview) ---
     const redrawOverlay = () => {
       if (!overlaySvg || !activeTvChart || !mainSeries) return;
       const w = canvasEl.clientWidth || chartW;
       const h = canvasEl.clientHeight || chartH;
       const els = [];
 
-      const toXY = (pt) => {
-        const x = chart.timeScale().timeToCoordinate(pt.time);
-        const y = mainSeries.priceToCoordinate(pt.price);
-        return { x, y };
-      };
+      const toXY = (pt) => ({
+        x: chart.timeScale().timeToCoordinate(pt.time),
+        y: mainSeries.priceToCoordinate(pt.price),
+      });
 
-      if (pendingAnchor) {
-        const p = toXY(pendingAnchor);
-        if (p.x !== null && p.y !== null) {
-          els.push(`<circle cx="${p.x}" cy="${p.y}" r="5" fill="#2962ff" stroke="#ffffff" stroke-width="1.5"/>`);
-        }
-      }
-
-      drawings.forEach((d) => {
+      const drawShape = (d, isPreview = false) => {
         if (d.kind === "vline") {
           const x = chart.timeScale().timeToCoordinate(d.p1.time);
           if (x !== null) {
@@ -635,7 +732,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         const pct = d.p1.price > 0 ? (diffUsd / d.p1.price) * 100 : 0;
         const isUp = pct >= 0;
         const mainColor = isUp ? "#089981" : "#f23645";
-        const fillCol = isUp ? "rgba(8,153,129,0.2)" : "rgba(242,54,69,0.2)";
+        const fillCol = isUp ? "rgba(8,153,129,0.20)" : "rgba(242,54,69,0.20)";
         const barDiff = Math.abs((d.p2.idx ?? 0) - (d.p1.idx ?? 0));
         const dayDiff = Math.round(Math.abs(new Date(d.p2.time) - new Date(d.p1.time)) / 86400000);
 
@@ -645,16 +742,17 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         const rh = Math.max(4, Math.abs(b.y - a.y));
         const cx = rx + rw / 2;
         const cy = ry + rh / 2;
+        const dashAttr = isPreview ? `stroke-dasharray="4 3" opacity="0.85"` : "";
 
         if (d.kind === "box" || d.kind === "prange") {
-          els.push(`<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fillCol}" stroke="${mainColor}" stroke-width="1.2"/>`);
-          els.push(`<line x1="${cx}" y1="${a.y}" x2="${cx}" y2="${b.y}" stroke="${mainColor}" stroke-width="1.4"/>`);
+          els.push(`<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fillCol}" stroke="${mainColor}" stroke-width="1.2" ${dashAttr}/>`);
+          els.push(`<line x1="${cx}" y1="${a.y}" x2="${cx}" y2="${b.y}" stroke="${mainColor}" stroke-width="1.4" ${dashAttr}/>`);
           if (d.kind === "box") {
             els.push(`<line x1="${a.x}" y1="${cy}" x2="${b.x}" y2="${cy}" stroke="${mainColor}" stroke-width="1" stroke-dasharray="3 2"/>`);
           }
         } else if (d.kind === "drange") {
-          els.push(`<rect x="${rx}" y="0" width="${rw}" height="${h - 24}" fill="rgba(41,98,255,0.14)" stroke="#2962ff" stroke-width="1"/>`);
-          els.push(`<line x1="${a.x}" y1="${cy}" x2="${b.x}" y2="${cy}" stroke="#2962ff" stroke-width="1.6"/>`);
+          els.push(`<rect x="${rx}" y="0" width="${rw}" height="${h - 24}" fill="rgba(41,98,255,0.14)" stroke="#2962ff" stroke-width="1" ${dashAttr}/>`);
+          els.push(`<line x1="${a.x}" y1="${cy}" x2="${b.x}" y2="${cy}" stroke="#2962ff" stroke-width="1.6" ${dashAttr}/>`);
         }
 
         const sign = pct >= 0 ? "+" : "";
@@ -668,7 +766,28 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         const tagColor = d.kind === "drange" ? "#2962ff" : mainColor;
         els.push(`<rect x="${lx}" y="${ly}" width="${boxW}" height="19" rx="3" fill="${tagColor}"/>`);
         els.push(`<text x="${lx + boxW / 2}" y="${ly + 13}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="700">${labelLine}</text>`);
-      });
+      };
+
+      drawings.forEach((d) => drawShape(d, false));
+
+      // Anchor dot & live preview box while dragging to 2nd point!
+      if (pendingAnchor) {
+        const p = toXY(pendingAnchor);
+        if (p.x !== null && p.y !== null) {
+          els.push(`<circle cx="${p.x}" cy="${p.y}" r="5" fill="#2962ff" stroke="#ffffff" stroke-width="1.5"/>`);
+        }
+        if (lastAimedPoint && lastAimedPoint.time !== pendingAnchor.time && ["prange", "drange", "box"].includes(tvPrefs.tool)) {
+          const p1 = pendingAnchor.idx <= lastAimedPoint.idx ? pendingAnchor : lastAimedPoint;
+          const p2 = pendingAnchor.idx <= lastAimedPoint.idx ? lastAimedPoint : pendingAnchor;
+          drawShape({ kind: tvPrefs.tool, p1, p2 }, true);
+        }
+      } else if (tvPrefs.tool !== "crosshair" && lastAimedPoint) {
+        // Show subtle target reticle at the exact dragged point so user sees where next tap will lock!
+        const p = toXY(lastAimedPoint);
+        if (p.x !== null && p.y !== null) {
+          els.push(`<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="none" stroke="#2962ff" stroke-width="1.8"/>`);
+        }
+      }
 
       overlaySvg.innerHTML = els.join("");
     };
@@ -690,27 +809,14 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         ? t
         : `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}`;
 
-    chart.subscribeCrosshairMove((param) => {
-      if (!param || !param.time) {
-        updateHudForBar(last, true);
-        return;
-      }
-      const bar = barByTime[timeKeyOf(param.time)];
-      if (bar) updateHudForBar(bar, false);
-    });
-
-    // --- Interactive Click/Tap Handler for Drawing & Measuring ---
-    chart.subscribeClick((param) => {
-      if (!param || !param.point || tvPrefs.tool === "crosshair") return;
-      const clickedPrice = mainSeries.coordinateToPrice(param.point.y);
-      const tKey = param.time ? timeKeyOf(param.time) : null;
-      const bar = tKey ? barByTime[tKey] : null;
-      const snapPrice = bar ? bar.c : clickedPrice;
-      const usePrice = tvPrefs.tool === "hline" ? (clickedPrice ?? snapPrice) : snapPrice;
-      if (usePrice === null || usePrice === undefined) return;
+    // Commit a chosen anchor point (from dragged crosshair OR direct tap OR confirm button)
+    const commitTargetPoint = (target) => {
+      if (!target || tvPrefs.tool === "crosshair") return;
 
       if (tvPrefs.tool === "hline") {
-        const pl = mainSeries.createPriceLine({
+        const usePrice = target.rawPrice ?? target.price;
+        if (!usePrice) return;
+        mainSeries.createPriceLine({
           price: Number(usePrice.toFixed(2)),
           color: "#2962ff",
           lineWidth: 1.5,
@@ -718,31 +824,34 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
           axisLabelVisible: true,
           title: fmtPricePair(usePrice).primary,
         });
-        priceLines.push(pl);
-        setBanner(`수평선 추가: <strong>${fmtPricePair(usePrice).primary}</strong> (${fmtPricePair(usePrice).secondary})`, true);
+        draggedBeforeTap = false;
+        setBanner(`수평선 추가: <strong>${fmtPricePair(usePrice).primary}</strong> (${fmtPricePair(usePrice).secondary})`, true, "");
         return;
       }
-
-      if (!bar) return;
-      const anchor = { time: bar.t, price: bar.c, idx: bar._idx };
 
       if (tvPrefs.tool === "vline") {
-        drawings.push({ kind: "vline", p1: anchor, p2: anchor });
+        drawings.push({ kind: "vline", p1: target, p2: target });
+        draggedBeforeTap = false;
         redrawOverlay();
-        setBanner(`수직 기준선: <strong>${bar.t}</strong> (종가 ${fmtPricePair(bar.c).primary})`, true);
+        setBanner(`수직선: <strong>${target.time}</strong> (${fmtPricePair(target.price).primary})`, true, "");
         return;
       }
 
-      // 2-tap measurement tools: prange, drange, box
       if (!pendingAnchor) {
-        pendingAnchor = anchor;
+        pendingAnchor = { ...target };
+        draggedBeforeTap = false;
         redrawOverlay();
-        setBanner(`시작점 <strong>${bar.t} (${fmtPricePair(bar.c).primary})</strong> 설정됨 → 끝 지점을 터치하세요`, true);
+        setBanner(
+          `시작: <strong>${target.time} (${fmtPricePair(target.price).primary})</strong> → 끝 지점 드래그 후 탭`,
+          true,
+          "끝점 확정"
+        );
       } else {
-        const p1 = pendingAnchor.idx <= anchor.idx ? pendingAnchor : anchor;
-        const p2 = pendingAnchor.idx <= anchor.idx ? anchor : pendingAnchor;
+        const p1 = pendingAnchor.idx <= target.idx ? pendingAnchor : target;
+        const p2 = pendingAnchor.idx <= target.idx ? target : pendingAnchor;
         drawings.push({ kind: tvPrefs.tool, p1, p2 });
         pendingAnchor = null;
+        draggedBeforeTap = false;
         redrawOverlay();
 
         const diffUsd = p2.price - p1.price;
@@ -753,18 +862,114 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         const diffPair = fmtPricePair(Math.abs(diffUsd));
         const sign = pct >= 0 ? "+" : "-";
         setBanner(
-          `${p1.time} → ${p2.time} (${barDiff}봉·${dayDiff}일): <strong class="${cls}">${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%</strong> (${sign}${diffPair.primary} / ${sign}${diffPair.secondary})`,
-          true
+          `${p1.time} → ${p2.time} (${barDiff}봉·${dayDiff}일): <strong class="${cls}">${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%</strong> (${sign}${diffPair.primary})`,
+          true,
+          ""
         );
+      }
+    };
+
+    activeChartCommitFn = () => {
+      if (lastAimedPoint) commitTargetPoint(lastAimedPoint);
+    };
+
+    const updateAimedState = (bar, rawPrice) => {
+      updateHudForBar(bar, false);
+      lastAimedPoint = {
+        time: bar.t,
+        price: bar.c,
+        rawPrice: rawPrice || bar.c,
+        idx: bar._idx,
+      };
+      if (tvPrefs.tool !== "crosshair") {
+        redrawOverlay();
+        if (!pendingAnchor) {
+          const btnLbl = tvPrefs.tool === "hline" || tvPrefs.tool === "vline" ? "선 추가" : "시작 확정";
+          const showP = tvPrefs.tool === "hline" ? lastAimedPoint.rawPrice : bar.c;
+          setBanner(`조준: <strong>${bar.t} · ${fmtPricePair(showP).primary}</strong> (탭하면 여기에 확정)`, true, btnLbl);
+        } else {
+          const diffPct = pendingAnchor.price > 0 ? ((bar.c - pendingAnchor.price) / pendingAnchor.price) * 100 : 0;
+          const cls = diffPct >= 0 ? "text-green" : "text-red";
+          setBanner(
+            `${pendingAnchor.time} → <strong>${bar.t}</strong>: <strong class="${cls}">${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(2)}%</strong> (탭하면 확정)`,
+            true,
+            "끝점 확정"
+          );
+        }
+      }
+    };
+
+    activeAimFromClientXY = (clientX, clientY) => {
+      const rect = canvasEl.getBoundingClientRect();
+      const lx = Math.max(0, Math.min(rect.width - 1, clientX - rect.left));
+      const ly = Math.max(0, Math.min(rect.height - 1, clientY - rect.top));
+      const logical = chart.timeScale().coordinateToLogical(lx);
+      if (logical === null || logical === undefined) return;
+      const idx = Math.max(0, Math.min(sliced.length - 1, Math.round(logical)));
+      const b = sliced[idx];
+      if (!b) return;
+      const rawPrice = mainSeries.coordinateToPrice(ly) || b.c;
+      const fullBar = { ...b, _idx: idx };
+      try {
+        chart.setCrosshairPosition(tvPrefs.tool === "hline" ? rawPrice : b.c, b.t, mainSeries);
+      } catch (_) {}
+      updateAimedState(fullBar, rawPrice);
+    };
+
+    chart.subscribeCrosshairMove((param) => {
+      if (!param || !param.time) {
+        if (!draggedBeforeTap) updateHudForBar(last, true);
+        return;
+      }
+      const bar = barByTime[timeKeyOf(param.time)];
+      if (!bar) return;
+      const rawPrice = param.point ? mainSeries.coordinateToPrice(param.point.y) : bar.c;
+      updateAimedState(bar, rawPrice);
+    });
+
+    // Click/Tap handler: if user dragged to aim first, ALWAYS lock onto `lastAimedPoint`!
+    chart.subscribeClick((param) => {
+      if (tvPrefs.tool === "crosshair") return;
+      if (gestureMoved) {
+        // Ignore click synthesized immediately at end of a drag gesture
+        gestureMoved = false;
+        return;
+      }
+
+      if (draggedBeforeTap && lastAimedPoint) {
+        // User carefully dragged crosshair to a spot, lifted finger, and tapped once -> lock to EXACT last dragged spot!
+        commitTargetPoint(lastAimedPoint);
+        return;
+      }
+
+      // Direct tap without prior drag -> snap cleanly to the tapped candle
+      if (!param || !param.point) return;
+      const tKey = param.time ? timeKeyOf(param.time) : null;
+      const bar = tKey ? barByTime[tKey] : null;
+      const rawPrice = mainSeries.coordinateToPrice(param.point.y);
+      if (tvPrefs.tool === "hline" && rawPrice) {
+        commitTargetPoint({ time: bar?.t || last.t, price: bar?.c || rawPrice, rawPrice, idx: bar?._idx ?? 0 });
+        return;
+      }
+      if (bar) {
+        commitTargetPoint({ time: bar.t, price: bar.c, rawPrice: rawPrice || bar.c, idx: bar._idx });
       }
     });
   };
 
-  // Wire Timeframe buttons (일봉 / 주봉 / 월봉 / 년봉)
+  // Wire one-tap confirm button in measurement banner
+  const confirmBtn = document.getElementById("tvConfirmPointBtn");
+  if (confirmBtn) {
+    confirmBtn.onclick = () => {
+      if (activeChartCommitFn) activeChartCommitFn();
+    };
+  }
+
+  // Wire Timeframe buttons (일 / 주 / 달)
   document.querySelectorAll("#tvTfBtns button").forEach((btn) => {
     btn.onclick = () => {
       tvPrefs.tf = btn.dataset.tf;
-      if (tvPrefs.tf === "w" || tvPrefs.tf === "m" || tvPrefs.tf === "y") tvPrefs.range = "ALL";
+      if (tvPrefs.tf === "w" || tvPrefs.tf === "m") tvPrefs.range = "ALL";
       else if (tvPrefs.range === "ALL") tvPrefs.range = "6M";
       document.querySelectorAll("#tvTfBtns button").forEach((b) => b.classList.toggle("active", b === btn));
       document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b.dataset.range === tvPrefs.range));
@@ -784,22 +989,35 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     };
   });
 
-  // Wire Drawing & Measurement Toolbar
+  // Wire Drawing & Measurement Toolbar (re-renders chart scroll lock mode cleanly)
   const toolHints = {
     crosshair: "",
-    hline: "수평선 모드: 차트에서 원하는 가격 위치를 터치하세요",
-    prange: "가격 범위 측정: 1) 시작 지점을 차트에서 터치하세요",
-    drange: "기간 범위 측정: 1) 시작 날짜를 차트에서 터치하세요",
-    vline: "수직선 모드: 차트에서 기준 날짜를 터치하세요",
-    box: "구간 측정 박스: 1) 시작 지점을 터치 → 2) 끝 지점을 터치하세요",
+    hline: "수평선: 드래그로 가격 맞춘 뒤 한 번 탭 (또는 [선 추가])",
+    prange: "가격 범위: 시작 지점 드래그 후 탭 → 끝 지점 드래그 후 탭",
+    drange: "기간 범위: 시작 날짜 드래그 후 탭 → 끝 날짜 드래그 후 탭",
+    vline: "수직선: 기준 날짜 드래그 후 한 번 탭",
+    box: "구간 측정 박스: 시작점 드래그 후 탭 → 끝점 드래그 후 탭",
   };
   document.querySelectorAll("#tvDrawTools button").forEach((btn) => {
     btn.onclick = () => {
       tvPrefs.tool = btn.dataset.tool;
       pendingAnchor = null;
+      draggedBeforeTap = false;
       document.querySelectorAll("#tvDrawTools button").forEach((b) => b.classList.toggle("active", b === btn));
       const hint = toolHints[tvPrefs.tool];
-      setBanner(hint, !!hint);
+      setBanner(hint, !!hint, "");
+      // Re-apply chart scroll lock immediately without losing existing drawings
+      if (activeTvChart) {
+        const lockPan = tvPrefs.tool !== "crosshair";
+        activeTvChart.applyOptions({
+          handleScroll: {
+            mouseWheel: true,
+            pressedMouseMove: !lockPan,
+            horzTouchDrag: !lockPan,
+            vertTouchDrag: false,
+          },
+        });
+      }
     };
   });
 
@@ -808,6 +1026,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     clearBtn.onclick = () => {
       drawings = [];
       pendingAnchor = null;
+      draggedBeforeTap = false;
       setBanner("", false);
       renderChartView();
       showToast("차트 표시선을 모두 지웠습니다");
@@ -840,9 +1059,32 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       renderChartView();
     };
   };
-  bindMaBtn("tvToggleMa20", "ma20", "active-20");
-  bindMaBtn("tvToggleMa50", "ma50", "active-50");
-  bindMaBtn("tvToggleMa200", "ma200", "active-200");
+  bindMaBtn("tvToggleMa1", "ma1On", "active-20");
+  bindMaBtn("tvToggleMa2", "ma2On", "active-50");
+  bindMaBtn("tvToggleMa3", "ma3On", "active-200");
+
+  // Inline MA Period Editor on chart
+  const editMaBtn = document.getElementById("tvEditMaBtn");
+  const maEditor = document.getElementById("tvMaEditor");
+  const applyMaBtn = document.getElementById("tvApplyMaBtn");
+  if (editMaBtn && maEditor && applyMaBtn) {
+    editMaBtn.onclick = () => {
+      maEditor.classList.toggle("show");
+      editMaBtn.classList.toggle("active-50", maEditor.classList.contains("show"));
+    };
+    applyMaBtn.onclick = () => {
+      const n1 = Math.max(2, Math.min(400, Math.round(Number(document.getElementById("tvMa1Input").value) || 20)));
+      const n2 = Math.max(2, Math.min(400, Math.round(Number(document.getElementById("tvMa2Input").value) || 50)));
+      const n3 = Math.max(2, Math.min(400, Math.round(Number(document.getElementById("tvMa3Input").value) || 200)));
+      state.maPeriods = [n1, n2, n3];
+      saveLocalState();
+      syncSettingsUI();
+      maEditor.classList.remove("show");
+      editMaBtn.classList.remove("active-50");
+      renderChartView();
+      showToast(`이동평균선 MA${n1} · MA${n2} · MA${n3} 적용`);
+    };
+  }
 
   const expandBtn = document.getElementById("tvExpandBtn");
   if (expandBtn) {
@@ -2201,6 +2443,13 @@ function syncSettingsUI() {
   if (document.activeElement !== fxSet) fxSet.value = fxRounded;
   const fhInput = document.getElementById("finnhubKeyInput");
   if (fhInput && document.activeElement !== fhInput) fhInput.value = state.finnhubKey || "";
+
+  const m1 = document.getElementById("setMa1Input");
+  const m2 = document.getElementById("setMa2Input");
+  const m3 = document.getElementById("setMa3Input");
+  if (m1 && document.activeElement !== m1) m1.value = state.maPeriods[0];
+  if (m2 && document.activeElement !== m2) m2.value = state.maPeriods[1];
+  if (m3 && document.activeElement !== m3) m3.value = state.maPeriods[2];
 }
 
 function renderAll() {
@@ -2667,6 +2916,32 @@ function bindEvents() {
     fhInput.addEventListener("input", () => {
       state.finnhubKey = fhInput.value.trim();
       saveLocalState();
+    });
+  }
+
+  // Settings Modal Custom MA Period inputs
+  const bindSetMa = (id, idx) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener("change", () => {
+      const v = Math.max(2, Math.min(400, Math.round(Number(el.value) || [20, 50, 200][idx])));
+      state.maPeriods[idx] = v;
+      el.value = v;
+      saveLocalState();
+      showToast(`이동평균선 MA${state.maPeriods.join("·")} 저장됨`);
+    });
+  };
+  bindSetMa("setMa1Input", 0);
+  bindSetMa("setMa2Input", 1);
+  bindSetMa("setMa3Input", 2);
+
+  const resetMaBtn = document.getElementById("resetMaBtn");
+  if (resetMaBtn) {
+    resetMaBtn.addEventListener("click", () => {
+      state.maPeriods = [20, 50, 200];
+      saveLocalState();
+      syncSettingsUI();
+      showToast("이동평균선 기본값(20·50·200) 복원");
     });
   }
 

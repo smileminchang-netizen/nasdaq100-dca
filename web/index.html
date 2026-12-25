@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=9" />
+  <link rel="stylesheet" href="./styles.css?v=10" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
@@ -666,6 +666,27 @@
 
       <div class="card" style="background:var(--surface-2); border-radius:6px; border:1px solid var(--border); margin-bottom:10px;">
         <div class="card-title">
+          <strong>이동평균선 (MA) 기간 설정</strong>
+          <button id="resetMaBtn" class="secondary-btn" style="padding:4px 8px; font-size:11px;" type="button">기본값 (20·50·200)</button>
+        </div>
+        <div class="input-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom:0;">
+          <div class="field">
+            <label for="setMa1Input" style="color:#f7931a;">MA 1 (주황)</label>
+            <input id="setMa1Input" type="number" min="2" max="400" value="20" />
+          </div>
+          <div class="field">
+            <label for="setMa2Input" style="color:#6ea0ff;">MA 2 (파랑)</label>
+            <input id="setMa2Input" type="number" min="2" max="400" value="50" />
+          </div>
+          <div class="field">
+            <label for="setMa3Input" style="color:#ce93d8;">MA 3 (보라)</label>
+            <input id="setMa3Input" type="number" min="2" max="400" value="200" />
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="background:var(--surface-2); border-radius:6px; border:1px solid var(--border); margin-bottom:10px;">
+        <div class="card-title">
           <strong>실시간 시세 연동 (선택 · Finnhub 무료 API)</strong>
         </div>
         <div class="field">
@@ -690,7 +711,7 @@
     </div>
   </div>
 
-  <script src="./lib/lightweight-charts.min.js?v=9"></script>
-  <script src="./app.js?v=9"></script>
+  <script src="./lib/lightweight-charts.min.js?v=10"></script>
+  <script src="./app.js?v=10"></script>
 </body>
 </html>
