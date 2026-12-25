@@ -134,11 +134,52 @@ function fmtAmountPairFromKrw(krwAmount) {
 }
 
 function signalMeta(mult) {
-  if (mult >= 2.0) return { short: "강력 매수", full: "강력 매수 추천", emoji: "🔥", cls: "badge-20" };
-  if (mult >= 1.5) return { short: "매수 추천", full: "매수 추천", emoji: "🟢", cls: "badge-15" };
-  if (mult >= 1.0) return { short: "보통", full: "보통 (정액 매수)", emoji: "⚪", cls: "badge-10" };
-  if (mult >= 0.5) return { short: "관망", full: "관망 (비중 축소)", emoji: "🟡", cls: "badge-05" };
-  return { short: "매수 보류", full: "매수 보류", emoji: "🔴", cls: "badge-00" };
+  if (mult >= 2.0) return { short: "강력 매수", full: "강력 매수", emoji: "", cls: "badge-20" };
+  if (mult >= 1.5) return { short: "매수 추천", full: "매수 추천", emoji: "", cls: "badge-15" };
+  if (mult >= 1.0) return { short: "보통", full: "보통", emoji: "", cls: "badge-10" };
+  if (mult >= 0.5) return { short: "관망", full: "관망", emoji: "", cls: "badge-05" };
+  return { short: "매수 보류", full: "매수 보류", emoji: "", cls: "badge-00" };
+}
+
+function renderTvSpeedometer(score0to100, caption) {
+  const s = Math.max(0, Math.min(100, Number(score0to100) || 50));
+  const angleDeg = -90 + (s / 100) * 180;
+  const rad = ((angleDeg - 90) * Math.PI) / 180;
+  const cx = 110, cy = 96, r = 68;
+  const nx = (cx + Math.cos(rad) * (r - 10)).toFixed(1);
+  const ny = (cy + Math.sin(rad) * (r - 10)).toFixed(1);
+  const color = s >= 70 ? "#089981" : s >= 45 ? "#d1d4dc" : "#f23645";
+  return `
+    <svg viewBox="0 0 220 118" width="210" height="112" style="display:block;">
+      <path d="M 32 96 A 78 78 0 0 1 64 33" fill="none" stroke="#f23645" stroke-width="8" stroke-linecap="butt"/>
+      <path d="M 67 31 A 78 78 0 0 1 97 19" fill="none" stroke="#ff9800" stroke-width="8"/>
+      <path d="M 101 19 A 78 78 0 0 1 119 19" fill="none" stroke="#787b86" stroke-width="8"/>
+      <path d="M 123 19 A 78 78 0 0 1 153 31" fill="none" stroke="#26a69a" stroke-width="8"/>
+      <path d="M 156 33 A 78 78 0 0 1 188 96" fill="none" stroke="#089981" stroke-width="8"/>
+      <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#f0f3fa" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="${cx}" cy="${cy}" r="5" fill="#f0f3fa"/>
+      <text x="110" y="76" text-anchor="middle" fill="${color}" font-size="18" font-weight="800">${Math.round(s)}</text>
+      <text x="110" y="114" text-anchor="middle" fill="#787b86" font-size="10" font-weight="600">${caption}</text>
+      <text x="18" y="108" text-anchor="middle" fill="#787b86" font-size="9">탐욕</text>
+      <text x="202" y="108" text-anchor="middle" fill="#787b86" font-size="9">공포</text>
+    </svg>
+  `;
+}
+
+function renderMiniSparkline(points) {
+  if (!points || points.length < 2) return `<div class="row-spark"></div>`;
+  const min = Math.min(...points);
+  const max = Math.max(...points);
+  const span = max - min || 1;
+  const w = 52, h = 24;
+  const coords = points.map((v, i) => {
+    const x = ((i / (points.length - 1)) * w).toFixed(1);
+    const y = (h - 2 - ((v - min) / span) * (h - 4)).toFixed(1);
+    return `${x},${y}`;
+  });
+  const isUp = points[points.length - 1] >= points[0];
+  const stroke = isUp ? "#089981" : "#f23645";
+  return `<svg class="row-spark" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${stroke}" stroke-width="1.5" points="${coords.join(" ")}"/></svg>`;
 }
 
 function showToast(msg) {
@@ -239,9 +280,9 @@ function tvChartShellHtml(earningsDate) {
           <button class="tv-btn ${tvPrefs.range === "2Y" ? "active" : ""}" data-range="2Y" type="button">2Y</button>
         </div>
         <div class="tv-btn-group">
-          <button class="tv-btn ${tvPrefs.type === "candle" ? "active" : ""}" id="tvTypeCandle" type="button">🕯️</button>
-          <button class="tv-btn ${tvPrefs.type === "line" ? "active" : ""}" id="tvTypeLine" type="button">📈</button>
-          <button class="tv-btn ${tvPrefs.expanded ? "active" : ""}" id="tvExpandBtn" type="button">${tvPrefs.expanded ? "축소" : "🔍크게"}</button>
+          <button class="tv-btn ${tvPrefs.type === "candle" ? "active" : ""}" id="tvTypeCandle" type="button">캔들</button>
+          <button class="tv-btn ${tvPrefs.type === "line" ? "active" : ""}" id="tvTypeLine" type="button">라인</button>
+          <button class="tv-btn ${tvPrefs.expanded ? "active" : ""}" id="tvExpandBtn" type="button">${tvPrefs.expanded ? "축소" : "확대"}</button>
         </div>
       </div>
 
@@ -322,10 +363,10 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         `<span class="muted">시${b.o} 고${b.h} 저${b.l}</span>`;
 
       const maParts = [];
-      if (tvPrefs.ma20 && b.m20) maParts.push(`<span style="color:#facc15;">MA20 ${fmtUsd(b.m20, 1)}</span>`);
-      if (tvPrefs.ma50 && b.m50) maParts.push(`<span style="color:#38bdf8;">MA50 ${fmtUsd(b.m50, 1)}</span>`);
-      if (tvPrefs.ma200 && b.m200) maParts.push(`<span style="color:#c084fc;">MA200 ${fmtUsd(b.m200, 1)}</span>`);
-      if (b.v) maParts.push(`<span class="muted">거래량 ${(b.v / 1e6).toFixed(1)}M</span>`);
+      if (tvPrefs.ma20 && b.m20) maParts.push(`<span style="color:#f7931a;">MA20 ${fmtUsd(b.m20, 1)}</span>`);
+      if (tvPrefs.ma50 && b.m50) maParts.push(`<span style="color:#6ea0ff;">MA50 ${fmtUsd(b.m50, 1)}</span>`);
+      if (tvPrefs.ma200 && b.m200) maParts.push(`<span style="color:#ce93d8;">MA200 ${fmtUsd(b.m200, 1)}</span>`);
+      if (b.v) maParts.push(`<span class="muted">Vol ${(b.v / 1e6).toFixed(1)}M</span>`);
       maEl.innerHTML = maParts.join("");
     };
 
@@ -361,20 +402,20 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       width: chartW,
       height: chartH,
       layout: {
-        background: { type: "solid", color: "#151b26" },
-        textColor: "#9ca3af",
+        background: { type: "solid", color: "#131722" },
+        textColor: "#787b86",
         fontSize: 10,
       },
       grid: {
-        vertLines: { color: "rgba(255,255,255,0.04)" },
-        horzLines: { color: "rgba(255,255,255,0.05)" },
+        vertLines: { color: "rgba(42, 46, 57, 0.5)" },
+        horzLines: { color: "rgba(42, 46, 57, 0.5)" },
       },
       rightPriceScale: {
-        borderColor: "rgba(255,255,255,0.08)",
+        borderColor: "#2a2e39",
         scaleMargins: { top: 0.08, bottom: 0.22 },
       },
       timeScale: {
-        borderColor: "rgba(255,255,255,0.08)",
+        borderColor: "#2a2e39",
         timeVisible: false,
       },
       crosshair: {
@@ -400,19 +441,19 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
 
     if (tvPrefs.type === "candle") {
       const candleSeries = chart.addCandlestickSeries({
-        upColor: "#22c55e",
-        downColor: "#ef4444",
+        upColor: "#089981",
+        downColor: "#f23645",
         borderVisible: false,
-        wickUpColor: "#22c55e",
-        wickDownColor: "#ef4444",
+        wickUpColor: "#089981",
+        wickDownColor: "#f23645",
       });
       candleSeries.setData(sliced.map((b) => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })));
     } else {
       const isUp = rangePct >= 0;
       const areaSeries = chart.addAreaSeries({
-        lineColor: isUp ? "#22c55e" : "#ef4444",
-        topColor: isUp ? "rgba(34,197,94,0.28)" : "rgba(239,68,68,0.28)",
-        bottomColor: "rgba(15,23,42,0.0)",
+        lineColor: isUp ? "#089981" : "#f23645",
+        topColor: isUp ? "rgba(8,153,129,0.28)" : "rgba(242,54,69,0.28)",
+        bottomColor: "rgba(19,23,34,0.0)",
         lineWidth: 2,
       });
       areaSeries.setData(sliced.map((b) => ({ time: b.t, value: b.c })));
@@ -427,7 +468,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       sliced.map((b) => ({
         time: b.t,
         value: b.v,
-        color: b.c >= b.o ? "rgba(34,197,94,0.28)" : "rgba(239,68,68,0.28)",
+        color: b.c >= b.o ? "rgba(8,153,129,0.32)" : "rgba(242,54,69,0.32)",
       }))
     );
 
@@ -444,9 +485,9 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       });
       line.setData(pts);
     };
-    addMa("m20", "#facc15", tvPrefs.ma20);
-    addMa("m50", "#38bdf8", tvPrefs.ma50);
-    addMa("m200", "#c084fc", tvPrefs.ma200);
+    addMa("m20", "#f7931a", tvPrefs.ma20);
+    addMa("m50", "#2962ff", tvPrefs.ma50);
+    addMa("m200", "#ab47bc", tvPrefs.ma200);
 
     chart.timeScale().fitContent();
 
@@ -504,7 +545,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     expandBtn.onclick = () => {
       tvPrefs.expanded = !tvPrefs.expanded;
       expandBtn.classList.toggle("active", tvPrefs.expanded);
-      expandBtn.textContent = tvPrefs.expanded ? "축소" : "🔍크게";
+      expandBtn.textContent = tvPrefs.expanded ? "축소" : "확대";
       renderChartView();
     };
   }
@@ -605,10 +646,14 @@ function computeAllocationKrw(watchedStocks, budgetKrw, reserveKrw) {
 
 function renderCurrencyUI() {
   document.getElementById("currencyToggleBtn").textContent =
-    state.currency === "KRW" ? "₩ 원화" : "$ 달러";
+    state.currency === "KRW" ? "KRW" : "USD";
   document.body.classList.toggle("zen-mode", !!state.zenMode);
   const zenBtn = document.getElementById("zenToggleBtn");
-  if (zenBtn) zenBtn.textContent = state.zenMode ? "🙈" : "👁️";
+  if (zenBtn) {
+    zenBtn.innerHTML = state.zenMode
+      ? `<svg viewBox="0 0 24 24"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-6.5 0-10-7-10-7a18.5 18.5 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 5c6.5 0 10 7 10 7a18.5 18.5 0 0 1-2.16 3.19"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`
+      : `<svg viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+  }
 
   const fx = getFx();
   document.getElementById("allocFxLabel").textContent = `환율 ₩${Math.round(fx).toLocaleString()}/$`;
@@ -641,18 +686,19 @@ function renderMacroAndBreadth(evaluated) {
   document.getElementById("macroQqq").textContent = (m.qqq_ma200_gap >= 0 ? "+" : "") + qGapPct + "%";
 
   const fear100 = evaluated.length ? evaluated[0].fear_100 : 50;
-  document.getElementById("fearScoreText").textContent = Math.round(fear100);
-  document.getElementById("fearThumb").style.left = `${Math.max(4, Math.min(96, fear100))}%`;
+  const gaugeCaption = fear100 >= 70 ? "공포 할인 구간" : fear100 >= 45 ? "중립 구간" : "탐욕 과열 주의";
+  const speedoEl = document.getElementById("macroSpeedometer");
+  if (speedoEl) speedoEl.innerHTML = renderTvSpeedometer(fear100, `공포 축 점수 · ${gaugeCaption}`);
 
   const lbl = document.getElementById("macroLabel");
   if (fear100 >= 70) {
-    lbl.textContent = "🔥 공포 할인 구간";
+    lbl.textContent = "공포 할인";
     lbl.className = "badge badge-15";
   } else if (fear100 >= 45) {
-    lbl.textContent = "⚪ 중립 구간";
+    lbl.textContent = "중립";
     lbl.className = "badge badge-10";
   } else {
-    lbl.textContent = "🟡 탐욕 과열 주의";
+    lbl.textContent = "탐욕 주의";
     lbl.className = "badge badge-05";
   }
 
@@ -660,14 +706,14 @@ function renderMacroAndBreadth(evaluated) {
   const adv = evaluated.filter((s) => (s.day_change_pct || 0) > 0).length;
   const dec = evaluated.filter((s) => (s.day_change_pct || 0) < 0).length;
   document.getElementById("breadthAdvDec").innerHTML =
-    `<span class="text-green">▲ ${adv}</span> / <span class="text-red">▼ ${dec}</span>`;
+    `<span class="text-green">상승 ${adv}</span> · <span class="text-red">하락 ${dec}</span>`;
 
   const buckets = [
-    { mult: 2.0, label: "강력매수", color: "#ef4444" },
-    { mult: 1.5, label: "매수추천", color: "#22c55e" },
-    { mult: 1.0, label: "보통", color: "#94a3b8" },
-    { mult: 0.5, label: "관망", color: "#f59e0b" },
-    { mult: 0.0, label: "보류", color: "#7f1d1d" },
+    { mult: 2.0, label: "강력매수", color: "#089981" },
+    { mult: 1.5, label: "매수추천", color: "#26a69a" },
+    { mult: 1.0, label: "보통", color: "#787b86" },
+    { mult: 0.5, label: "관망", color: "#ff9800" },
+    { mult: 0.0, label: "보류", color: "#f23645" },
   ];
   const n = Math.max(1, evaluated.length);
   const counts = buckets.map((b) => ({
@@ -703,7 +749,7 @@ function renderEtfs() {
       const meta = signalMeta(e.multiplier);
       return `
         <div class="etf-row" data-etf="${e.ticker}">
-          <div>
+          <div style="min-width:0; flex:1;">
             <div class="ticker-code">
               ${e.ticker}
               <span class="${chgCls}" style="font-size:11px; font-weight:700; margin-left:4px;">${chgStr}</span>
@@ -711,12 +757,13 @@ function renderEtfs() {
             <div class="ticker-name">${e.label}</div>
             <div class="etf-meta">고점대비 ${ddPct}% · RSI ${Math.round(e.rsi_14)}${yldStr}</div>
           </div>
+          ${renderMiniSparkline(e.sparkline_1y)}
           <div class="etf-right">
             <div>
               <div class="score-pill">${px.primary}</div>
               <div class="price-sub">${px.secondary}</div>
             </div>
-            <span class="badge ${meta.cls}">${meta.emoji} ${meta.short}</span>
+            <span class="badge ${meta.cls}">${meta.short}</span>
           </div>
         </div>
       `;
@@ -768,19 +815,20 @@ function renderMoversAndHeatmap(evaluated) {
     .map((x) => {
       const bg =
         x.avgChg >= 0.8
-          ? "rgba(34, 197, 94, 0.24)"
+          ? "rgba(8, 153, 129, 0.28)"
           : x.avgChg >= 0
-          ? "rgba(34, 197, 94, 0.12)"
+          ? "rgba(8, 153, 129, 0.14)"
           : x.avgChg > -0.8
-          ? "rgba(239, 68, 68, 0.13)"
-          : "rgba(239, 68, 68, 0.25)";
+          ? "rgba(242, 54, 69, 0.14)"
+          : "rgba(242, 54, 69, 0.28)";
+      const border = x.avgChg >= 0 ? "rgba(8, 153, 129, 0.35)" : "rgba(242, 54, 69, 0.35)";
       const chgCls = x.avgChg >= 0 ? "text-green" : "text-red";
       return `
-        <div class="heatmap-tile" data-sector="${x.sec}" style="background:${bg};">
-          <div class="heatmap-name">${x.ko} <span class="muted" style="font-weight:500;">(${x.count})</span></div>
+        <div class="heatmap-tile" data-sector="${x.sec}" style="background:${bg}; border-color:${border};">
+          <div class="heatmap-name">${x.ko} <span class="muted" style="font-weight:500;">${x.count}</span></div>
           <div class="heatmap-meta">
-            <span class="${chgCls}" style="font-weight:800;">${x.avgChg >= 0 ? "+" : ""}${x.avgChg.toFixed(2)}%</span>
-            <span>평균 ${x.avgScore.toFixed(0)}점 · 추천 ${x.buys}</span>
+            <span class="${chgCls}" style="font-weight:700;">${x.avgChg >= 0 ? "+" : ""}${x.avgChg.toFixed(2)}%</span>
+            <span class="muted">평균 ${x.avgScore.toFixed(0)} · 매수 ${x.buys}</span>
           </div>
         </div>
       `;
@@ -792,30 +840,27 @@ function stockRowHtml(s) {
   const starred = state.watchlist.includes(s.ticker);
   const px = fmtPricePair(s.price);
   const chg = s.day_change_pct || 0;
-  const chgCls = chg >= 0 ? "text-green" : "text-red";
-  const chgStr = `${chg >= 0 ? "+" : ""}${chg.toFixed(1)}%`;
+  const chgCls = chg >= 0 ? "up" : "down";
+  const chgStr = `${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%`;
   const heldQty = state.holdings[s.ticker]?.qty || 0;
-  const heldTag = heldQty > 0 ? ` · <span class="text-accent">보유 ${heldQty}주</span>` : "";
+  const heldTag = heldQty > 0 ? ` · 보유 ${heldQty}` : "";
 
   return `
     <div class="stock-row" data-ticker="${s.ticker}">
       <div class="stock-left">
-        <button class="star-btn" data-star="${s.ticker}" type="button" aria-label="관심종목">${starred ? "★" : "☆"}</button>
-        <div>
-          <div class="ticker-code">
-            ${s.ticker}
-            <span class="price-sub">${px.primary}</span>
-            <span class="${chgCls}" style="font-size:11px; font-weight:700;">${chgStr}</span>
-          </div>
-          <div class="ticker-name">${s.name} · ${px.secondary}${heldTag}</div>
+        <button class="star-btn ${starred ? "starred" : ""}" data-star="${s.ticker}" type="button" aria-label="관심종목">${starred ? "★" : "☆"}</button>
+        <div style="min-width:0;">
+          <div class="ticker-code">${s.ticker} <span class="badge ${s.liveBadgeCls}" style="margin-left:4px; font-size:10px; padding:1px 5px;">${s.liveShort}</span></div>
+          <div class="ticker-name">${s.name}${heldTag}</div>
         </div>
       </div>
+      ${renderMiniSparkline(s.sparkline_1y)}
       <div class="stock-right">
         <div>
-          <div class="score-pill">${s.liveTotal.toFixed(1)}점</div>
-          <div class="price-sub">체력 ${Math.round(s.quality_100)} · 가격 ${Math.round(s.price_100)}</div>
+          <div class="score-pill">${px.primary}</div>
+          <div class="price-sub">${s.liveTotal.toFixed(0)}점 · ${px.secondary}</div>
         </div>
-        <span class="badge ${s.liveBadgeCls}">${s.liveEmoji} ${s.liveShort}</span>
+        <span class="chg-pill ${chgCls}">${chgStr}</span>
       </div>
     </div>
   `;
@@ -957,14 +1002,14 @@ function openCompareModal() {
   };
 
   document.getElementById("detailBody").innerHTML = `
-    <div style="font-size:18px; font-weight:900; margin-bottom:12px;">⚖️ 1:1 종목 비교</div>
-    <div class="input-grid" style="margin-bottom:12px;">
+    <div style="font-size:16px; font-weight:700; color:var(--text-strong); margin-bottom:12px;">1:1 종목 비교</div>
+    <div class="input-grid" style="margin-bottom:10px;">
       <select id="cmpSelectA" class="select-input">${optHtml(state.compareA)}</select>
       <select id="cmpSelectB" class="select-input">${optHtml(state.compareB)}</select>
     </div>
     <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
-      <span class="badge ${a.liveBadgeCls}">${a.liveEmoji} ${a.liveShort}</span>
-      <span class="badge ${b.liveBadgeCls}">${b.liveEmoji} ${b.liveShort}</span>
+      <span class="badge ${a.liveBadgeCls}">${a.liveShort}</span>
+      <span class="badge ${b.liveBadgeCls}">${b.liveShort}</span>
     </div>
     ${cmpRow("종합 점수", a.liveTotal, b.liveTotal, (v) => v.toFixed(1) + "점", true)}
     ${cmpRow("현재가", a.price, b.price, (v) => fmtPricePair(v).primary, false)}
@@ -1073,27 +1118,27 @@ function renderSchd() {
   barEl.style.width = `${Math.min(100, usagePct)}%`;
 
   if (isOver) {
-    badgeEl.textContent = "⚠️ 종합과세 초과";
+    badgeEl.textContent = "기준 초과";
     badgeEl.className = "badge badge-00";
     pctEl.className = "text-red";
-    barEl.style.background = "#ef4444";
+    barEl.style.background = "#f23645";
     const excessKrw = totalGrossFinIncomeKrw - thresholdKrw;
     const excessShares = shares - maxSafeShares;
     document.getElementById("taxRemainSummary").innerHTML =
       `<strong class="text-red">기준 초과 (+${fmtKrw(excessKrw)})</strong> · 한도 대비 <strong>${excessShares.toLocaleString()}주 초과</strong> 상태입니다. 초과분은 ISA/연금계좌 분산을 검토하세요.`;
   } else if (isWarn) {
-    badgeEl.textContent = "🟡 한도 근접";
+    badgeEl.textContent = "한도 근접";
     badgeEl.className = "badge badge-05";
     pctEl.className = "text-amber";
-    barEl.style.background = "#f59e0b";
+    barEl.style.background = "#ff9800";
     const leftShares = Math.max(0, maxSafeShares - shares);
     document.getElementById("taxRemainSummary").innerHTML =
       `기준선까지 <strong class="text-amber">${fmtKrw(thresholdKrw - totalGrossFinIncomeKrw)} 여유</strong> · SCHD 약 <strong>${leftShares.toLocaleString()}주</strong> 추가 매수 가능`;
   } else {
-    badgeEl.textContent = "🟢 안전 구간";
+    badgeEl.textContent = "안전 구간";
     badgeEl.className = "badge badge-15";
     pctEl.className = "text-green";
-    barEl.style.background = "#22c55e";
+    barEl.style.background = "#089981";
     const leftShares = Math.max(0, maxSafeShares - shares);
     document.getElementById("taxRemainSummary").innerHTML =
       `기준선까지 <strong class="text-green">${fmtKrw(thresholdKrw - totalGrossFinIncomeKrw)} 여유</strong> · SCHD 약 <strong>${leftShares.toLocaleString()}주</strong> 더 보유 가능 (1주당 연 세전 ${fmtKrw(perShareAnnualGrossKrw)})`;
@@ -1393,7 +1438,7 @@ function renderPortfolioAndCalendar(evaluated) {
               <div class="asset-card-row">
                 <div class="asset-row-top">
                   <div>
-                    <div class="ticker-code">💰 ${it.ticker}</div>
+                    <div class="ticker-code">${it.ticker} <span class="badge badge-10" style="font-size:10px; margin-left:4px;">기타</span></div>
                     <div class="price-sub">원금 <span class="sensitive-num">${fmtKrw(it.costKrw)}</span></div>
                   </div>
                   <div style="text-align:right;">
@@ -1680,9 +1725,9 @@ function openStockDetail(ticker) {
       ? `
       <div class="bt-box">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-          <strong style="font-size:12px;">📈 지난 1년 분할매수 백테스트</strong>
-          <span class="badge ${bt.alpha_pct >= 0 ? "badge-15" : "badge-05"}" style="font-size:11px;">
-            스마트 DCA ${bt.alpha_pct >= 0 ? "+" : ""}${bt.alpha_pct}%p
+          <strong style="font-size:12px; color:var(--text-strong);">지난 1년 분할매수 백테스트</strong>
+          <span class="badge ${bt.alpha_pct >= 0 ? "badge-15" : "badge-05"}" style="font-size:10px;">
+            초과수익 ${bt.alpha_pct >= 0 ? "+" : ""}${bt.alpha_pct}%p
           </span>
         </div>
         <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; text-align:center; font-size:12px;">
@@ -1703,20 +1748,20 @@ function openStockDetail(ticker) {
       : "";
 
   document.getElementById("detailBody").innerHTML = `
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:10px;">
       <div>
-        <div style="font-size:22px; font-weight:900;">${s.ticker} <span style="font-size:15px; color:var(--accent); font-weight:700;">${px.primary}</span></div>
-        <div style="font-size:12px; color:var(--muted);">${s.name} · ${px.secondary} · ${SECTOR_KO[s.sector] || s.sector}</div>
+        <div style="font-size:20px; font-weight:800; color:var(--text-strong);">${s.ticker} <span style="font-size:15px; color:var(--text); font-weight:700;">${px.primary}</span></div>
+        <div style="font-size:11px; color:var(--muted);">${s.name} · ${px.secondary} · ${SECTOR_KO[s.sector] || s.sector}</div>
       </div>
-      <button class="secondary-btn" id="modalStarBtn" type="button">${starred ? "★ 관심중" : "☆ 관심"}</button>
+      <button class="secondary-btn" id="modalStarBtn" type="button">${starred ? "★ 관심" : "☆ 관심"}</button>
     </div>
 
-    <div style="display:flex; align-items:center; justify-content:space-between; background:var(--surface-2); border-radius:14px; padding:12px 14px; margin-bottom:12px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; background:var(--surface-2); border:1px solid var(--border); border-radius:6px; padding:10px 12px; margin-bottom:10px;">
       <div>
-        <div class="muted" style="font-size:11px;">종합 점수</div>
-        <div style="font-size:26px; font-weight:900;">${s.liveTotal.toFixed(1)}<span style="font-size:13px; color:var(--muted);"> / 100</span></div>
+        <div class="muted" style="font-size:10px; text-transform:uppercase;">Technical &amp; Quant Score</div>
+        <div style="font-size:24px; font-weight:800; color:var(--text-strong);">${s.liveTotal.toFixed(1)}<span style="font-size:12px; color:var(--muted);"> / 100</span></div>
       </div>
-      <span class="badge ${s.liveBadgeCls}" style="font-size:14px; padding:7px 13px;">${s.liveEmoji} ${s.liveFull}</span>
+      <span class="badge ${s.liveBadgeCls}" style="font-size:13px; padding:6px 12px;">${s.liveFull}</span>
     </div>
 
     ${flagHtml}
@@ -1727,35 +1772,33 @@ function openStockDetail(ticker) {
       <div class="range-track" style="margin-top:10px;"><div class="range-dot" style="left:${rangePos}%"></div></div>
       <div style="display:flex; justify-content:space-between; font-size:10px; color:var(--muted);">
         <span>52주 최저 ${s.low_52w ? fmtUsd(s.low_52w) : "-"}</span>
-        <span>현재 위치 ${Math.round(rangePos)}%</span>
+        <span>위치 ${Math.round(rangePos)}%</span>
         <span>52주 최고 ${s.high_52w ? fmtUsd(s.high_52w) : "-"}</span>
       </div>
     </div>
 
-    <!-- 3 Investor Persona Verdicts (ai-hedge-fund style) -->
     <div class="persona-grid">
       <div class="persona-card">
-        <div class="persona-title">🏛️ 버핏 가치관점</div>
+        <div class="persona-title">가치 관점</div>
         <div class="persona-verdict ${verdictCls(pv.buffett)}">${pv.buffett || "중립"}</div>
       </div>
       <div class="persona-card">
-        <div class="persona-title">🚀 성장주 관점</div>
+        <div class="persona-title">성장 관점</div>
         <div class="persona-verdict ${verdictCls(pv.growth)}">${pv.growth || "중립"}</div>
       </div>
       <div class="persona-card">
-        <div class="persona-title">⚡ 역발상 관점</div>
+        <div class="persona-title">역발상 관점</div>
         <div class="persona-verdict ${verdictCls(pv.contrarian)}">${pv.contrarian || "대기"}</div>
       </div>
     </div>
 
-    <!-- Bull vs Bear Debate (TradingAgents style) -->
     <div class="debate-grid">
       <div class="debate-box debate-bull">
-        <strong class="text-green">🐂 강세 근거</strong>
+        <strong class="text-green">강세 근거</strong>
         <ul>${(s.bull_points || ["핵심 대형주"]).map((p) => `<li>${p}</li>`).join("")}</ul>
       </div>
       <div class="debate-box debate-bear">
-        <strong class="text-red">🐻 약세 리스크</strong>
+        <strong class="text-red">약세 리스크</strong>
         <ul>${(s.bear_points || ["변동성 유의"]).map((p) => `<li>${p}</li>`).join("")}</ul>
       </div>
     </div>
@@ -1763,30 +1806,30 @@ function openStockDetail(ticker) {
     ${btHtml}
 
     <div style="margin-bottom:12px;">
-      ${axisBar("① 펀더멘털 & 재투자", s.quality_100, "#38bdf8")}
-      ${axisBar("② 시장 공포 타이밍", s.fear_100, "#a78bfa")}
-      ${axisBar("③ 가격 매력 & 눌림목", s.price_100, "#22c55e")}
-      ${axisBar("④ 인기 & 과열 해소", s.popularity_100, "#f59e0b")}
+      ${axisBar("펀더멘털 · 재투자", s.quality_100, "#2962ff")}
+      ${axisBar("시장 공포 타이밍", s.fear_100, "#ab47bc")}
+      ${axisBar("가격 매력 · 눌림목", s.price_100, "#089981")}
+      ${axisBar("인기 · 과열 해소", s.popularity_100, "#ff9800")}
     </div>
 
-    <div class="muted" style="font-size:11px; margin-bottom:6px; font-weight:700;">실제 핵심 재무 · 내부자 · 공매도 지표</div>
-    <div class="breakdown-grid" style="margin-bottom:14px;">
+    <div class="muted" style="font-size:11px; margin-bottom:6px; font-weight:700;">핵심 재무 · 내부자 · 공매도</div>
+    <div class="breakdown-grid" style="margin-bottom:12px;">
       <div class="bd-item"><span class="muted">시가총액</span><strong>${s.market_cap_b ? "$" + s.market_cap_b + "B" : "-"}</strong></div>
-      <div class="bd-item"><span class="muted">목표가 상승여력</span><strong>${upsideStr}</strong></div>
-      <div class="bd-item"><span class="muted">🕵️ 내부자(6개월)</span><strong>${s.insider_signal || "중립"} (${s.insider_buys_6m || 0}/${s.insider_sells_6m || 0})</strong></div>
+      <div class="bd-item"><span class="muted">목표가 여력</span><strong>${upsideStr}</strong></div>
+      <div class="bd-item"><span class="muted">내부자(6M)</span><strong>${s.insider_signal || "중립"} (${s.insider_buys_6m || 0}/${s.insider_sells_6m || 0})</strong></div>
       <div class="bd-item"><span class="muted">공매도 비중</span><strong>${s.short_pct_float !== null && s.short_pct_float !== undefined ? s.short_pct_float + "%" : "-"}</strong></div>
       <div class="bd-item"><span class="muted">매출 성장률</span><strong>${rm.rev_growth_pct ?? "-"}%</strong></div>
-      <div class="bd-item"><span class="muted">영업이익률(OPM)</span><strong>${rm.opm_pct ?? "-"}%</strong></div>
-      <div class="bd-item"><span class="muted">재투자(CapEx+R&D)</span><strong>${rm.reinvestment_pct ?? "-"}%</strong></div>
-      <div class="bd-item"><span class="muted">재투자효율(ROIC)</span><strong>${rm.roic_pct ?? "-"}%</strong></div>
-      <div class="bd-item"><span class="muted">PER / 3년중앙</span><strong>${rm.forward_pe ?? "-"} / ${rm.pe_3y_median ?? "-"}</strong></div>
-      <div class="bd-item"><span class="muted">52주 고점대비</span><strong>${rm.drawdown_52w_pct ?? "-"}%</strong></div>
-      <div class="bd-item"><span class="muted">RSI (14일)</span><strong>${rm.rsi_14 ?? "-"}</strong></div>
-      <div class="bd-item"><span class="muted">배당률 / 매수의견</span><strong>${s.dividend_yield_pct || 0}% · ${rm.analyst_buy_pct ?? "-"}%</strong></div>
+      <div class="bd-item"><span class="muted">영업이익률</span><strong>${rm.opm_pct ?? "-"}%</strong></div>
+      <div class="bd-item"><span class="muted">재투자 비중</span><strong>${rm.reinvestment_pct ?? "-"}%</strong></div>
+      <div class="bd-item"><span class="muted">ROIC</span><strong>${rm.roic_pct ?? "-"}%</strong></div>
+      <div class="bd-item"><span class="muted">PER / 3Y중앙</span><strong>${rm.forward_pe ?? "-"} / ${rm.pe_3y_median ?? "-"}</strong></div>
+      <div class="bd-item"><span class="muted">52주 낙폭</span><strong>${rm.drawdown_52w_pct ?? "-"}%</strong></div>
+      <div class="bd-item"><span class="muted">RSI (14)</span><strong>${rm.rsi_14 ?? "-"}</strong></div>
+      <div class="bd-item"><span class="muted">배당 / 매수</span><strong>${s.dividend_yield_pct || 0}% · ${rm.analyst_buy_pct ?? "-"}%</strong></div>
     </div>
 
-    <div style="background:rgba(255,255,255,0.03); border-radius:12px; padding:10px; border:1px solid var(--border);">
-      <div style="font-size:12px; font-weight:700; margin-bottom:8px;">📝 내 보유 수량 &amp; 매수 메모</div>
+    <div style="background:var(--surface-2); border-radius:6px; padding:10px; border:1px solid var(--border);">
+      <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--text-strong);">보유 수량 · 메모 기록</div>
       <div class="input-grid" style="margin-bottom:8px;">
         <div class="field">
           <label>보유 주수</label>
@@ -1928,7 +1971,7 @@ function bindEvents() {
     state.zenMode = !state.zenMode;
     saveLocalState();
     renderCurrencyUI();
-    showToast(state.zenMode ? "🙈 Zen 모드 켜짐 (개인 금액 숨김)" : "👁️ Zen 모드 꺼짐");
+    showToast(state.zenMode ? "프라이버시 모드 켜짐 (금액 숨김)" : "프라이버시 모드 꺼짐");
   });
 
   document.getElementById("currencyToggleBtn").addEventListener("click", () => {

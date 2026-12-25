@@ -1,4 +1,4 @@
-const CACHE_NAME = "n100-schd-pwa-v7";
+const CACHE_NAME = "n100-schd-pwa-v8";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -25,8 +25,6 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// Network-first everywhere so updates & charts reflect immediately when online,
-// falling back to cache cleanly when offline.
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   event.respondWith(
