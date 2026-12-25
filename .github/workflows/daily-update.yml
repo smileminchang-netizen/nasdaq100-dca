@@ -1,0 +1,63 @@
+name: Daily Nasdaq-100 & SCHD Update + Deploy PWA
+
+on:
+  schedule:
+    # Runs at 22:00 UTC Mon-Fri (07:00 KST Tue-Sat, after US market close)
+    - cron: "0 22 * * 1-5"
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  update-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        if: github.event_name != 'push'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        if: github.event_name != 'push'
+        run: pip install -r engine/requirements.txt
+
+      - name: Fetch Nasdaq-100 scores, ETFs & SCHD dividends
+        if: github.event_name != 'push'
+        run: python engine/run_daily.py --output web/data/nasdaq100_scores.json
+
+      - name: Commit updated JSON
+        if: github.event_name != 'push'
+        run: |
+          git config user.name "nasdaq100-dca-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add web/data/nasdaq100_scores.json
+          git diff --staged --quiet || git commit -m "chore: update daily Nasdaq-100, ETF & SCHD data"
+          git push
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload PWA artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web
+
+      - name: Deploy PWA to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
