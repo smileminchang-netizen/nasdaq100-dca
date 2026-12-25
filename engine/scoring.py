@@ -106,6 +106,16 @@ class StockMetrics:
     return_1m: Optional[float] = None           # 1-month return, e.g., +0.12
     news_sentiment: Optional[float] = None      # -1.0 (very negative) ~ +1.0 (very positive)
 
+    # Extra monitoring fields (Finviz / Yahoo Finance / TheRich style)
+    day_change_pct: float = 0.0
+    high_52w: Optional[float] = None
+    low_52w: Optional[float] = None
+    market_cap_b: Optional[float] = None        # Market cap in $ Billions
+    target_mean_price: Optional[float] = None
+    dividend_yield_pct: float = 0.0
+    earnings_date: Optional[str] = None
+    sparkline_1y: List[float] = field(default_factory=list)
+
 
 @dataclass
 class ScoreWeights:
@@ -147,8 +157,17 @@ class ScoredStock:
     signal_emoji: str
     summary_reasons: List[str]
 
-    # Sub-metric breakdown for detail view
+    # Sub-metric breakdown & rich monitoring metadata for detail/chart views
     breakdown: Dict[str, float] = field(default_factory=dict)
+    day_change_pct: float = 0.0
+    high_52w: Optional[float] = None
+    low_52w: Optional[float] = None
+    market_cap_b: Optional[float] = None
+    target_upside_pct: Optional[float] = None
+    dividend_yield_pct: float = 0.0
+    earnings_date: Optional[str] = None
+    sparkline_1y: List[float] = field(default_factory=list)
+    raw_metrics: Dict[str, Optional[float]] = field(default_factory=dict)
 
     def to_dict(self) -> Dict:
         return asdict(self)
@@ -450,22 +469,22 @@ def score_to_multiplier(
         return 0.0, "매수 보류", "🔴", f"과락 경고 {len(red_flags)}건 발동"
 
     if total_score >= 80.0:
-        mult, sig, emoji = 2.0, "적극 매수", "🔥"
+        mult, sig, emoji = 2.0, "강력 매수 추천", "🔥"
     elif total_score >= 65.0:
-        mult, sig, emoji = 1.5, "비중 확대", "🟢"
+        mult, sig, emoji = 1.5, "매수 추천", "🟢"
     elif total_score >= 45.0:
-        mult, sig, emoji = 1.0, "정액 매수", "⚪"
+        mult, sig, emoji = 1.0, "보통", "⚪"
     elif total_score >= 30.0:
-        mult, sig, emoji = 0.5, "속도 조절", "🟡"
+        mult, sig, emoji = 0.5, "관망", "🟡"
     else:
         mult, sig, emoji = 0.0, "매수 보류", "🔴"
 
     if len(red_flags) == 1 and mult > 0.5:
-        mult, sig, emoji = 0.5, "속도 조절", "🟡"
-        cap_reason = f"Red Flag 1건({red_flags[0]})으로 0.5x 상한 적용"
+        mult, sig, emoji = 0.5, "관망", "🟡"
+        cap_reason = f"경고 1건({red_flags[0]})으로 관망 단계 제한"
     elif quality_100 < 40.0 and mult > 0.5:
-        mult, sig, emoji = 0.5, "속도 조절", "🟡"
-        cap_reason = "펀더멘털 점수 미달(40점 미만)으로 0.5x 상한 적용"
+        mult, sig, emoji = 0.5, "관망", "🟡"
+        cap_reason = "펀더멘털 점수 미달(40점 미만)으로 관망 단계 제한"
 
     return mult, sig, emoji, cap_reason
 
@@ -541,6 +560,10 @@ def score_universe(
         mult, sig, emoji, cap_reason = score_to_multiplier(total, q_100, flags)
         reasons = build_summary_reasons(q_100, fear_100, p_100, h_100, flags, cap_reason)
 
+        target_upside = None
+        if s.target_mean_price and s.price > 0:
+            target_upside = round(((s.target_mean_price - s.price) / s.price) * 100.0, 1)
+
         scored.append(
             ScoredStock(
                 ticker=s.ticker,
@@ -563,6 +586,28 @@ def score_universe(
                 signal_emoji=emoji,
                 summary_reasons=reasons,
                 breakdown={**q_bd, **fear_bd, **p_bd, **h_bd},
+                day_change_pct=round(s.day_change_pct, 2),
+                high_52w=round(s.high_52w, 2) if s.high_52w else None,
+                low_52w=round(s.low_52w, 2) if s.low_52w else None,
+                market_cap_b=round(s.market_cap_b, 1) if s.market_cap_b else None,
+                target_upside_pct=target_upside,
+                dividend_yield_pct=round(s.dividend_yield_pct, 2),
+                earnings_date=s.earnings_date,
+                sparkline_1y=s.sparkline_1y,
+                raw_metrics={
+                    "rev_growth_pct": round(s.revenue_growth_yoy * 100, 1) if s.revenue_growth_yoy is not None else None,
+                    "oi_growth_pct": round(s.operating_income_growth_yoy * 100, 1) if s.operating_income_growth_yoy is not None else None,
+                    "opm_pct": round(s.operating_margin * 100, 1) if s.operating_margin is not None else None,
+                    "fcf_margin_pct": round(s.fcf_margin * 100, 1) if s.fcf_margin is not None else None,
+                    "reinvestment_pct": round(s.reinvestment_ratio * 100, 1) if s.reinvestment_ratio is not None else None,
+                    "roic_pct": round(s.roic * 100, 1) if s.roic is not None else None,
+                    "drawdown_52w_pct": round(s.drawdown_52w * 100, 1) if s.drawdown_52w is not None else None,
+                    "forward_pe": round(s.forward_pe, 1) if s.forward_pe is not None else None,
+                    "pe_3y_median": round(s.pe_3y_median, 1) if s.pe_3y_median is not None else None,
+                    "peg_ratio": round(s.peg_ratio, 2) if s.peg_ratio is not None else None,
+                    "rsi_14": round(s.rsi_14, 1) if s.rsi_14 is not None else None,
+                    "analyst_buy_pct": round(s.analyst_buy_ratio * 100, 0) if s.analyst_buy_ratio is not None else None,
+                },
             )
         )
 

@@ -211,8 +211,18 @@ def _fetch_single_stock(ticker: str) -> Optional[Tuple[StockMetrics, float]]:
             return None
 
         high_52w = _safe_float(closes.max())
+        low_52w = _safe_float(closes.min())
+        prev_close = _safe_float(closes.iloc[-2]) if len(closes) >= 2 else price
+        day_change_pct = round(((price - prev_close) / prev_close) * 100.0, 2) if prev_close else 0.0
         drawdown_52w = round((price - high_52w) / high_52w, 4) if high_52w else 0.0
         rsi_14 = _compute_rsi(closes, 14)
+
+        # Compact 26-point 1-year sparkline for smooth mobile SVG chart
+        step = max(1, len(closes) // 25)
+        sampled = list(closes.iloc[::step])
+        if len(sampled) == 0 or float(sampled[-1]) != price:
+            sampled.append(price)
+        sparkline_1y = [round(float(v), 2) for v in sampled[-26:]]
 
         ret_1m = None
         if len(closes) >= 22:
@@ -382,6 +392,26 @@ def _fetch_single_stock(ticker: str) -> Optional[Tuple[StockMetrics, float]]:
             if v60 > 0:
                 trends_proxy = round(v5 / v60, 2)
 
+        market_cap = _safe_float(info.get("marketCap"))
+        market_cap_b = round(market_cap / 1e9, 1) if market_cap else None
+        target_mean = _safe_float(info.get("targetMeanPrice"))
+
+        div_yield_pct = 0.0
+        raw_dy = _safe_float(info.get("dividendYield"))
+        if raw_dy is not None and raw_dy > 0:
+            # yfinance sometimes returns 0.72 (already %) or 0.0072 (fraction)
+            div_yield_pct = round(raw_dy if raw_dy > 0.2 else raw_dy * 100.0, 2)
+
+        earnings_date_str = None
+        try:
+            cal = tk.calendar
+            if isinstance(cal, dict) and cal.get("Earnings Date"):
+                ed = cal["Earnings Date"]
+                first_ed = ed[0] if isinstance(ed, (list, tuple)) and ed else ed
+                earnings_date_str = pd.Timestamp(first_ed).strftime("%Y-%m-%d")
+        except Exception:
+            pass
+
         metrics = StockMetrics(
             ticker=ticker,
             name=name,
@@ -409,6 +439,14 @@ def _fetch_single_stock(ticker: str) -> Optional[Tuple[StockMetrics, float]]:
             trends_ratio=trends_proxy,
             return_1m=ret_1m,
             news_sentiment=news_sent,
+            day_change_pct=day_change_pct,
+            high_52w=high_52w,
+            low_52w=low_52w,
+            market_cap_b=market_cap_b,
+            target_mean_price=target_mean,
+            dividend_yield_pct=div_yield_pct,
+            earnings_date=earnings_date_str,
+            sparkline_1y=sparkline_1y,
         )
         return metrics, avg_dollar_vol
     except Exception:
@@ -566,19 +604,27 @@ def _fetch_single_etf(ticker: str, label: str, fear_100: float) -> Optional[Dict
         total = round(dd_score + fear_score + rsi_score + ma_score, 1)
 
         if total >= 78:
-            mult, sig, emoji = 2.0, "적극 매수", "🔥"
+            mult, sig, emoji = 2.0, "강력 매수 추천", "🔥"
         elif total >= 62:
-            mult, sig, emoji = 1.5, "비중 확대", "🟢"
+            mult, sig, emoji = 1.5, "매수 추천", "🟢"
         elif total >= 40:
-            mult, sig, emoji = 1.0, "정액 매수", "⚪"
+            mult, sig, emoji = 1.0, "보통", "⚪"
         else:
-            mult, sig, emoji = 0.5, "속도 조절", "🟡"
+            mult, sig, emoji = 0.5, "관망", "🟡"
+
+        step = max(1, len(closes) // 25)
+        sampled = list(closes.iloc[::step])
+        if not sampled or float(sampled[-1]) != price:
+            sampled.append(price)
+        sparkline = [round(float(v), 2) for v in sampled[-26:]]
 
         return {
             "ticker": ticker,
             "label": label,
             "price": round(price, 2),
             "day_change_pct": day_change_pct,
+            "high_52w": round(high_52w, 2),
+            "low_52w": round(_safe_float(closes.min()) or price, 2),
             "drawdown_52w": drawdown_52w,
             "ma200_gap": ma200_gap,
             "rsi_14": round(rsi_14, 1),
@@ -587,6 +633,7 @@ def _fetch_single_etf(ticker: str, label: str, fear_100: float) -> Optional[Dict
             "multiplier": mult,
             "signal": sig,
             "signal_emoji": emoji,
+            "sparkline_1y": sparkline,
         }
     except Exception:
         return None

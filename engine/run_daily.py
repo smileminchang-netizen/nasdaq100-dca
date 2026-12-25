@@ -74,7 +74,7 @@ def main() -> None:
     out_path = Path(args.output)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "schema_version": "1.2",
+        "schema_version": "1.3",
         "generated_at": macro.as_of,
         "default_weights": asdict(weights),
         "macro": asdict(macro),
