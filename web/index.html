@@ -11,7 +11,7 @@
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./styles.css?v=13" />
+  <link rel="stylesheet" href="./styles.css?v=14" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
@@ -166,13 +166,13 @@
         <div style="display:flex; gap:6px; margin-bottom:10px;">
           <input id="searchInput" class="search-input" type="search" placeholder="티커 또는 기업명 검색" />
           <select id="sortSelect" class="select-input" style="width:124px; font-size:12px;">
+            <option value="mcap" selected>시가총액순</option>
             <option value="total">총점순</option>
             <option value="quality">펀더멘털순</option>
             <option value="price">가격매력순</option>
             <option value="popularity">과열해소순</option>
             <option value="upside">목표가 여력순</option>
             <option value="change">등락률순</option>
-            <option value="mcap">시가총액순</option>
             <option value="dividend">배당률순</option>
             <option value="ticker">티커순</option>
           </select>
@@ -718,7 +718,7 @@
     </div>
   </div>
 
-  <script src="./lib/lightweight-charts.min.js?v=13"></script>
-  <script src="./app.js?v=13"></script>
+  <script src="./lib/lightweight-charts.min.js?v=14"></script>
+  <script src="./app.js?v=14"></script>
 </body>
 </html>

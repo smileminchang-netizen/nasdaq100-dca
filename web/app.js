@@ -25,7 +25,7 @@ const state = {
   reserveKrw: 500000,
   filterSignal: "all",
   filterSector: "all",
-  sortBy: "total",
+  sortBy: "mcap",
   search: "",
   schdShares: 500,
   schdTaxMode: "after",
@@ -1604,6 +1604,9 @@ function stockRowHtml(s) {
   const chgStr = `${chg >= 0 ? "+" : ""}${chg.toFixed(2)}%`;
   const heldQty = state.holdings[s.ticker]?.qty || 0;
   const heldTag = heldQty > 0 ? ` · 보유 ${heldQty}` : "";
+  const mcapTag = s.market_cap_b
+    ? (s.market_cap_b >= 1000 ? `$${(s.market_cap_b / 1000).toFixed(2)}T` : `$${Math.round(s.market_cap_b)}B`)
+    : "";
 
   return `
     <div class="stock-row" data-ticker="${s.ticker}">
@@ -1611,7 +1614,7 @@ function stockRowHtml(s) {
         <button class="star-btn ${starred ? "starred" : ""}" data-star="${s.ticker}" type="button" aria-label="관심종목">${starred ? "★" : "☆"}</button>
         <div style="min-width:0;">
           <div class="ticker-code">${s.ticker} <span class="badge ${s.liveBadgeCls}" style="margin-left:4px; font-size:10px; padding:1px 5px;">${s.liveShort}</span></div>
-          <div class="ticker-name">${s.name}${heldTag}</div>
+          <div class="ticker-name">${mcapTag ? mcapTag + " · " : ""}${s.name}${heldTag}</div>
         </div>
       </div>
       ${renderMiniSparkline(s.sparkline_1y)}
@@ -3026,6 +3029,11 @@ function bindEvents() {
   document.querySelectorAll("#signalFilterRow .chip").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.filterSignal = btn.dataset.filter;
+      if (state.filterSignal === "all") {
+        state.sortBy = "mcap";
+        const sel = document.getElementById("sortSelect");
+        if (sel) sel.value = "mcap";
+      }
       document.querySelectorAll("#signalFilterRow .chip").forEach((b) => b.classList.toggle("active", b === btn));
       renderExplore(getEvaluatedStocks());
     });
