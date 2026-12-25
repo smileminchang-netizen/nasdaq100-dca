@@ -467,7 +467,8 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
   const fx = getFx();
   let drawings = [];
   let pendingAnchor = null;
-  let lastAimedPoint = null;       // Exact last dragged crosshair target!
+  let lastAimedPoint = null;       // Crosshair hover target
+  let dragEndPoint = null;         // FROZEN exact last dragged point (never overwritten by stray tap!)
   let draggedBeforeTap = false;    // True after finger/mouse drags across chart to aim
   let activeChartCommitFn = null;  // Bound per render so confirm button works cleanly
   let activeAimFromClientXY = null;
@@ -526,6 +527,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     if (overlaySvg) overlaySvg.innerHTML = "";
     pendingAnchor = null;
     lastAimedPoint = null;
+    dragEndPoint = null;
     draggedBeforeTap = false;
 
     const rawBars = (tfBundle[tvPrefs.tf] && tfBundle[tvPrefs.tf].length) ? tfBundle[tvPrefs.tf] : tfBundle.d;
@@ -771,21 +773,22 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       drawings.forEach((d) => drawShape(d, false));
 
       // Anchor dot & live preview box while dragging to 2nd point!
+      const activeCursor = (draggedBeforeTap && dragEndPoint) ? dragEndPoint : lastAimedPoint;
       if (pendingAnchor) {
         const p = toXY(pendingAnchor);
         if (p.x !== null && p.y !== null) {
           els.push(`<circle cx="${p.x}" cy="${p.y}" r="5" fill="#2962ff" stroke="#ffffff" stroke-width="1.5"/>`);
         }
-        if (lastAimedPoint && lastAimedPoint.time !== pendingAnchor.time && ["prange", "drange", "box"].includes(tvPrefs.tool)) {
-          const p1 = pendingAnchor.idx <= lastAimedPoint.idx ? pendingAnchor : lastAimedPoint;
-          const p2 = pendingAnchor.idx <= lastAimedPoint.idx ? lastAimedPoint : pendingAnchor;
+        if (activeCursor && activeCursor.time !== pendingAnchor.time && ["prange", "drange", "box"].includes(tvPrefs.tool)) {
+          const p1 = pendingAnchor.idx <= activeCursor.idx ? pendingAnchor : activeCursor;
+          const p2 = pendingAnchor.idx <= activeCursor.idx ? activeCursor : pendingAnchor;
           drawShape({ kind: tvPrefs.tool, p1, p2 }, true);
         }
-      } else if (tvPrefs.tool !== "crosshair" && lastAimedPoint) {
-        // Show subtle target reticle at the exact dragged point so user sees where next tap will lock!
-        const p = toXY(lastAimedPoint);
+      } else if (tvPrefs.tool !== "crosshair" && activeCursor) {
+        // Show crisp target reticle at the exact dragged point so user sees where next tap will lock!
+        const p = toXY(activeCursor);
         if (p.x !== null && p.y !== null) {
-          els.push(`<circle cx="${p.x}" cy="${p.y}" r="4.5" fill="none" stroke="#2962ff" stroke-width="1.8"/>`);
+          els.push(`<circle cx="${p.x}" cy="${p.y}" r="5" fill="none" stroke="#2962ff" stroke-width="2"/>`);
         }
       }
 
@@ -825,6 +828,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
           title: fmtPricePair(usePrice).primary,
         });
         draggedBeforeTap = false;
+        dragEndPoint = null;
         setBanner(`수평선 추가: <strong>${fmtPricePair(usePrice).primary}</strong> (${fmtPricePair(usePrice).secondary})`, true, "");
         return;
       }
@@ -832,6 +836,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       if (tvPrefs.tool === "vline") {
         drawings.push({ kind: "vline", p1: target, p2: target });
         draggedBeforeTap = false;
+        dragEndPoint = null;
         redrawOverlay();
         setBanner(`수직선: <strong>${target.time}</strong> (${fmtPricePair(target.price).primary})`, true, "");
         return;
@@ -840,6 +845,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       if (!pendingAnchor) {
         pendingAnchor = { ...target };
         draggedBeforeTap = false;
+        dragEndPoint = null;
         redrawOverlay();
         setBanner(
           `시작: <strong>${target.time} (${fmtPricePair(target.price).primary})</strong> → 끝 지점 드래그 후 탭`,
@@ -852,6 +858,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         drawings.push({ kind: tvPrefs.tool, p1, p2 });
         pendingAnchor = null;
         draggedBeforeTap = false;
+        dragEndPoint = null;
         redrawOverlay();
 
         const diffUsd = p2.price - p1.price;
@@ -870,22 +877,32 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     };
 
     activeChartCommitFn = () => {
-      if (lastAimedPoint) commitTargetPoint(lastAimedPoint);
+      const pt = (draggedBeforeTap && dragEndPoint) ? dragEndPoint : lastAimedPoint;
+      if (pt) commitTargetPoint(pt);
     };
 
-    const updateAimedState = (bar, rawPrice) => {
-      updateHudForBar(bar, false);
-      lastAimedPoint = {
+    const updateAimedState = (bar, rawPrice, fromActiveDrag = false) => {
+      const pt = {
         time: bar.t,
         price: bar.c,
         rawPrice: rawPrice || bar.c,
         idx: bar._idx,
       };
+      if (fromActiveDrag) {
+        dragEndPoint = pt;
+      } else if (tvPrefs.tool !== "crosshair" && draggedBeforeTap && dragEndPoint) {
+        // User already dragged to aim and lifted finger; ignore stray hover/tap-start crosshair moves
+        // so the frozen `dragEndPoint` stays 100% locked until they tap to confirm or start a new drag!
+        return;
+      }
+
+      updateHudForBar(bar, false);
+      lastAimedPoint = pt;
       if (tvPrefs.tool !== "crosshair") {
         redrawOverlay();
         if (!pendingAnchor) {
           const btnLbl = tvPrefs.tool === "hline" || tvPrefs.tool === "vline" ? "선 추가" : "시작 확정";
-          const showP = tvPrefs.tool === "hline" ? lastAimedPoint.rawPrice : bar.c;
+          const showP = tvPrefs.tool === "hline" ? pt.rawPrice : bar.c;
           setBanner(`조준: <strong>${bar.t} · ${fmtPricePair(showP).primary}</strong> (탭하면 여기에 확정)`, true, btnLbl);
         } else {
           const diffPct = pendingAnchor.price > 0 ? ((bar.c - pendingAnchor.price) / pendingAnchor.price) * 100 : 0;
@@ -913,7 +930,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       try {
         chart.setCrosshairPosition(tvPrefs.tool === "hline" ? rawPrice : b.c, b.t, mainSeries);
       } catch (_) {}
-      updateAimedState(fullBar, rawPrice);
+      updateAimedState(fullBar, rawPrice, true);
     };
 
     chart.subscribeCrosshairMove((param) => {
@@ -924,21 +941,19 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       const bar = barByTime[timeKeyOf(param.time)];
       if (!bar) return;
       const rawPrice = param.point ? mainSeries.coordinateToPrice(param.point.y) : bar.c;
-      updateAimedState(bar, rawPrice);
+      updateAimedState(bar, rawPrice, false);
     });
 
-    // Click/Tap handler: if user dragged to aim first, ALWAYS lock onto `lastAimedPoint`!
+    // Click/Tap handler: if user dragged to aim first, ALWAYS lock onto frozen `dragEndPoint`!
     chart.subscribeClick((param) => {
       if (tvPrefs.tool === "crosshair") return;
       if (gestureMoved) {
-        // Ignore click synthesized immediately at end of a drag gesture
         gestureMoved = false;
         return;
       }
 
-      if (draggedBeforeTap && lastAimedPoint) {
-        // User carefully dragged crosshair to a spot, lifted finger, and tapped once -> lock to EXACT last dragged spot!
-        commitTargetPoint(lastAimedPoint);
+      if (draggedBeforeTap && dragEndPoint) {
+        commitTargetPoint(dragEndPoint);
         return;
       }
 
@@ -1002,6 +1017,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     btn.onclick = () => {
       tvPrefs.tool = btn.dataset.tool;
       pendingAnchor = null;
+      dragEndPoint = null;
       draggedBeforeTap = false;
       document.querySelectorAll("#tvDrawTools button").forEach((b) => b.classList.toggle("active", b === btn));
       const hint = toolHints[tvPrefs.tool];
@@ -1026,6 +1042,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     clearBtn.onclick = () => {
       drawings = [];
       pendingAnchor = null;
+      dragEndPoint = null;
       draggedBeforeTap = false;
       setBanner("", false);
       renderChartView();
