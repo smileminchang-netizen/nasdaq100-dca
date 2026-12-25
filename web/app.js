@@ -2809,11 +2809,22 @@ function bindEvents() {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
+  let widgetTemplateCache = null;
+  const preloadWidgetTemplate = async () => {
+    if (widgetTemplateCache) return widgetTemplateCache;
+    try {
+      const res = await fetch(`./widget/n100-widget.js?v=16`);
+      if (res.ok) widgetTemplateCache = await res.text();
+    } catch (_) {}
+    return widgetTemplateCache;
+  };
+
   // Top-right Settings Modal (⚙️) with smooth swipe-down dismiss
   const settingsModal = document.getElementById("settingsModal");
   const closeSettings = () => closeModalSheet(settingsModal);
   document.getElementById("openSettingsBtn").addEventListener("click", () => {
     syncSettingsUI();
+    preloadWidgetTemplate();
     openModalSheet(settingsModal);
   });
   document.getElementById("closeSettingsBtn").addEventListener("click", closeSettings);
@@ -3282,6 +3293,48 @@ function bindEvents() {
   bindSetMa("setMa1Input", 0);
   bindSetMa("setMa2Input", 1);
   bindSetMa("setMa3Input", 2);
+
+  const copyWidgetBtn = document.getElementById("copyWidgetCodeBtn");
+  if (copyWidgetBtn) {
+    copyWidgetBtn.addEventListener("click", async () => {
+      try {
+        let code = widgetTemplateCache || (await preloadWidgetTemplate());
+        if (!code) throw new Error("fetch failed");
+        const wlJson = JSON.stringify(state.watchlist.slice(0, 6));
+        const safeKey = JSON.stringify((state.finnhubKey || "").trim());
+        code = code
+          .replace(/WATCHLIST:\s*\[[^\]]*\]/, `WATCHLIST: ${wlJson}`)
+          .replace(/SCHD_SHARES:\s*\d+/, `SCHD_SHARES: ${Math.max(0, Math.round(state.schdShares || 0))}`)
+          .replace(/FINNHUB_KEY:\s*"[^"]*"/, `FINNHUB_KEY: ${safeKey}`);
+
+        let copied = false;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          try {
+            await navigator.clipboard.writeText(code);
+            copied = true;
+          } catch (_) {}
+        }
+        if (!copied) {
+          const ta = document.createElement("textarea");
+          ta.value = code;
+          ta.setAttribute("readonly", "");
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          ta.style.left = "-9999px";
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, code.length);
+          copied = document.execCommand("copy");
+          ta.remove();
+        }
+        if (!copied) throw new Error("copy blocked");
+        showToast("위젯 코드 복사 완료! Scriptable 앱에서 + → 붙여넣기 하세요");
+      } catch (_) {
+        showToast("복사 실패 — 배포 후 다시 시도해 주세요");
+      }
+    });
+  }
 
   const resetMaBtn = document.getElementById("resetMaBtn");
   if (resetMaBtn) {
