@@ -505,13 +505,13 @@ function tvChartShellHtml(earningsDate) {
       </div>
 
       <div id="tvMeasureBanner" class="tv-measure-banner">
-        <span id="tvMeasureText">시작 지점을 드래그 후 탭하세요</span>
-        <button id="tvConfirmPointBtn" class="tv-confirm-btn" style="display:none;" type="button">여기에 확정</button>
+        <span id="tvMeasureText">차트를 터치·드래그해서 측정하세요</span>
       </div>
 
       <div class="tv-canvas-stage">
         <div id="tvCanvas" class="tv-canvas ${tvPrefs.expanded ? "expanded" : ""}"></div>
         <svg id="tvOverlaySvg" class="tv-overlay-svg"></svg>
+        <div id="tvDrawCapture" class="tv-draw-capture ${tvPrefs.tool !== "crosshair" ? "active" : ""}"></div>
       </div>
     </div>
   `;
@@ -630,6 +630,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
   destroyActiveChart();
   const canvasEl = document.getElementById("tvCanvas");
   const overlaySvg = document.getElementById("tvOverlaySvg");
+  const captureEl = document.getElementById("tvDrawCapture");
   if (!canvasEl) return;
 
   let tfBundle = null;
@@ -662,77 +663,57 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
   }
 
   const fx = getFx();
-  let drawings = [];
-  let pendingAnchor = null;
-  let lastAimedPoint = null;       // Crosshair hover target
-  let dragEndPoint = null;         // FROZEN exact last dragged point (never overwritten by stray tap!)
-  let draggedBeforeTap = false;    // True after finger/mouse drags across chart to aim
-  let activeChartCommitFn = null;  // Bound per render so confirm button works cleanly
-  let activeAimFromClientXY = null;
-  let pointerStart = null;
-  let gestureMoved = false;
+  let drawings = [];       // [{ id, kind, p1, p2 }]
+  let selectedId = null;
+  let pendingStart = null; // For 2-tap creation
+  let activeGuidePt = null;
+  let redrawRef = null;
 
-  const setBanner = (msg, show = true, confirmLabel = "") => {
+  const setBanner = (msg, show = true) => {
     const b = document.getElementById("tvMeasureBanner");
     const t = document.getElementById("tvMeasureText");
-    const cBtn = document.getElementById("tvConfirmPointBtn");
     if (!b || !t) return;
     t.innerHTML = msg;
     b.classList.toggle("show", show);
-    if (cBtn) {
-      if (confirmLabel) {
-        cBtn.textContent = confirmLabel;
-        cBtn.style.display = "inline-block";
-      } else {
-        cBtn.style.display = "none";
-      }
-    }
   };
 
-  // Detect finger drag vs tap on canvas so dragging smoothly aims crosshair on iPhone
-  // and the subsequent single tap ALWAYS locks to the EXACT last dragged point!
-  canvasEl.onpointerdown = (ev) => {
-    pointerStart = { x: ev.clientX, y: ev.clientY };
-    gestureMoved = false;
+  const syncCaptureLayer = () => {
+    if (captureEl) captureEl.classList.toggle("active", tvPrefs.tool !== "crosshair");
   };
-  canvasEl.onpointermove = (ev) => {
-    if (!pointerStart) return;
-    if (Math.hypot(ev.clientX - pointerStart.x, ev.clientY - pointerStart.y) > 5) {
-      gestureMoved = true;
-      draggedBeforeTap = true;
-      if (tvPrefs.tool !== "crosshair" && activeAimFromClientXY) {
-        activeAimFromClientXY(ev.clientX, ev.clientY);
-      }
+
+  const formatDrawingBanner = (d) => {
+    if (!d) return "";
+    if (d.kind === "hline") {
+      return `수평선: <strong>${fmtPricePair(d.p1.price).primary}</strong> (${fmtPricePair(d.p1.price).secondary}) · 동그란 점을 드래그해 미세 조정`;
     }
-  };
-  canvasEl.onpointerup = () => {
-    pointerStart = null;
-  };
-  canvasEl.ontouchmove = (ev) => {
-    if (tvPrefs.tool === "crosshair" || !ev.touches || !ev.touches.length) return;
-    const t = ev.touches[0];
-    if (pointerStart && Math.hypot(t.clientX - pointerStart.x, t.clientY - pointerStart.y) > 5) {
-      gestureMoved = true;
-      draggedBeforeTap = true;
-      if (activeAimFromClientXY) activeAimFromClientXY(t.clientX, t.clientY);
+    if (d.kind === "vline") {
+      return `수직선: <strong>${d.p1.time}</strong> (종가 ${fmtPricePair(d.p1.price).primary}) · 드래그해 이동 가능`;
     }
+    const p1 = d.p1.idx <= d.p2.idx ? d.p1 : d.p2;
+    const p2 = d.p1.idx <= d.p2.idx ? d.p2 : d.p1;
+    const diffUsd = p2.price - p1.price;
+    const pct = p1.price > 0 ? (diffUsd / p1.price) * 100 : 0;
+    const dayDiff = Math.round(Math.abs(new Date(p2.time) - new Date(p1.time)) / 86400000);
+    const barDiff = Math.abs((p2.idx ?? 0) - (p1.idx ?? 0));
+    const cls = pct >= 0 ? "text-green" : "text-red";
+    const diffPair = fmtPricePair(Math.abs(diffUsd));
+    const sign = diffUsd >= 0 ? "+" : "-";
+    return `${p1.time} → ${p2.time} (${barDiff}봉·${dayDiff}일): <strong class="${cls}">${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%</strong> (${sign}${diffPair.primary} / ${sign}${diffPair.secondary})`;
   };
 
   const renderChartView = () => {
     destroyActiveChart();
     canvasEl.innerHTML = "";
     if (overlaySvg) overlaySvg.innerHTML = "";
-    pendingAnchor = null;
-    lastAimedPoint = null;
-    dragEndPoint = null;
-    draggedBeforeTap = false;
+    pendingStart = null;
+    activeGuidePt = null;
+    syncCaptureLayer();
 
     const rawBars = (tfBundle[tvPrefs.tf] && tfBundle[tvPrefs.tf].length) ? tfBundle[tvPrefs.tf] : tfBundle.d;
-    const [p1, p2, p3] = state.maPeriods;
-    // Dynamically compute custom SMA(p1, p2, p3) over full history before slicing!
-    const ma1Map = computeSmaByTime(rawBars, p1);
-    const ma2Map = computeSmaByTime(rawBars, p2);
-    const ma3Map = computeSmaByTime(rawBars, p3);
+    const [p1p, p2p, p3p] = state.maPeriods;
+    const ma1Map = computeSmaByTime(rawBars, p1p);
+    const ma2Map = computeSmaByTime(rawBars, p2p);
+    const ma3Map = computeSmaByTime(rawBars, p3p);
 
     const sliced = sliceBarsForTfAndRange(rawBars, tvPrefs.tf, tvPrefs.range);
     if (!sliced.length) return;
@@ -744,13 +725,12 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     const rangeDiffUsd = last.c - first.c;
     const tfNameMap = { d: "일", w: "주", m: "달" };
 
-    // Sync MA chip button labels with custom periods
     const m1Btn = document.getElementById("tvToggleMa1");
     const m2Btn = document.getElementById("tvToggleMa2");
     const m3Btn = document.getElementById("tvToggleMa3");
-    if (m1Btn) m1Btn.textContent = `MA${p1}`;
-    if (m2Btn) m2Btn.textContent = `MA${p2}`;
-    if (m3Btn) m3Btn.textContent = `MA${p3}`;
+    if (m1Btn) m1Btn.textContent = `MA${p1p}`;
+    if (m2Btn) m2Btn.textContent = `MA${p2p}`;
+    if (m3Btn) m3Btn.textContent = `MA${p3p}`;
 
     const updateHudForBar = (b, isDefault = false) => {
       const dateEl = document.getElementById("tvDateLabel");
@@ -767,9 +747,9 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         `<span class="muted">시${b.o} 고${b.h} 저${b.l}</span>`;
 
       const maParts = [];
-      if (tvPrefs.ma1On && ma1Map[b.t]) maParts.push(`<span style="color:#f7931a;">MA${p1} ${fmtUsd(ma1Map[b.t], 1)}</span>`);
-      if (tvPrefs.ma2On && ma2Map[b.t]) maParts.push(`<span style="color:#6ea0ff;">MA${p2} ${fmtUsd(ma2Map[b.t], 1)}</span>`);
-      if (tvPrefs.ma3On && ma3Map[b.t]) maParts.push(`<span style="color:#ce93d8;">MA${p3} ${fmtUsd(ma3Map[b.t], 1)}</span>`);
+      if (tvPrefs.ma1On && ma1Map[b.t]) maParts.push(`<span style="color:#f7931a;">MA${p1p} ${fmtUsd(ma1Map[b.t], 1)}</span>`);
+      if (tvPrefs.ma2On && ma2Map[b.t]) maParts.push(`<span style="color:#6ea0ff;">MA${p2p} ${fmtUsd(ma2Map[b.t], 1)}</span>`);
+      if (tvPrefs.ma3On && ma3Map[b.t]) maParts.push(`<span style="color:#ce93d8;">MA${p3p} ${fmtUsd(ma3Map[b.t], 1)}</span>`);
       if (b.v) maParts.push(`<span class="muted">Vol ${(b.v / 1e6).toFixed(1)}M</span>`);
       maEl.innerHTML = maParts.join("");
     };
@@ -790,13 +770,9 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     if (maStatusEl) {
       const v1 = ma1Map[last.t], v2 = ma2Map[last.t], v3 = ma3Map[last.t];
       if (v1 && v2 && v3) {
-        if (last.c > v1 && v1 > v2 && v2 > v3) {
-          maStatusEl.innerHTML = `<span class="text-green">정배열</span>`;
-        } else if (last.c >= v3) {
-          maStatusEl.innerHTML = `<span class="text-accent">MA${p3} 위</span>`;
-        } else {
-          maStatusEl.innerHTML = `<span class="text-amber">MA${p3} 아래</span>`;
-        }
+        if (last.c > v1 && v1 > v2 && v2 > v3) maStatusEl.innerHTML = `<span class="text-green">정배열</span>`;
+        else if (last.c >= v3) maStatusEl.innerHTML = `<span class="text-accent">MA${p3p} 위</span>`;
+        else maStatusEl.innerHTML = `<span class="text-amber">MA${p3p} 아래</span>`;
       } else {
         maStatusEl.textContent = `${sliced.length}봉`;
       }
@@ -808,8 +784,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
     canvasEl.classList.toggle("expanded", tvPrefs.expanded);
     const chartW = Math.max(260, canvasEl.clientWidth || (window.innerWidth - 60));
 
-    const isMeasureMode = tvPrefs.tool !== "crosshair";
-    const chartOpts = {
+    const chart = window.LightweightCharts.createChart(canvasEl, {
       width: chartW,
       height: chartH,
       layout: {
@@ -832,19 +807,9 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       crosshair: {
         mode: window.LightweightCharts.CrosshairMode.Normal,
       },
-      // When a drawing/measurement tool is active, keep chart steady so finger drag aims crosshair cleanly!
-      handleScroll: {
-        mouseWheel: true,
-        pressedMouseMove: !isMeasureMode,
-        horzTouchDrag: !isMeasureMode,
-        vertTouchDrag: false,
-      },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       handleScale: { pinch: true, mouseWheel: true, axisPressedMouseMove: true },
-    };
-    if (window.LightweightCharts.TrackingModeExitMode) {
-      chartOpts.trackingMode = { exitMode: window.LightweightCharts.TrackingModeExitMode.OnNextTap };
-    }
-    const chart = window.LightweightCharts.createChart(canvasEl, chartOpts);
+    });
     activeTvChart = chart;
 
     let mainSeries = null;
@@ -900,25 +865,90 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
 
     chart.timeScale().fitContent();
 
-    // --- SVG Overlay Renderer (Locked Drawings + Live Rubber-Band Preview) ---
+    // --- Coordinate Conversion + TradingView Weak Magnet (OHLC Wick Snapping) ---
+    const toXY = (pt) => ({
+      x: chart.timeScale().timeToCoordinate(pt.time),
+      y: mainSeries.priceToCoordinate(pt.price),
+    });
+
+    const resolveChartPoint = (clientX, clientY, useMagnet = true) => {
+      const rect = canvasEl.getBoundingClientRect();
+      const lx = Math.max(2, Math.min(rect.width - 56, clientX - rect.left));
+      const ly = Math.max(4, Math.min(rect.height - 26, clientY - rect.top));
+      const logical = chart.timeScale().coordinateToLogical(lx);
+      const rawIdx = logical !== null && logical !== undefined ? Math.round(logical) : sliced.length - 1;
+      const idx = Math.max(0, Math.min(sliced.length - 1, rawIdx));
+      const bar = sliced[idx];
+      let price = mainSeries.coordinateToPrice(ly);
+      if (price === null || price === undefined || !isFinite(price)) price = bar.c;
+
+      // TradingView weak magnet: if within 11px of candle High/Low/Close/Open, snap crisply to wick/body
+      if (useMagnet && bar) {
+        const candidates = [bar.h, bar.l, bar.c, bar.o];
+        let bestP = price;
+        let bestDist = 11;
+        candidates.forEach((cp) => {
+          const cy = mainSeries.priceToCoordinate(cp);
+          if (cy !== null && Math.abs(cy - ly) < bestDist) {
+            bestDist = Math.abs(cy - ly);
+            bestP = cp;
+          }
+        });
+        price = bestP;
+      }
+
+      return { time: bar.t, price: Number(price.toFixed(2)), idx, bar };
+    };
+
+    // --- TradingView Authentic SVG Overlay Renderer ---
     const redrawOverlay = () => {
       if (!overlaySvg || !activeTvChart || !mainSeries) return;
       const w = canvasEl.clientWidth || chartW;
       const h = canvasEl.clientHeight || chartH;
+      const plotW = Math.max(180, w - 54);
+      const plotH = Math.max(120, h - 24);
       const els = [];
 
-      const toXY = (pt) => ({
-        x: chart.timeScale().timeToCoordinate(pt.time),
-        y: mainSeries.priceToCoordinate(pt.price),
-      });
+      // Subtle dashed aim crosshair while dragging a point or handle
+      if (activeGuidePt) {
+        const g = toXY(activeGuidePt);
+        if (g.x !== null && g.y !== null) {
+          els.push(`<line x1="${g.x}" y1="0" x2="${g.x}" y2="${plotH}" stroke="rgba(240,243,250,0.35)" stroke-width="1" stroke-dasharray="3 3"/>`);
+          els.push(`<line x1="0" y1="${g.y}" x2="${plotW}" y2="${g.y}" stroke="rgba(240,243,250,0.35)" stroke-width="1" stroke-dasharray="3 3"/>`);
+        }
+      }
 
-      const drawShape = (d, isPreview = false) => {
+      const drawHandle = (x, y, highlight) => {
+        els.push(`<circle cx="${x}" cy="${y}" r="${highlight ? 5.5 : 4.5}" fill="#131722" stroke="${highlight ? "#ffffff" : "#2962ff"}" stroke-width="2"/>`);
+      };
+
+      drawings.forEach((d) => {
+        const isSel = d.id === selectedId || tvPrefs.tool !== "crosshair";
+
+        if (d.kind === "hline") {
+          const y = mainSeries.priceToCoordinate(d.p1.price);
+          if (y === null || y < 0 || y > plotH) return;
+          els.push(`<line x1="0" y1="${y}" x2="${plotW}" y2="${y}" stroke="#2962ff" stroke-width="1.6"/>`);
+          // Right price axis pill
+          els.push(`<rect x="${plotW + 1}" y="${y - 9}" width="52" height="18" rx="2" fill="#2962ff"/>`);
+          els.push(`<text x="${plotW + 27}" y="${y + 3}" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">${d.p1.price.toFixed(1)}</text>`);
+          if (isSel) {
+            const hx = chart.timeScale().timeToCoordinate(d.p1.time) ?? plotW * 0.5;
+            drawHandle(Math.max(14, Math.min(plotW - 14, hx)), y, d.id === selectedId);
+          }
+          return;
+        }
+
         if (d.kind === "vline") {
           const x = chart.timeScale().timeToCoordinate(d.p1.time);
-          if (x !== null) {
-            els.push(`<line x1="${x}" y1="0" x2="${x}" y2="${h - 24}" stroke="#2962ff" stroke-width="1.4" stroke-dasharray="4 3"/>`);
-            els.push(`<rect x="${Math.max(2, Math.min(w - 72, x - 34))}" y="4" width="68" height="16" rx="3" fill="#2962ff"/>`);
-            els.push(`<text x="${Math.max(36, Math.min(w - 38, x))}" y="15" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">${d.p1.time}</text>`);
+          if (x === null || x < 0 || x > plotW) return;
+          els.push(`<line x1="${x}" y1="0" x2="${x}" y2="${plotH}" stroke="#2962ff" stroke-width="1.5" stroke-dasharray="4 3"/>`);
+          const lx = Math.max(2, Math.min(plotW - 68, x - 34));
+          els.push(`<rect x="${lx}" y="4" width="68" height="17" rx="3" fill="#2962ff"/>`);
+          els.push(`<text x="${lx + 34}" y="15.5" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">${d.p1.time}</text>`);
+          if (isSel) {
+            const hy = mainSeries.priceToCoordinate(d.p1.price) ?? plotH * 0.5;
+            drawHandle(x, Math.max(26, Math.min(plotH - 14, hy)), d.id === selectedId);
           }
           return;
         }
@@ -927,70 +957,79 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         const b = toXY(d.p2);
         if (a.x === null || a.y === null || b.x === null || b.y === null) return;
 
-        const diffUsd = d.p2.price - d.p1.price;
-        const pct = d.p1.price > 0 ? (diffUsd / d.p1.price) * 100 : 0;
+        // Order chronologically for truthful % calculation (left -> right)
+        const chronoStart = d.p1.idx <= d.p2.idx ? d.p1 : d.p2;
+        const chronoEnd = d.p1.idx <= d.p2.idx ? d.p2 : d.p1;
+        const diffUsd = chronoEnd.price - chronoStart.price;
+        const pct = chronoStart.price > 0 ? (diffUsd / chronoStart.price) * 100 : 0;
         const isUp = pct >= 0;
-        const mainColor = isUp ? "#089981" : "#f23645";
-        const fillCol = isUp ? "rgba(8,153,129,0.20)" : "rgba(242,54,69,0.20)";
-        const barDiff = Math.abs((d.p2.idx ?? 0) - (d.p1.idx ?? 0));
-        const dayDiff = Math.round(Math.abs(new Date(d.p2.time) - new Date(d.p1.time)) / 86400000);
+        const mainColor = d.kind === "drange" ? "#2962ff" : (isUp ? "#089981" : "#f23645");
+        const fillCol = d.kind === "drange"
+          ? "rgba(41,98,255,0.16)"
+          : (isUp ? "rgba(8,153,129,0.20)" : "rgba(242,54,69,0.20)");
 
         const rx = Math.min(a.x, b.x);
         const ry = Math.min(a.y, b.y);
-        const rw = Math.max(4, Math.abs(b.x - a.x));
-        const rh = Math.max(4, Math.abs(b.y - a.y));
+        const rw = Math.max(2, Math.abs(b.x - a.x));
+        const rh = Math.max(2, Math.abs(b.y - a.y));
         const cx = rx + rw / 2;
         const cy = ry + rh / 2;
-        const dashAttr = isPreview ? `stroke-dasharray="4 3" opacity="0.85"` : "";
+        const barDiff = Math.abs((chronoEnd.idx ?? 0) - (chronoStart.idx ?? 0));
+        const dayDiff = Math.round(Math.abs(new Date(chronoEnd.time) - new Date(chronoStart.time)) / 86400000);
 
-        if (d.kind === "box" || d.kind === "prange") {
-          els.push(`<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fillCol}" stroke="${mainColor}" stroke-width="1.2" ${dashAttr}/>`);
-          els.push(`<line x1="${cx}" y1="${a.y}" x2="${cx}" y2="${b.y}" stroke="${mainColor}" stroke-width="1.4" ${dashAttr}/>`);
+        if (d.kind === "drange") {
+          els.push(`<rect x="${rx}" y="0" width="${rw}" height="${plotH}" fill="${fillCol}" stroke="#2962ff" stroke-width="1"/>`);
+          els.push(`<line x1="${rx}" y1="${cy}" x2="${rx + rw}" y2="${cy}" stroke="#2962ff" stroke-width="1.6"/>`);
+          if (rw > 14) {
+            const ax = rx + rw;
+            els.push(`<polyline points="${ax - 6},${cy - 4} ${ax},${cy} ${ax - 6},${cy + 4}" fill="none" stroke="#2962ff" stroke-width="1.6"/>`);
+          }
+        } else {
+          // TradingView Price Range & Box Range: translucent fill + top/bottom lines + center arrow
+          els.push(`<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fillCol}" stroke="${mainColor}" stroke-width="1.2"/>`);
+          els.push(`<line x1="${cx}" y1="${a.y}" x2="${cx}" y2="${b.y}" stroke="${mainColor}" stroke-width="1.5"/>`);
+          // Arrowhead pointing to p2 vertical direction
+          if (rh > 14) {
+            const tipY = b.y;
+            const dir = b.y < a.y ? 1 : -1;
+            els.push(`<polyline points="${cx - 4},${tipY + dir * 6} ${cx},${tipY} ${cx + 4},${tipY + dir * 6}" fill="none" stroke="${mainColor}" stroke-width="1.5"/>`);
+          }
           if (d.kind === "box") {
             els.push(`<line x1="${a.x}" y1="${cy}" x2="${b.x}" y2="${cy}" stroke="${mainColor}" stroke-width="1" stroke-dasharray="3 2"/>`);
           }
-        } else if (d.kind === "drange") {
-          els.push(`<rect x="${rx}" y="0" width="${rw}" height="${h - 24}" fill="rgba(41,98,255,0.14)" stroke="#2962ff" stroke-width="1" ${dashAttr}/>`);
-          els.push(`<line x1="${a.x}" y1="${cy}" x2="${b.x}" y2="${cy}" stroke="#2962ff" stroke-width="1.6" ${dashAttr}/>`);
         }
 
+        // Draggable TradingView hollow handles (o)
+        if (isSel) {
+          drawHandle(a.x, a.y, d.id === selectedId);
+          drawHandle(b.x, b.y, d.id === selectedId);
+        }
+
+        // Crisp 2-line TradingView tooltip pill
         const sign = pct >= 0 ? "+" : "";
-        const labelLine =
-          d.kind === "drange"
-            ? `${barDiff}봉 · ${dayDiff}일 (${sign}${pct.toFixed(1)}%)`
-            : `${sign}${pct.toFixed(2)}% (${diffUsd >= 0 ? "+" : ""}${fmtUsd(diffUsd, 1)} · ${barDiff}봉)`;
-        const boxW = Math.min(w - 16, Math.max(128, labelLine.length * 6.5));
-        const lx = Math.max(8, Math.min(w - boxW - 58, cx - boxW / 2));
-        const ly = Math.max(6, Math.min(h - 46, ry > 26 ? ry - 22 : ry + rh + 6));
-        const tagColor = d.kind === "drange" ? "#2962ff" : mainColor;
-        els.push(`<rect x="${lx}" y="${ly}" width="${boxW}" height="19" rx="3" fill="${tagColor}"/>`);
-        els.push(`<text x="${lx + boxW / 2}" y="${ly + 13}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="700">${labelLine}</text>`);
-      };
+        const line1 = `${sign}${pct.toFixed(2)}% (${diffUsd >= 0 ? "+" : ""}${fmtUsd(diffUsd, 1)})`;
+        const line2 = `${barDiff}봉 · ${dayDiff}일`;
+        const boxW = Math.min(plotW - 10, Math.max(122, line1.length * 6.4));
+        const boxH = 31;
+        const lx = Math.max(4, Math.min(plotW - boxW - 4, cx - boxW / 2));
+        const ly = ry > boxH + 6 ? ry - boxH - 5 : Math.min(plotH - boxH - 4, ry + rh + 5);
 
-      drawings.forEach((d) => drawShape(d, false));
+        els.push(`<rect x="${lx}" y="${ly}" width="${boxW}" height="${boxH}" rx="4" fill="${mainColor}" opacity="0.95"/>`);
+        els.push(`<text x="${lx + boxW / 2}" y="${ly + 13}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800">${line1}</text>`);
+        els.push(`<text x="${lx + boxW / 2}" y="${ly + 25}" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-size="9" font-weight="600">${line2}</text>`);
+      });
 
-      // Anchor dot & live preview box while dragging to 2nd point!
-      const activeCursor = (draggedBeforeTap && dragEndPoint) ? dragEndPoint : lastAimedPoint;
-      if (pendingAnchor) {
-        const p = toXY(pendingAnchor);
+      // Pending 1st tap anchor (for 2-tap mode)
+      if (pendingStart) {
+        const p = toXY(pendingStart);
         if (p.x !== null && p.y !== null) {
-          els.push(`<circle cx="${p.x}" cy="${p.y}" r="5" fill="#2962ff" stroke="#ffffff" stroke-width="1.5"/>`);
-        }
-        if (activeCursor && activeCursor.time !== pendingAnchor.time && ["prange", "drange", "box"].includes(tvPrefs.tool)) {
-          const p1 = pendingAnchor.idx <= activeCursor.idx ? pendingAnchor : activeCursor;
-          const p2 = pendingAnchor.idx <= activeCursor.idx ? activeCursor : pendingAnchor;
-          drawShape({ kind: tvPrefs.tool, p1, p2 }, true);
-        }
-      } else if (tvPrefs.tool !== "crosshair" && activeCursor) {
-        // Show crisp target reticle at the exact dragged point so user sees where next tap will lock!
-        const p = toXY(activeCursor);
-        if (p.x !== null && p.y !== null) {
-          els.push(`<circle cx="${p.x}" cy="${p.y}" r="5" fill="none" stroke="#2962ff" stroke-width="2"/>`);
+          els.push(`<circle cx="${p.x}" cy="${p.y}" r="6" fill="#2962ff" stroke="#ffffff" stroke-width="2"/>`);
         }
       }
 
       overlaySvg.innerHTML = els.join("");
     };
+    redrawRef = redrawOverlay;
 
     chart.timeScale().subscribeVisibleLogicalRangeChange(redrawOverlay);
 
@@ -1009,173 +1048,218 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
         ? t
         : `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}`;
 
-    // Commit a chosen anchor point (from dragged crosshair OR direct tap OR confirm button)
-    const commitTargetPoint = (target) => {
-      if (!target || tvPrefs.tool === "crosshair") return;
-
-      if (tvPrefs.tool === "hline") {
-        const usePrice = target.rawPrice ?? target.price;
-        if (!usePrice) return;
-        mainSeries.createPriceLine({
-          price: Number(usePrice.toFixed(2)),
-          color: "#2962ff",
-          lineWidth: 1.5,
-          lineStyle: 2,
-          axisLabelVisible: true,
-          title: fmtPricePair(usePrice).primary,
-        });
-        draggedBeforeTap = false;
-        dragEndPoint = null;
-        setBanner(`수평선 추가: <strong>${fmtPricePair(usePrice).primary}</strong> (${fmtPricePair(usePrice).secondary})`, true, "");
-        return;
-      }
-
-      if (tvPrefs.tool === "vline") {
-        drawings.push({ kind: "vline", p1: target, p2: target });
-        draggedBeforeTap = false;
-        dragEndPoint = null;
-        redrawOverlay();
-        setBanner(`수직선: <strong>${target.time}</strong> (${fmtPricePair(target.price).primary})`, true, "");
-        return;
-      }
-
-      if (!pendingAnchor) {
-        pendingAnchor = { ...target };
-        draggedBeforeTap = false;
-        dragEndPoint = null;
-        redrawOverlay();
-        setBanner(
-          `시작: <strong>${target.time} (${fmtPricePair(target.price).primary})</strong> → 끝 지점 드래그 후 탭`,
-          true,
-          "끝점 확정"
-        );
-      } else {
-        const p1 = pendingAnchor.idx <= target.idx ? pendingAnchor : target;
-        const p2 = pendingAnchor.idx <= target.idx ? target : pendingAnchor;
-        drawings.push({ kind: tvPrefs.tool, p1, p2 });
-        pendingAnchor = null;
-        draggedBeforeTap = false;
-        dragEndPoint = null;
-        redrawOverlay();
-
-        const diffUsd = p2.price - p1.price;
-        const pct = p1.price > 0 ? (diffUsd / p1.price) * 100 : 0;
-        const dayDiff = Math.round(Math.abs(new Date(p2.time) - new Date(p1.time)) / 86400000);
-        const barDiff = Math.abs(p2.idx - p1.idx);
-        const cls = pct >= 0 ? "text-green" : "text-red";
-        const diffPair = fmtPricePair(Math.abs(diffUsd));
-        const sign = pct >= 0 ? "+" : "-";
-        setBanner(
-          `${p1.time} → ${p2.time} (${barDiff}봉·${dayDiff}일): <strong class="${cls}">${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%</strong> (${sign}${diffPair.primary})`,
-          true,
-          ""
-        );
-      }
-    };
-
-    activeChartCommitFn = () => {
-      const pt = (draggedBeforeTap && dragEndPoint) ? dragEndPoint : lastAimedPoint;
-      if (pt) commitTargetPoint(pt);
-    };
-
-    const updateAimedState = (bar, rawPrice, fromActiveDrag = false) => {
-      const pt = {
-        time: bar.t,
-        price: bar.c,
-        rawPrice: rawPrice || bar.c,
-        idx: bar._idx,
-      };
-      if (fromActiveDrag) {
-        dragEndPoint = pt;
-      } else if (tvPrefs.tool !== "crosshair" && draggedBeforeTap && dragEndPoint) {
-        // User already dragged to aim and lifted finger; ignore stray hover/tap-start crosshair moves
-        // so the frozen `dragEndPoint` stays 100% locked until they tap to confirm or start a new drag!
-        return;
-      }
-
-      updateHudForBar(bar, false);
-      lastAimedPoint = pt;
-      if (tvPrefs.tool !== "crosshair") {
-        redrawOverlay();
-        if (!pendingAnchor) {
-          const btnLbl = tvPrefs.tool === "hline" || tvPrefs.tool === "vline" ? "선 추가" : "시작 확정";
-          const showP = tvPrefs.tool === "hline" ? pt.rawPrice : bar.c;
-          setBanner(`조준: <strong>${bar.t} · ${fmtPricePair(showP).primary}</strong> (탭하면 여기에 확정)`, true, btnLbl);
-        } else {
-          const diffPct = pendingAnchor.price > 0 ? ((bar.c - pendingAnchor.price) / pendingAnchor.price) * 100 : 0;
-          const cls = diffPct >= 0 ? "text-green" : "text-red";
-          setBanner(
-            `${pendingAnchor.time} → <strong>${bar.t}</strong>: <strong class="${cls}">${diffPct >= 0 ? "+" : ""}${diffPct.toFixed(2)}%</strong> (탭하면 확정)`,
-            true,
-            "끝점 확정"
-          );
-        }
-      }
-    };
-
-    activeAimFromClientXY = (clientX, clientY) => {
-      const rect = canvasEl.getBoundingClientRect();
-      const lx = Math.max(0, Math.min(rect.width - 1, clientX - rect.left));
-      const ly = Math.max(0, Math.min(rect.height - 1, clientY - rect.top));
-      const logical = chart.timeScale().coordinateToLogical(lx);
-      if (logical === null || logical === undefined) return;
-      const idx = Math.max(0, Math.min(sliced.length - 1, Math.round(logical)));
-      const b = sliced[idx];
-      if (!b) return;
-      const rawPrice = mainSeries.coordinateToPrice(ly) || b.c;
-      const fullBar = { ...b, _idx: idx };
-      try {
-        chart.setCrosshairPosition(tvPrefs.tool === "hline" ? rawPrice : b.c, b.t, mainSeries);
-      } catch (_) {}
-      updateAimedState(fullBar, rawPrice, true);
-    };
-
     chart.subscribeCrosshairMove((param) => {
+      if (tvPrefs.tool !== "crosshair") return;
       if (!param || !param.time) {
-        if (!draggedBeforeTap) updateHudForBar(last, true);
+        updateHudForBar(last, true);
         return;
       }
       const bar = barByTime[timeKeyOf(param.time)];
-      if (!bar) return;
-      const rawPrice = param.point ? mainSeries.coordinateToPrice(param.point.y) : bar.c;
-      updateAimedState(bar, rawPrice, false);
+      if (bar) updateHudForBar(bar, false);
     });
 
-    // Click/Tap handler: if user dragged to aim first, ALWAYS lock onto frozen `dragEndPoint`!
-    chart.subscribeClick((param) => {
-      if (tvPrefs.tool === "crosshair") return;
-      if (gestureMoved) {
-        gestureMoved = false;
-        return;
-      }
+    // --- Dedicated Interactive Drawing & Measurement Touch/Pointer Controller ---
+    // Supports: (1) 1-gesture Press & Drag, (2) 2-Tap, (3) Dragging endpoint handles (o) to fine-tune!
+    if (captureEl) {
+      let interaction = null; // { mode: 'handle'|'new', drawing, handleKey, startClientX, startClientY, moved }
 
-      if (draggedBeforeTap && dragEndPoint) {
-        commitTargetPoint(dragEndPoint);
-        return;
-      }
+      const findHitHandle = (clientX, clientY) => {
+        const rect = canvasEl.getBoundingClientRect();
+        const lx = clientX - rect.left;
+        const ly = clientY - rect.top;
+        const hitRadius = 22; // Generous iPhone thumb hit target!
+        for (let i = drawings.length - 1; i >= 0; i--) {
+          const d = drawings[i];
+          if (d.kind === "hline") {
+            const y = mainSeries.priceToCoordinate(d.p1.price);
+            if (y !== null && Math.abs(ly - y) <= 18) return { drawing: d, handleKey: "p1" };
+          } else if (d.kind === "vline") {
+            const x = chart.timeScale().timeToCoordinate(d.p1.time);
+            if (x !== null && Math.abs(lx - x) <= 18) return { drawing: d, handleKey: "p1" };
+          } else {
+            const a = toXY(d.p1);
+            const b = toXY(d.p2);
+            if (b.x !== null && b.y !== null && Math.hypot(lx - b.x, ly - b.y) <= hitRadius) {
+              return { drawing: d, handleKey: "p2" };
+            }
+            if (a.x !== null && a.y !== null && Math.hypot(lx - a.x, ly - a.y) <= hitRadius) {
+              return { drawing: d, handleKey: "p1" };
+            }
+          }
+        }
+        return null;
+      };
 
-      // Direct tap without prior drag -> snap cleanly to the tapped candle
-      if (!param || !param.point) return;
-      const tKey = param.time ? timeKeyOf(param.time) : null;
-      const bar = tKey ? barByTime[tKey] : null;
-      const rawPrice = mainSeries.coordinateToPrice(param.point.y);
-      if (tvPrefs.tool === "hline" && rawPrice) {
-        commitTargetPoint({ time: bar?.t || last.t, price: bar?.c || rawPrice, rawPrice, idx: bar?._idx ?? 0 });
-        return;
-      }
-      if (bar) {
-        commitTargetPoint({ time: bar.t, price: bar.c, rawPrice: rawPrice || bar.c, idx: bar._idx });
-      }
-    });
+      const onDown = (clientX, clientY, ev) => {
+        if (tvPrefs.tool === "crosshair") return;
+        if (ev && ev.cancelable) ev.preventDefault();
+
+        // 1) Check if user grabbed an existing handle (o) to fine-tune!
+        if (!pendingStart) {
+          const hit = findHitHandle(clientX, clientY);
+          if (hit) {
+            selectedId = hit.drawing.id;
+            interaction = {
+              mode: "handle",
+              drawing: hit.drawing,
+              handleKey: hit.handleKey,
+              startClientX: clientX,
+              startClientY: clientY,
+              moved: false,
+            };
+            const pt = resolveChartPoint(clientX, clientY, hit.drawing.kind !== "hline");
+            activeGuidePt = pt;
+            updateHudForBar(pt.bar, false);
+            redrawOverlay();
+            return;
+          }
+        }
+
+        const pt = resolveChartPoint(clientX, clientY, tvPrefs.tool !== "hline");
+        updateHudForBar(pt.bar, false);
+        activeGuidePt = pt;
+
+        // 2) Single-point tools (hline / vline): drop immediately and allow instant drag-slide!
+        if (tvPrefs.tool === "hline" || tvPrefs.tool === "vline") {
+          const d = { id: "d_" + Date.now(), kind: tvPrefs.tool, p1: pt, p2: pt };
+          drawings.push(d);
+          selectedId = d.id;
+          interaction = {
+            mode: "handle",
+            drawing: d,
+            handleKey: "p1",
+            startClientX: clientX,
+            startClientY: clientY,
+            moved: false,
+          };
+          setBanner(formatDrawingBanner(d), true);
+          redrawOverlay();
+          return;
+        }
+
+        // 3) 2-point tools (prange / drange / box):
+        // If user already tapped a 1st point (2-tap mode), finish the box right here and allow drag-refining p2!
+        if (pendingStart) {
+          const d = { id: "d_" + Date.now(), kind: tvPrefs.tool, p1: pendingStart, p2: pt };
+          drawings.push(d);
+          selectedId = d.id;
+          pendingStart = null;
+          interaction = {
+            mode: "handle",
+            drawing: d,
+            handleKey: "p2",
+            startClientX: clientX,
+            startClientY: clientY,
+            moved: true,
+          };
+          setBanner(formatDrawingBanner(d), true);
+          redrawOverlay();
+          return;
+        }
+
+        // Otherwise start a fresh creation (supports BOTH 1-drag AND 2-tap!)
+        interaction = {
+          mode: "new",
+          startPt: pt,
+          drawing: null,
+          startClientX: clientX,
+          startClientY: clientY,
+          moved: false,
+        };
+        pendingStart = pt;
+        setBanner(`시작점 <strong>${pt.time} (${fmtPricePair(pt.price).primary})</strong> → 그대로 드래그하거나 끝점을 탭하세요`, true);
+        redrawOverlay();
+      };
+
+      const onMove = (clientX, clientY, ev) => {
+        if (!interaction) return;
+        if (ev && ev.cancelable) ev.preventDefault();
+        const dist = Math.hypot(clientX - interaction.startClientX, clientY - interaction.startClientY);
+        const pt = resolveChartPoint(clientX, clientY, (interaction.drawing?.kind || tvPrefs.tool) !== "hline");
+        updateHudForBar(pt.bar, false);
+        activeGuidePt = pt;
+
+        if (interaction.mode === "handle") {
+          interaction.moved = true;
+          if (interaction.drawing.kind === "hline" || interaction.drawing.kind === "vline") {
+            interaction.drawing.p1 = pt;
+            interaction.drawing.p2 = pt;
+          } else {
+            interaction.drawing[interaction.handleKey] = pt;
+          }
+          setBanner(formatDrawingBanner(interaction.drawing), true);
+          redrawOverlay();
+          return;
+        }
+
+        // In 'new' mode: once user drags > 8px, promote seamlessly into live 1-gesture drag box!
+        if (dist > 8) {
+          interaction.moved = true;
+          if (!interaction.drawing) {
+            const d = { id: "d_" + Date.now(), kind: tvPrefs.tool, p1: interaction.startPt, p2: pt };
+            drawings.push(d);
+            selectedId = d.id;
+            interaction.drawing = d;
+            pendingStart = null;
+          } else {
+            interaction.drawing.p2 = pt;
+          }
+          setBanner(formatDrawingBanner(interaction.drawing), true);
+          redrawOverlay();
+        }
+      };
+
+      const onUp = () => {
+        if (!interaction) return;
+        activeGuidePt = null;
+        if (interaction.mode === "new" && !interaction.moved) {
+          // Clean 1st tap -> keep pendingStart visible for 2nd tap!
+          redrawOverlay();
+        } else if (interaction.drawing) {
+          setBanner(formatDrawingBanner(interaction.drawing), true);
+          redrawOverlay();
+        }
+        interaction = null;
+      };
+
+      // Unified touch + mouse handlers (prevent duplicate mouse synthesis on touch devices)
+      let touchActive = false;
+      captureEl.ontouchstart = (ev) => {
+        if (!ev.touches || ev.touches.length !== 1) return;
+        touchActive = true;
+        onDown(ev.touches[0].clientX, ev.touches[0].clientY, ev);
+      };
+      captureEl.ontouchmove = (ev) => {
+        if (!ev.touches || ev.touches.length !== 1) return;
+        onMove(ev.touches[0].clientX, ev.touches[0].clientY, ev);
+      };
+      captureEl.ontouchend = () => {
+        onUp();
+        setTimeout(() => { touchActive = false; }, 350);
+      };
+      captureEl.ontouchcancel = () => {
+        onUp();
+        touchActive = false;
+      };
+      captureEl.onmousedown = (ev) => {
+        if (touchActive || ev.button !== 0) return;
+        onDown(ev.clientX, ev.clientY, ev);
+      };
+      captureEl.onmousemove = (ev) => {
+        if (touchActive) return;
+        onMove(ev.clientX, ev.clientY, ev);
+      };
+      captureEl.onmouseup = () => {
+        if (touchActive) return;
+        onUp();
+      };
+      captureEl.onmouseleave = () => {
+        if (!touchActive && interaction) onUp();
+      };
+    }
+
+    redrawOverlay();
   };
-
-  // Wire one-tap confirm button in measurement banner
-  const confirmBtn = document.getElementById("tvConfirmPointBtn");
-  if (confirmBtn) {
-    confirmBtn.onclick = () => {
-      if (activeChartCommitFn) activeChartCommitFn();
-    };
-  }
 
   // Wire Timeframe buttons (일 / 주 / 달)
   document.querySelectorAll("#tvTfBtns button").forEach((btn) => {
@@ -1186,6 +1270,7 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       document.querySelectorAll("#tvTfBtns button").forEach((b) => b.classList.toggle("active", b === btn));
       document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b.dataset.range === tvPrefs.range));
       drawings = [];
+      pendingStart = null;
       setBanner("", false);
       renderChartView();
     };
@@ -1197,40 +1282,30 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
       tvPrefs.range = btn.dataset.range;
       document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b === btn));
       drawings = [];
+      pendingStart = null;
       renderChartView();
     };
   });
 
-  // Wire Drawing & Measurement Toolbar (re-renders chart scroll lock mode cleanly)
+  // Wire Drawing & Measurement Toolbar
   const toolHints = {
     crosshair: "",
-    hline: "수평선: 드래그로 가격 맞춘 뒤 한 번 탭 (또는 [선 추가])",
-    prange: "가격 범위: 시작 지점 드래그 후 탭 → 끝 지점 드래그 후 탭",
-    drange: "기간 범위: 시작 날짜 드래그 후 탭 → 끝 날짜 드래그 후 탭",
-    vline: "수직선: 기준 날짜 드래그 후 한 번 탭",
-    box: "구간 측정 박스: 시작점 드래그 후 탭 → 끝점 드래그 후 탭",
+    hline: "수평선: 원하는 가격 위치를 터치·드래그하세요",
+    prange: "가격 범위: 시작→끝 한 번에 드래그 (또는 2번 탭) · 끝점(○) 드래그로 미세조정",
+    drange: "기간 범위: 시작→끝 한 번에 드래그 (또는 2번 탭) · 끝점(○) 드래그로 미세조정",
+    vline: "수직선: 원하는 날짜를 터치·드래그하세요",
+    box: "구간 측정 박스: 시작→끝 한 번에 드래그 (또는 2번 탭) · 끝점(○) 드래그로 미세조정",
   };
   document.querySelectorAll("#tvDrawTools button").forEach((btn) => {
     btn.onclick = () => {
       tvPrefs.tool = btn.dataset.tool;
-      pendingAnchor = null;
-      dragEndPoint = null;
-      draggedBeforeTap = false;
+      pendingStart = null;
+      activeGuidePt = null;
       document.querySelectorAll("#tvDrawTools button").forEach((b) => b.classList.toggle("active", b === btn));
+      syncCaptureLayer();
       const hint = toolHints[tvPrefs.tool];
-      setBanner(hint, !!hint, "");
-      // Re-apply chart scroll lock immediately without losing existing drawings
-      if (activeTvChart) {
-        const lockPan = tvPrefs.tool !== "crosshair";
-        activeTvChart.applyOptions({
-          handleScroll: {
-            mouseWheel: true,
-            pressedMouseMove: !lockPan,
-            horzTouchDrag: !lockPan,
-            vertTouchDrag: false,
-          },
-        });
-      }
+      setBanner(hint, !!hint);
+      if (redrawRef) redrawRef();
     };
   });
 
@@ -1238,11 +1313,11 @@ async function mountTradingViewChart(ticker, fallbackPoints) {
   if (clearBtn) {
     clearBtn.onclick = () => {
       drawings = [];
-      pendingAnchor = null;
-      dragEndPoint = null;
-      draggedBeforeTap = false;
+      selectedId = null;
+      pendingStart = null;
+      activeGuidePt = null;
       setBanner("", false);
-      renderChartView();
+      if (redrawRef) redrawRef();
       showToast("차트 표시선을 모두 지웠습니다");
     };
   }

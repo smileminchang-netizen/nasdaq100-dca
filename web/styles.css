@@ -741,8 +741,21 @@ html, body {
   width: 100%;
   height: 100%;
   pointer-events: none;
-  z-index: 5;
+  z-index: 6;
   overflow: visible;
+}
+
+.tv-draw-capture {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  pointer-events: none;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.tv-draw-capture.active {
+  pointer-events: auto;
 }
 
 /* TradingView Floating Drawing & Measurement Toolbar */
