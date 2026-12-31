@@ -1,9 +1,15 @@
-const CACHE_NAME = "n100-schd-pwa-v16";
+const CACHE_NAME = "n100-schd-pwa-__APP_VERSION__";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./styles.css",
-  "./app.js",
+  "./js/state.js",
+  "./js/scoring.js",
+  "./js/chart.js",
+  "./js/backtest.js",
+  "./js/tracker.js",
+  "./js/sync.js",
+  "./js/app.js",
   "./lib/lightweight-charts.min.js",
   "./manifest.webmanifest",
   "./icon.svg"

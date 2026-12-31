@@ -1,9 +1,9 @@
-name: Daily Nasdaq-100 & SCHD Update + Deploy PWA
+name: Daily Nasdaq-100 & ETF Update + Deploy PWA
 
 on:
   schedule:
-    # Runs at 16:00 UTC (01:00 KST, US midday) & 22:00 UTC (07:00 KST, after US close) Mon-Fri
-    - cron: "0 16,22 * * 1-5"
+    # Runs at 07:00 UTC (16:00 KST, after KRX close), 16:00 UTC (01:00 KST), & 22:00 UTC (07:00 KST, after US close) Mon-Fri
+    - cron: "0 7,16,22 * * 1-5"
   push:
     branches: ["main"]
   workflow_dispatch:
@@ -27,6 +27,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Restore cached chart JSONs (avoids bloating git history)
+        uses: actions/cache@v4
+        with:
+          path: web/data/charts
+          key: charts-v2-${{ github.run_id }}
+          restore-keys: |
+            charts-v2-
+
       - name: Set up Python
         if: github.event_name != 'push'
         uses: actions/setup-python@v5
@@ -37,23 +45,28 @@ jobs:
         if: github.event_name != 'push'
         run: pip install -r engine/requirements.txt
 
-      - name: Fetch Nasdaq-100 scores, ETFs & SCHD dividends
+      - name: Fetch Nasdaq-100 scores, 18 Representative ETFs & SCHD dividends
         if: github.event_name != 'push'
         run: python engine/run_daily.py --output web/data/nasdaq100_scores.json
 
-      - name: Commit updated JSON
+      - name: Commit lightweight daily JSON only (exclude heavy charts from git)
         if: github.event_name != 'push'
         run: |
           git config user.name "nasdaq100-dca-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add web/data/
-          git diff --staged --quiet || git commit -m "chore: update daily Nasdaq-100, ETF, chart & SCHD data"
+          git add web/data/nasdaq100_scores.json web/data/history_90d.json
+          git diff --staged --quiet || git commit -m "chore: update daily Nasdaq-100, 18 ETFs & SCHD data"
           git push
+
+      - name: Stamp PWA cache & asset version automatically with commit SHA
+        run: |
+          BUILD_VER="${GITHUB_SHA::8}"
+          sed -i "s/__APP_VERSION__/${BUILD_VER}/g" web/index.html web/sw.js web/js/app.js
 
       - name: Setup GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload PWA artifact
+      - name: Upload PWA artifact (includes latest charts from run/cache)
         uses: actions/upload-pages-artifact@v3
         with:
           path: web

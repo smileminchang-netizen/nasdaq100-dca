@@ -36,9 +36,9 @@ _SECTOR_MAP = {
     "Healthcare": "Healthcare",
     "Industrials": "Industrials",
     "Utilities": "Utilities",
-    "Energy": "Industrials",
+    "Energy": "Energy",
     "Basic Materials": "Industrials",
-    "Financial Services": "Technology",
+    "Financial Services": "Financials",
 }
 
 
@@ -400,6 +400,112 @@ def _export_chart_json(ticker: str, hist_full: pd.DataFrame, charts_dir: Optiona
         pass
 
 
+def _extract_dividend_profile(
+    tk: yf.Ticker, price: float
+) -> Tuple[float, float, List[int], Optional[str]]:
+    """Return (annual_div_per_share, yield_pct, sorted_pay_months, last_ex_div_date)."""
+    try:
+        divs = tk.dividends
+        if divs is None or divs.empty:
+            return 0.0, 0.0, [], None
+        idx_naive = divs.index.tz_localize(None) if divs.index.tz is not None else divs.index
+        s = pd.Series(divs.values, index=idx_naive)
+        s = s[s > 0]
+        if s.empty:
+            return 0.0, 0.0, [], None
+
+        cutoff = pd.Timestamp.now() - pd.Timedelta(days=370)
+        recent = s[s.index >= cutoff]
+        if recent.empty:
+            return 0.0, 0.0, [], pd.Timestamp(s.index[-1]).strftime("%Y-%m-%d")
+
+        annual_div = round(float(recent.sum()), 4)
+        yield_pct = round((annual_div / price) * 100.0, 2) if (price > 0 and annual_div > 0) else 0.0
+        pay_months = sorted({int(pd.Timestamp(dt).month) for dt in recent.index})
+        last_ex = pd.Timestamp(recent.index[-1]).strftime("%Y-%m-%d")
+        return annual_div, yield_pct, pay_months, last_ex
+    except Exception:
+        return 0.0, 0.0, [], None
+
+
+def _compute_yield_5y_band(hist_full: pd.DataFrame, divs: pd.Series) -> Dict:
+    """Compute historical 5-year trailing dividend yield band & 5Y dividend CAGR."""
+    result: Dict = {
+        "yield_5y_min": None,
+        "yield_5y_median": None,
+        "yield_5y_max": None,
+        "yield_5y_percentile": None,
+        "div_cagr_5y_pct": None,
+        "next_ex_div_est": None,
+    }
+    try:
+        if hist_full is None or hist_full.empty or divs is None or divs.empty:
+            return result
+        closes = hist_full["Close"].dropna()
+        c_idx = closes.index.tz_localize(None) if closes.index.tz is not None else closes.index
+        closes_n = pd.Series(closes.values, index=c_idx)
+
+        d_idx = divs.index.tz_localize(None) if divs.index.tz is not None else divs.index
+        divs_n = pd.Series(divs.values, index=d_idx)
+        divs_n = divs_n[divs_n > 0]
+        if divs_n.empty or closes_n.empty:
+            return result
+
+        # Estimate next ex-dividend date from median cadence of last 4 payouts
+        if len(divs_n) >= 2:
+            tail_dates = list(divs_n.index[-5:])
+            gaps = [(tail_dates[i] - tail_dates[i - 1]).days for i in range(1, len(tail_dates))]
+            med_gap = sorted(gaps)[len(gaps) // 2]
+            next_dt = tail_dates[-1] + pd.Timedelta(days=med_gap)
+            today = pd.Timestamp.now().normalize()
+            while next_dt < today:
+                next_dt += pd.Timedelta(days=max(25, med_gap))
+            result["next_ex_div_est"] = next_dt.strftime("%Y-%m-%d")
+
+        # 5-year dividend CAGR using trailing 12M sums 5 years apart (or 3-5y available)
+        now_dt = closes_n.index[-1]
+        ttm_now = float(divs_n[(divs_n.index > now_dt - pd.Timedelta(days=370)) & (divs_n.index <= now_dt)].sum())
+        for yrs in (5, 4, 3):
+            past_end = now_dt - pd.Timedelta(days=365 * yrs)
+            ttm_past = float(
+                divs_n[(divs_n.index > past_end - pd.Timedelta(days=370)) & (divs_n.index <= past_end)].sum()
+            )
+            if ttm_now > 0 and ttm_past > 0:
+                cagr = ((ttm_now / ttm_past) ** (1.0 / yrs) - 1.0) * 100.0
+                if -30.0 <= cagr <= 50.0:
+                    result["div_cagr_5y_pct"] = round(cagr, 2)
+                    break
+
+        # Sample month-end prices over last 5 years (only where full 12M dividend history exists)
+        first_div_full = divs_n.index[0] + pd.Timedelta(days=365)
+        start_5y = max(now_dt - pd.Timedelta(days=365 * 5), first_div_full)
+        monthly_px = closes_n[closes_n.index >= start_5y].resample("ME").last().dropna()
+        yields: List[float] = []
+        for dt, px in monthly_px.items():
+            px_f = _safe_float(px)
+            if not px_f or px_f <= 0:
+                continue
+            ttm_d = float(divs_n[(divs_n.index > dt - pd.Timedelta(days=370)) & (divs_n.index <= dt)].sum())
+            if ttm_d > 0:
+                y_pct = (ttm_d / px_f) * 100.0
+                if 0.1 <= y_pct <= 25.0:
+                    yields.append(y_pct)
+
+        if len(yields) >= 12:
+            ys = sorted(yields)
+            mid = len(ys) // 2
+            med = ys[mid] if len(ys) % 2 == 1 else 0.5 * (ys[mid - 1] + ys[mid])
+            cur_y = yields[-1]
+            pct_rank = sum(1 for v in ys if v <= cur_y) / len(ys) * 100.0
+            result["yield_5y_min"] = round(ys[0], 2)
+            result["yield_5y_median"] = round(med, 2)
+            result["yield_5y_max"] = round(ys[-1], 2)
+            result["yield_5y_percentile"] = round(pct_rank, 1)
+    except Exception:
+        pass
+    return result
+
+
 def _fetch_single_stock(
     ticker: str, charts_dir: Optional[Path] = None
 ) -> Optional[Tuple[StockMetrics, float]]:
@@ -611,6 +717,10 @@ def _fetch_single_stock(
             # yfinance sometimes returns 0.72 (already %) or 0.0072 (fraction)
             div_yield_pct = round(raw_dy if raw_dy > 0.2 else raw_dy * 100.0, 2)
 
+        annual_div_ps, actual_dy, div_pay_months, last_ex_div = _extract_dividend_profile(tk, price)
+        if actual_dy > 0:
+            div_yield_pct = actual_dy
+
         earnings_date_str = None
         try:
             cal = tk.calendar
@@ -661,6 +771,9 @@ def _fetch_single_stock(
             market_cap_b=market_cap_b,
             target_mean_price=target_mean,
             dividend_yield_pct=div_yield_pct,
+            annual_dividend_per_share=annual_div_ps,
+            dividend_pay_months=div_pay_months,
+            ex_dividend_date=last_ex_div,
             earnings_date=earnings_date_str,
             sparkline_1y=sparkline_1y,
             short_pct_float=short_pct,
@@ -705,7 +818,7 @@ def fetch_stocks_universe(
 
 
 def fetch_schd_dividend_info() -> Dict:
-    """Fetch live SCHD price, trailing 12M dividends (last 4 quarters), and USD/KRW rate."""
+    """Fetch live SCHD price, trailing 12M dividends, 5Y yield band, CAGR & USD/KRW rate."""
     usd_krw = 1400.0
     try:
         fx = yf.Ticker("KRW=X").history(period="5d")
@@ -720,30 +833,36 @@ def fetch_schd_dividend_info() -> Dict:
     payouts: List[Dict] = []
     annual_div = 0.0
     div_yield = 0.0
-    split_note = ""
+    pay_months: List[int] = [3, 6, 9, 12]
+    band: Dict = {}
 
     try:
         tk = yf.Ticker("SCHD")
-        hist = tk.history(period="5d")
-        if hist is not None and not hist.empty:
-            p = _safe_float(hist["Close"].dropna().iloc[-1])
+        hist_full = tk.history(period="6y")
+        if hist_full is not None and not hist_full.empty:
+            p = _safe_float(hist_full["Close"].dropna().iloc[-1])
             if p and p > 0:
                 price = round(p, 2)
 
         divs = tk.dividends
         if divs is not None and not divs.empty:
-            # Take last 4 quarterly payouts (trailing 12 months)
             recent = divs.tail(4)
+            months_seen = set()
             for dt, amt in recent.items():
                 a = _safe_float(amt)
                 if a is not None and a > 0:
+                    ts = pd.Timestamp(dt)
+                    months_seen.add(int(ts.month))
                     payouts.append(
                         {
-                            "date": pd.Timestamp(dt).strftime("%Y-%m-%d"),
+                            "date": ts.strftime("%Y-%m-%d"),
                             "amount": round(a, 4),
                         }
                     )
+            if months_seen:
+                pay_months = sorted(months_seen)
             annual_div = round(sum(p["amount"] for p in payouts), 4)
+            band = _compute_yield_5y_band(hist_full, divs)
 
         if price > 0 and annual_div > 0:
             div_yield = round((annual_div / price) * 100.0, 2)
@@ -752,6 +871,16 @@ def fetch_schd_dividend_info() -> Dict:
 
     monthly_div = round(annual_div / 12.0, 4)
     quarterly_avg = round(annual_div / len(payouts), 4) if payouts else 0.0
+
+    pct = band.get("yield_5y_percentile")
+    if pct is None:
+        val_zone = "적정 구간"
+    elif pct >= 70:
+        val_zone = "역사적 저평가 (고배당 매력)"
+    elif pct <= 30:
+        val_zone = "역사적 고평가 (저배당 구간)"
+    else:
+        val_zone = "5년 적정 구간"
 
     return {
         "ticker": "SCHD",
@@ -762,26 +891,58 @@ def fetch_schd_dividend_info() -> Dict:
         "quarterly_avg_per_share": quarterly_avg,
         "monthly_dividend_per_share": monthly_div,
         "dividend_yield_pct": div_yield,
+        "pay_months": pay_months,
         "us_withholding_tax_rate": 0.15,
         "recent_payouts": list(reversed(payouts)),
+        "yield_5y_min": band.get("yield_5y_min"),
+        "yield_5y_median": band.get("yield_5y_median"),
+        "yield_5y_max": band.get("yield_5y_max"),
+        "yield_5y_percentile": pct,
+        "valuation_zone": val_zone,
+        "div_cagr_5y_pct": band.get("div_cagr_5y_pct"),
+        "next_ex_div_est": band.get("next_ex_div_est"),
         "as_of": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }
 
 
+# (ticker, Korean label, category, expense_ratio_pct, asset_role)
 CORE_ETFS = [
-    ("QQQ", "나스닥 100 대표 ETF"),
-    ("QQQM", "나스닥 100 저보수 적립형"),
-    ("VOO", "S&P 500 미국 시장 전체"),
-    ("SCHD", "미국 배당성장 100선"),
-    ("SOXX", "미국 반도체 핵심 ETF"),
+    # 지수 · 성장 (index)
+    ("QQQ", "나스닥 100 대표 ETF", "index", 0.20, "growth"),
+    ("QQQM", "나스닥 100 저보수 적립형", "index", 0.15, "growth"),
+    ("VOO", "S&P 500 저보수 대표", "index", 0.03, "growth"),
+    ("SPY", "S&P 500 최대 유동성", "index", 0.09, "growth"),
+    ("VTI", "미국 전체 주식시장", "index", 0.03, "growth"),
+    ("VUG", "미국 대형 성장주", "index", 0.04, "growth"),
+    # 배당 · 인컴 (dividend)
+    ("SCHD", "미국 배당성장 100선", "dividend", 0.06, "dividend"),
+    ("VIG", "10년+ 배당성장 우량주", "dividend", 0.06, "dividend"),
+    ("DGRO", "미국 배당성장 분산", "dividend", 0.08, "dividend"),
+    ("VYM", "미국 고배당 대형주", "dividend", 0.06, "dividend"),
+    ("JEPI", "S&P 500 커버드콜 월배당", "dividend", 0.35, "dividend"),
+    ("JEPQ", "나스닥 100 커버드콜 월배당", "dividend", 0.35, "dividend"),
+    # 섹터 · 테마 (sector)
+    ("SOXX", "미국 반도체 핵심 ETF", "sector", 0.35, "growth"),
+    ("SMH", "글로벌 반도체 집중 ETF", "sector", 0.35, "growth"),
+    ("XLK", "미국 빅테크 · IT 섹터", "sector", 0.09, "growth"),
+    # 채권 · 안전자산 (defensive)
+    ("TLT", "미국 20년+ 장기국채", "defensive", 0.15, "defensive"),
+    ("SGOV", "미국 초단기국채 (현금파킹)", "defensive", 0.09, "defensive"),
+    ("GLD", "국제 금 현물 ETF", "defensive", 0.40, "defensive"),
 ]
 
 
 def _fetch_single_etf(
-    ticker: str, label: str, fear_100: float, charts_dir: Optional[Path] = None
+    ticker: str,
+    label: str,
+    category: str,
+    expense_ratio_pct: float,
+    asset_role: str,
+    fear_100: float,
+    charts_dir: Optional[Path] = None,
 ) -> Optional[Dict]:
-    """Fetch price, drawdown, 200MA gap, RSI, yield, and DCA signal for an ETF."""
-    from scoring import piecewise_linear
+    """Fetch price, trend, dividend profile, 1Y backtest & 5-tier DCA score for an ETF."""
+    from scoring import score_etf_metrics
 
     try:
         tk = yf.Ticker(ticker)
@@ -789,6 +950,7 @@ def _fetch_single_etf(
         if hist_full is None or hist_full.empty or len(hist_full) < 30:
             return None
         _export_chart_json(ticker, hist_full, charts_dir)
+        hist_3y = hist_full.tail(756)
         hist = hist_full.tail(252)
 
         closes = hist["Close"].dropna()
@@ -799,7 +961,14 @@ def _fetch_single_etf(
 
         day_change_pct = round(((price - prev_price) / prev_price) * 100.0, 2) if prev_price else 0.0
         high_52w = _safe_float(closes.max()) or price
+        low_52w = _safe_float(closes.min()) or price
         drawdown_52w = round((price - high_52w) / high_52w, 4)
+
+        ma50_gap = 0.0
+        if len(closes) >= 50:
+            ma50 = float(closes.tail(50).mean())
+            if ma50 > 0:
+                ma50_gap = round((price - ma50) / ma50, 4)
 
         ma200_gap = 0.0
         if len(closes) >= 200:
@@ -807,37 +976,44 @@ def _fetch_single_etf(
             if ma200 > 0:
                 ma200_gap = round((price - ma200) / ma200, 4)
 
+        ret_1m = None
+        if len(closes) >= 22:
+            p1m = _safe_float(closes.iloc[-22])
+            if p1m and p1m > 0:
+                ret_1m = round((price - p1m) / p1m, 4)
+
+        ret_1y = None
+        if len(closes) >= 200:
+            p1y = _safe_float(closes.iloc[0])
+            if p1y and p1y > 0:
+                ret_1y = round((price - p1y) / p1y, 4)
+
         rsi_14 = _compute_rsi(closes, 14) or 50.0
+        annual_div_ps, div_yield, div_pay_months, last_ex_div = _extract_dividend_profile(tk, price)
 
-        # Trailing 12M dividend yield from actual dividend payouts
-        div_yield = 0.0
-        try:
-            divs = tk.dividends
-            if divs is not None and not divs.empty:
-                cutoff = pd.Timestamp.now(tz=divs.index.tz) - pd.Timedelta(days=366)
-                ttm_div = float(divs[divs.index >= cutoff].sum())
-                if ttm_div > 0:
-                    div_yield = round((ttm_div / price) * 100.0, 2)
-        except Exception:
-            pass
+        yield_5y_median = None
+        if category == "dividend":
+            band = _compute_yield_5y_band(hist_full, tk.dividends)
+            yield_5y_median = band.get("yield_5y_median")
 
-        # ETF DCA score (0~100): Pullback (40) + Fear (30) + RSI/MA200 cooling (30)
-        dd_score = piecewise_linear(
-            min(0.0, drawdown_52w), [(-0.25, 40.0), (-0.15, 30.0), (-0.08, 20.0), (-0.02, 8.0), (0.0, 4.0)]
+        scored = score_etf_metrics(
+            ticker=ticker,
+            label=label,
+            category=category,
+            price=price,
+            drawdown_52w=drawdown_52w,
+            ma50_gap=ma50_gap,
+            ma200_gap=ma200_gap,
+            rsi_14=rsi_14,
+            fear_100=fear_100,
+            dividend_yield_pct=div_yield,
+            expense_ratio_pct=expense_ratio_pct,
+            return_1m=ret_1m,
+            return_1y=ret_1y,
+            yield_5y_median=yield_5y_median,
         )
-        fear_score = 30.0 * (fear_100 / 100.0)
-        rsi_score = piecewise_linear(rsi_14, [(28.0, 18.0), (45.0, 11.0), (55.0, 8.0), (72.0, 0.0)])
-        ma_score = piecewise_linear(ma200_gap, [(-0.10, 12.0), (0.0, 7.0), (0.15, 0.0)])
-        total = round(dd_score + fear_score + rsi_score + ma_score, 1)
 
-        if total >= 78:
-            mult, sig, emoji = 2.0, "강력 매수 추천", "🔥"
-        elif total >= 62:
-            mult, sig, emoji = 1.5, "매수 추천", "🟢"
-        elif total >= 40:
-            mult, sig, emoji = 1.0, "보통", "⚪"
-        else:
-            mult, sig, emoji = 0.5, "관망", "🟡"
+        bt_1y = _compute_1y_dca_backtest(hist_3y["Close"].dropna())
 
         step = max(1, len(closes) // 25)
         sampled = list(closes.iloc[::step])
@@ -848,18 +1024,33 @@ def _fetch_single_etf(
         return {
             "ticker": ticker,
             "label": label,
+            "category": category,
+            "asset_role": asset_role,
+            "expense_ratio_pct": expense_ratio_pct,
             "price": round(price, 2),
             "day_change_pct": day_change_pct,
             "high_52w": round(high_52w, 2),
-            "low_52w": round(_safe_float(closes.min()) or price, 2),
+            "low_52w": round(low_52w, 2),
             "drawdown_52w": drawdown_52w,
+            "ma50_gap": ma50_gap,
             "ma200_gap": ma200_gap,
+            "return_1m_pct": round(ret_1m * 100.0, 2) if ret_1m is not None else None,
+            "return_1y_pct": round(ret_1y * 100.0, 2) if ret_1y is not None else None,
             "rsi_14": round(rsi_14, 1),
             "dividend_yield_pct": div_yield,
-            "dca_score": total,
-            "multiplier": mult,
-            "signal": sig,
-            "signal_emoji": emoji,
+            "annual_dividend_per_share": annual_div_ps,
+            "dividend_pay_months": div_pay_months,
+            "ex_dividend_date": last_ex_div,
+            "yield_5y_median": yield_5y_median,
+            "dca_score": scored["dca_score"],
+            "multiplier": scored["multiplier"],
+            "signal": scored["signal"],
+            "signal_emoji": scored["signal_emoji"],
+            "breakdown": scored["breakdown"],
+            "summary_reasons": scored["summary_reasons"],
+            "bull_points": scored["bull_points"],
+            "bear_points": scored["bear_points"],
+            "backtest_1y": bt_1y,
             "sparkline_1y": sparkline,
         }
     except Exception:
@@ -869,7 +1060,170 @@ def _fetch_single_etf(
 def fetch_etf_summaries(
     macro: MarketMacro, charts_dir: Optional[Path] = None
 ) -> List[Dict]:
-    """Fetch live summaries for core DCA ETFs (QQQ, QQQM, VOO, SCHD, SOXX)."""
+    """Fetch live summaries for 18 representative US ETFs across 4 categories."""
+    from scoring import score_market_fear
+
+    fear_raw, _ = score_market_fear(macro)
+    fear_100 = round((fear_raw / 20.0) * 100.0, 1)
+
+    results: Dict[str, Dict] = {}
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = {
+            pool.submit(_fetch_single_etf, tk, lbl, cat, exp, role, fear_100, charts_dir): tk
+            for tk, lbl, cat, exp, role in CORE_ETFS
+        }
+        for fut in as_completed(futures):
+            res = fut.result()
+            if res is not None:
+                results[res["ticker"]] = res
+
+    return [results[tk] for tk, _, _, _, _ in CORE_ETFS if tk in results]
+
+
+# ---------------------------------------------------------------------------
+# Korean Stocks & Domestic-Listed ETFs (KRX / KRW Native)
+# ---------------------------------------------------------------------------
+
+# (yahoo_symbol, krx_code, Korean name, kind, asset_role, description)
+KOREAN_ASSETS = [
+    ("000660.KS", "000660", "SK하이닉스", "stock", "growth", "국내 AI 메모리 반도체 대표주"),
+    ("005930.KS", "005930", "삼성전자", "stock", "growth", "국내 시총 1위 반도체 · 전자"),
+    ("0167A0.KS", "0167A0", "SOL AI반도체TOP2플러스", "etf", "growth", "삼성전자 · SK하이닉스 TOP2 집중 ETF"),
+    ("133690.KS", "133690", "TIGER 미국나스닥100", "etf", "growth", "국내 상장 미국 나스닥 100 ETF"),
+    ("0051G0.KS", "0051G0", "SOL 미국원자력SMR", "etf", "growth", "미국 원자력 · SMR 테마 ETF"),
+]
+
+
+def _fetch_naver_krx_basic(code: str) -> Optional[Tuple[float, float]]:
+    """Fetch freshest KRW price & day_change_pct from Naver Finance mobile API."""
+    url = f"https://m.stock.naver.com/api/stock/{code}/basic"
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        raw_px = str(data.get("closePrice") or "").replace(",", "").strip()
+        raw_pct = str(data.get("fluctuationsRatio") or "0").replace(",", "").strip()
+        px = _safe_float(raw_px)
+        pct = _safe_float(raw_pct)
+        if px and px > 0:
+            return round(px, 0), round(pct or 0.0, 2)
+    except Exception:
+        pass
+    return None
+
+
+def _fetch_single_korean_asset(
+    yf_sym: str,
+    code: str,
+    name: str,
+    kind: str,
+    asset_role: str,
+    desc: str,
+    fear_100: float,
+    charts_dir: Optional[Path] = None,
+) -> Optional[Dict]:
+    """Fetch KRW OHLCV, daily change, trend, dividend yield & DCA signal for one KRX ticker."""
+    from scoring import score_etf_metrics
+
+    try:
+        tk = yf.Ticker(yf_sym)
+        hist_full = tk.history(period="max")
+        if hist_full is None or hist_full.empty:
+            return None
+        _export_chart_json(code, hist_full, charts_dir)
+        hist = hist_full.tail(252)
+
+        closes = hist["Close"].dropna()
+        if closes.empty:
+            return None
+        price_krw = _safe_float(closes.iloc[-1])
+        prev_krw = _safe_float(closes.iloc[-2]) if len(closes) >= 2 else price_krw
+        if not price_krw or price_krw <= 0:
+            return None
+
+        day_change_pct = round(((price_krw - prev_krw) / prev_krw) * 100.0, 2) if prev_krw else 0.0
+
+        # Prefer Naver Finance live/closing price when available (faster KRX close sync)
+        nv = _fetch_naver_krx_basic(code)
+        if nv:
+            price_krw, day_change_pct = nv
+
+        high_52w = max(_safe_float(closes.max()) or price_krw, price_krw)
+        low_52w = min(_safe_float(closes.min()) or price_krw, price_krw)
+        drawdown_52w = round((price_krw - high_52w) / high_52w, 4) if high_52w > 0 else 0.0
+
+        ma50_gap = 0.0
+        if len(closes) >= 50:
+            ma50 = float(closes.tail(50).mean())
+            if ma50 > 0:
+                ma50_gap = round((price_krw - ma50) / ma50, 4)
+
+        ma200_gap = 0.0
+        if len(closes) >= 200:
+            ma200 = float(closes.tail(200).mean())
+            if ma200 > 0:
+                ma200_gap = round((price_krw - ma200) / ma200, 4)
+
+        rsi_14 = _compute_rsi(closes, 14) or 50.0
+        ann_div_krw, div_yield, pay_months, last_ex = _extract_dividend_profile(tk, price_krw)
+
+        scored = score_etf_metrics(
+            ticker=code,
+            label=name,
+            category="sector" if kind == "etf" else "index",
+            price=price_krw,
+            drawdown_52w=drawdown_52w,
+            ma50_gap=ma50_gap,
+            ma200_gap=ma200_gap,
+            rsi_14=rsi_14,
+            fear_100=fear_100,
+            dividend_yield_pct=div_yield,
+        )
+
+        step = max(1, len(closes) // 25)
+        sampled = list(closes.iloc[::step])
+        if not sampled or round(float(sampled[-1])) != round(price_krw):
+            sampled.append(price_krw)
+        sparkline = [round(float(v), 0) for v in sampled[-26:]]
+
+        return {
+            "ticker": code,
+            "yf_symbol": yf_sym,
+            "name": name,
+            "label": desc,
+            "kind": kind,
+            "market": "KR",
+            "currency": "KRW",
+            "asset_role": asset_role,
+            "price_krw": round(price_krw, 0),
+            "day_change_pct": day_change_pct,
+            "high_52w_krw": round(high_52w, 0),
+            "low_52w_krw": round(low_52w, 0),
+            "drawdown_52w": drawdown_52w,
+            "ma50_gap": ma50_gap,
+            "ma200_gap": ma200_gap,
+            "rsi_14": round(rsi_14, 1),
+            "dividend_yield_pct": div_yield,
+            "annual_dividend_krw": round(ann_div_krw, 0),
+            "dividend_pay_months": pay_months,
+            "ex_dividend_date": last_ex,
+            "dca_score": scored["dca_score"],
+            "multiplier": scored["multiplier"],
+            "signal": scored["signal"],
+            "signal_emoji": scored["signal_emoji"],
+            "breakdown": scored["breakdown"],
+            "bull_points": scored["bull_points"],
+            "bear_points": scored["bear_points"],
+            "sparkline_1y": sparkline,
+        }
+    except Exception:
+        return None
+
+
+def fetch_korean_assets(
+    macro: MarketMacro, charts_dir: Optional[Path] = None
+) -> List[Dict]:
+    """Fetch live KRX prices, trends & signals for tracked Korean stocks & ETFs."""
     from scoring import score_market_fear
 
     fear_raw, _ = score_market_fear(macro)
@@ -878,14 +1232,14 @@ def fetch_etf_summaries(
     results: Dict[str, Dict] = {}
     with ThreadPoolExecutor(max_workers=5) as pool:
         futures = {
-            pool.submit(_fetch_single_etf, tk, lbl, fear_100, charts_dir): tk
-            for tk, lbl in CORE_ETFS
+            pool.submit(_fetch_single_korean_asset, yfs, code, nm, kd, role, desc, fear_100, charts_dir): code
+            for yfs, code, nm, kd, role, desc in KOREAN_ASSETS
         }
         for fut in as_completed(futures):
             res = fut.result()
             if res is not None:
                 results[res["ticker"]] = res
 
-    return [results[tk] for tk, _ in CORE_ETFS if tk in results]
+    return [results[code] for _, code, _, _, _, _ in KOREAN_ASSETS if code in results]
 
 

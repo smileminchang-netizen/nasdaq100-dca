@@ -54,12 +54,12 @@ function fmtKrwCompact(n) {
   return "₩" + v.toLocaleString("ko-KR");
 }
 
-function ratingInfo(mult) {
+function ratingInfo(mult, isEtf = false) {
   if (mult >= 2.0) return { label: "강력매수", color: C.up, hex: HEX.up };
   if (mult >= 1.5) return { label: "매수추천", color: C.upText, hex: HEX.upText };
   if (mult >= 1.0) return { label: "보통", color: C.muted, hex: HEX.muted };
   if (mult >= 0.5) return { label: "관망", color: C.amber, hex: HEX.amber };
-  return { label: "보류", color: C.down, hex: HEX.down };
+  return { label: isEtf ? "비추천" : "보류", color: C.down, hex: HEX.down };
 }
 
 async function loadDataWithCache() {
@@ -114,9 +114,10 @@ function addTickerRow(parent, item, fx, compact = false) {
   row.centerAlignContent();
   row.spacing = compact ? 3 : 5;
 
+  const isEtf = Boolean(item.category || item.label);
   const hasRating = typeof item.multiplier === "number";
   if (compact && hasRating) {
-    const rating = ratingInfo(item.multiplier);
+    const rating = ratingInfo(item.multiplier, isEtf);
     const dot = row.addText("●");
     dot.font = Font.systemFont(6);
     dot.textColor = rating.color;
@@ -129,7 +130,7 @@ function addTickerRow(parent, item, fx, compact = false) {
   tkText.minimumScaleFactor = 0.75;
 
   if (!compact && hasRating) {
-    const rating = ratingInfo(item.multiplier);
+    const rating = ratingInfo(item.multiplier, isEtf);
     const badge = row.addStack();
     badge.backgroundColor = new Color(rating.hex, 0.22);
     badge.cornerRadius = 3;
@@ -185,7 +186,7 @@ function buildWidget(data, isLive) {
   const fear100 = stocks.length ? Math.round(stocks[0].fear_100 || 50) : 50;
 
   const watched = CONFIG.WATCHLIST
-    .map((t) => stocks.find((s) => s.ticker === t))
+    .map((t) => etfs.find((e) => e.ticker === t) || stocks.find((s) => s.ticker === t))
     .filter(Boolean);
   const qqq = etfs.find((e) => e.ticker === "QQQ");
 

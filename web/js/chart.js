@@ -1,0 +1,953 @@
+/* TradingView Lightweight Charts + Drawing Tools + Finnhub Live Quotes */
+
+import {
+  state,
+  saveLocalState,
+  getFx,
+  fmtUsd,
+  fmtKrw,
+  fmtPricePair,
+  renderSvgSparkline,
+  showToast,
+} from "./state.js";
+
+let activeTvChart = null;
+let activeTvResizeObserver = null;
+const chartCache = {};
+let livePollTimer = null;
+
+export const tvPrefs = {
+  tf: "d",           // d (일) | w (주) | m (달)
+  range: "6M",       // 1M | 3M | 6M | 1Y | ALL
+  type: "candle",    // candle | line
+  ma1On: true,
+  ma2On: true,
+  ma3On: true,
+  expanded: false,
+  tool: "crosshair", // crosshair | hline | prange | drange | vline | box
+};
+
+export function destroyActiveChart() {
+  if (activeTvResizeObserver) {
+    try { activeTvResizeObserver.disconnect(); } catch (_) {}
+    activeTvResizeObserver = null;
+  }
+  if (activeTvChart) {
+    try { activeTvChart.remove(); } catch (_) {}
+    activeTvChart = null;
+  }
+}
+
+function computeSmaByTime(bars, period) {
+  const out = {};
+  const p = Math.max(2, Math.round(Number(period) || 20));
+  let sum = 0;
+  for (let i = 0; i < bars.length; i++) {
+    sum += bars[i].c;
+    if (i >= p) sum -= bars[i - p].c;
+    if (i >= p - 1) {
+      out[bars[i].t] = Math.round((sum / p) * 100) / 100;
+    }
+  }
+  return out;
+}
+
+export function tvChartShellHtml(subHint) {
+  const [p1, p2, p3] = state.maPeriods;
+  if (!["d", "w", "m"].includes(tvPrefs.tf)) tvPrefs.tf = "d";
+  return `
+    <div id="tvChartWrapper">
+      <div class="tv-hud">
+        <div>
+          <div class="tv-date" id="tvDateLabel">차트 로딩 중...</div>
+          <div class="tv-ohlc" id="tvOhlcLabel">-</div>
+        </div>
+        <div style="text-align:right;">
+          <span id="tvRangePctBadge" class="badge badge-10" style="font-size:11px;">-</span>
+          <div class="price-sub" id="tvLiveSub" style="margin-top:2px;">${subHint || "드래그로 일자 조회"}</div>
+        </div>
+      </div>
+
+      <div class="tv-ma-readout" id="tvMaReadout"></div>
+
+      <div class="tv-toolbar">
+        <div class="tv-btn-group" id="tvTfBtns">
+          <button class="tv-btn ${tvPrefs.tf === "d" ? "active" : ""}" data-tf="d" type="button">일</button>
+          <button class="tv-btn ${tvPrefs.tf === "w" ? "active" : ""}" data-tf="w" type="button">주</button>
+          <button class="tv-btn ${tvPrefs.tf === "m" ? "active" : ""}" data-tf="m" type="button">달</button>
+        </div>
+        <div class="tv-btn-group">
+          <button class="tv-btn ${tvPrefs.type === "candle" ? "active" : ""}" id="tvTypeCandle" type="button">캔들</button>
+          <button class="tv-btn ${tvPrefs.type === "line" ? "active" : ""}" id="tvTypeLine" type="button">라인</button>
+          <button class="tv-btn ${tvPrefs.expanded ? "active" : ""}" id="tvExpandBtn" type="button">${tvPrefs.expanded ? "축소" : "확대"}</button>
+        </div>
+      </div>
+
+      <div class="tv-toolbar">
+        <div class="tv-btn-group" id="tvRangeBtns">
+          <button class="tv-btn ${tvPrefs.range === "1M" ? "active" : ""}" data-range="1M" type="button">1M</button>
+          <button class="tv-btn ${tvPrefs.range === "3M" ? "active" : ""}" data-range="3M" type="button">3M</button>
+          <button class="tv-btn ${tvPrefs.range === "6M" ? "active" : ""}" data-range="6M" type="button">6M</button>
+          <button class="tv-btn ${tvPrefs.range === "1Y" ? "active" : ""}" data-range="1Y" type="button">1Y</button>
+          <button class="tv-btn ${tvPrefs.range === "ALL" ? "active" : ""}" data-range="ALL" type="button">전체</button>
+        </div>
+        <div class="tv-btn-group">
+          <button class="tv-ma-chip ${tvPrefs.ma1On ? "active-20" : ""}" id="tvToggleMa1" type="button">MA${p1}</button>
+          <button class="tv-ma-chip ${tvPrefs.ma2On ? "active-50" : ""}" id="tvToggleMa2" type="button">MA${p2}</button>
+          <button class="tv-ma-chip ${tvPrefs.ma3On ? "active-200" : ""}" id="tvToggleMa3" type="button">MA${p3}</button>
+          <button class="tv-ma-chip" id="tvEditMaBtn" type="button" title="이평선 기간 수정">편집</button>
+        </div>
+      </div>
+
+      <div id="tvMaEditor" class="tv-ma-editor">
+        <div>
+          <label style="color:#f7931a;">MA1</label>
+          <input id="tvMa1Input" type="number" min="2" max="400" value="${p1}" />
+        </div>
+        <div>
+          <label style="color:#6ea0ff;">MA2</label>
+          <input id="tvMa2Input" type="number" min="2" max="400" value="${p2}" />
+        </div>
+        <div>
+          <label style="color:#ce93d8;">MA3</label>
+          <input id="tvMa3Input" type="number" min="2" max="400" value="${p3}" />
+        </div>
+        <button id="tvApplyMaBtn" class="tv-confirm-btn" style="height:28px;" type="button">적용</button>
+      </div>
+
+      <div class="tv-draw-bar">
+        <div class="tv-draw-tools" id="tvDrawTools">
+          <button class="tv-tool-btn ${tvPrefs.tool === "crosshair" ? "active" : ""}" data-tool="crosshair" title="십자선 조회" type="button">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="9"/><line x1="12" y1="15" x2="12" y2="21"/><line x1="3" y1="12" x2="9" y2="12"/><line x1="15" y1="12" x2="21" y2="12"/></svg>
+          </button>
+          <button class="tv-tool-btn ${tvPrefs.tool === "hline" ? "active" : ""}" data-tool="hline" title="수평 가격선" type="button">
+            <svg viewBox="0 0 24 24"><line x1="3" y1="12" x2="9" y2="12"/><circle cx="12" cy="12" r="2.5"/><line x1="15" y1="12" x2="21" y2="12"/></svg>
+          </button>
+          <button class="tv-tool-btn ${tvPrefs.tool === "prange" ? "active" : ""}" data-tool="prange" title="가격 변동(% 측정)" type="button">
+            <svg viewBox="0 0 24 24"><line x1="4" y1="5" x2="16" y2="5"/><circle cx="18.5" cy="5" r="2"/><line x1="8" y1="19" x2="20" y2="19"/><circle cx="5.5" cy="19" r="2"/><line x1="12" y1="7" x2="12" y2="17"/><polyline points="9 10 12 7 15 10"/></svg>
+          </button>
+          <button class="tv-tool-btn ${tvPrefs.tool === "drange" ? "active" : ""}" data-tool="drange" title="기간 범위 측정" type="button">
+            <svg viewBox="0 0 24 24"><line x1="5" y1="4" x2="5" y2="16"/><circle cx="5" cy="18.5" r="2"/><line x1="19" y1="8" x2="19" y2="20"/><circle cx="19" cy="5.5" r="2"/><line x1="7" y1="12" x2="17" y2="12"/><polyline points="14 9 17 12 14 15"/></svg>
+          </button>
+          <button class="tv-tool-btn ${tvPrefs.tool === "vline" ? "active" : ""}" data-tool="vline" title="수직 기준선" type="button">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="9"/><circle cx="12" cy="12" r="2.5"/><line x1="12" y1="15" x2="12" y2="21"/></svg>
+          </button>
+          <button class="tv-tool-btn ${tvPrefs.tool === "box" ? "active" : ""}" data-tool="box" title="구간 상승·하락 박스 측정" type="button">
+            <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><circle cx="5" cy="5" r="2" fill="#131722"/><circle cx="19" cy="5" r="2" fill="#131722"/><circle cx="5" cy="19" r="2" fill="#131722"/><circle cx="19" cy="19" r="2" fill="#131722"/></svg>
+          </button>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span id="tvMaStatus" style="font-size:10px; color:var(--muted);"></span>
+          <button class="tv-tool-clear" id="tvClearDrawBtn" type="button">지우기</button>
+        </div>
+      </div>
+
+      <div id="tvMeasureBanner" class="tv-measure-banner">
+        <span id="tvMeasureText">차트를 터치·드래그해서 측정하세요</span>
+      </div>
+
+      <div class="tv-canvas-stage">
+        <div id="tvCanvas" class="tv-canvas ${tvPrefs.expanded ? "expanded" : ""}"></div>
+        <svg id="tvOverlaySvg" class="tv-overlay-svg"></svg>
+        <div id="tvDrawCapture" class="tv-draw-capture ${tvPrefs.tool !== "crosshair" ? "active" : ""}"></div>
+      </div>
+    </div>
+  `;
+}
+
+export async function fetchTickerChartData(ticker) {
+  if (chartCache[ticker]) return chartCache[ticker];
+  const res = await fetch(`./data/charts/${encodeURIComponent(ticker)}.json`);
+  if (!res.ok) throw new Error(`Chart HTTP ${res.status}`);
+  const data = await res.json();
+  chartCache[ticker] = {
+    d: data.d || data.bars || [],
+    w: data.w || [],
+    m: data.m || [],
+  };
+  return chartCache[ticker];
+}
+
+function sliceBarsForTfAndRange(bars, tf, range) {
+  if (range === "ALL") return bars;
+  if (tf === "d") {
+    const map = { "1M": 22, "3M": 65, "6M": 130, "1Y": 252 };
+    return bars.slice(-(map[range] || 130));
+  }
+  if (tf === "w") {
+    const map = { "1M": 8, "3M": 15, "6M": 26, "1Y": 52 };
+    return bars.slice(-(map[range] || 104));
+  }
+  if (tf === "m") {
+    const map = { "1M": 12, "3M": 24, "6M": 36, "1Y": 60 };
+    return bars.slice(-(map[range] || 120));
+  }
+  return bars;
+}
+
+export function applyLiveQuoteToPayload(ticker, live) {
+  if (!state.payload || !live) return;
+  const st = (state.payload.stocks || []).find((x) => x.ticker === ticker);
+  if (st) {
+    st.price = live.price;
+    st.day_change_pct = live.pct;
+  }
+  const etf = (state.payload.etfs || []).find((x) => x.ticker === ticker);
+  if (etf) {
+    etf.price = live.price;
+    etf.day_change_pct = live.pct;
+  }
+  if (ticker === "SCHD" && state.payload.schd) {
+    state.payload.schd.price = live.price;
+    if (state.payload.schd.annual_dividend_per_share > 0 && live.price > 0) {
+      state.payload.schd.dividend_yield_pct = Number(
+        ((state.payload.schd.annual_dividend_per_share / live.price) * 100).toFixed(2)
+      );
+    }
+  }
+}
+
+export async function fetchFinnhubLivePrice(ticker) {
+  if (!state.finnhubKey || !state.finnhubKey.trim()) return null;
+  try {
+    const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(ticker)}&token=${encodeURIComponent(state.finnhubKey.trim())}`;
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    const q = await res.json();
+    if (q && typeof q.c === "number" && q.c > 0) {
+      const item = { price: Number(q.c.toFixed(2)), pct: typeof q.dp === "number" ? Number(q.dp.toFixed(2)) : 0, ts: Date.now() };
+      state.liveQuotes[ticker] = item;
+      applyLiveQuoteToPayload(ticker, item);
+      return item;
+    }
+  } catch (_) {}
+  return null;
+}
+
+export async function refreshLiveQuotesBatch(onRender, silent = true) {
+  if (!state.finnhubKey || !state.finnhubKey.trim() || !state.payload) return 0;
+  const set = new Set(["QQQ", "QQQM", "VOO", "SCHD", "SOXX", "JEPI", "JEPQ", "TLT"]);
+  state.watchlist.forEach((t) => set.add(t));
+  Object.keys(state.holdings || {}).forEach((t) => set.add(t));
+  const list = Array.from(set).slice(0, 25);
+
+  let okCount = 0;
+  for (let i = 0; i < list.length; i += 5) {
+    const chunk = list.slice(i, i + 5);
+    const res = await Promise.all(chunk.map((tk) => fetchFinnhubLivePrice(tk)));
+    res.forEach((r) => {
+      if (r) okCount++;
+    });
+  }
+
+  if (okCount > 0) {
+    const nowStr = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    const lu = document.getElementById("lastUpdated");
+    if (lu) lu.innerHTML = `<span class="live-dot"></span>LIVE ${nowStr} · ₩${Math.round(getFx()).toLocaleString()}/$`;
+    if (onRender) onRender();
+    if (!silent) showToast(`실시간 시세 ${okCount}종목 업데이트 완료`);
+  }
+  return okCount;
+}
+
+export function restartLivePolling(onRender) {
+  if (livePollTimer) {
+    clearInterval(livePollTimer);
+    livePollTimer = null;
+  }
+  if (state.finnhubKey && state.finnhubKey.trim() && state.finnhubAuto) {
+    livePollTimer = setInterval(() => {
+      if (!document.hidden) refreshLiveQuotesBatch(onRender, true);
+    }, 60000);
+  }
+}
+
+export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = {}) {
+  const { onRender, onSyncSettings, isKrwNative = false } = callbacks;
+  destroyActiveChart();
+  const canvasEl = document.getElementById("tvCanvas");
+  const overlaySvg = document.getElementById("tvOverlaySvg");
+  const captureEl = document.getElementById("tvDrawCapture");
+  if (!canvasEl) return;
+
+  const fmtChartPx = (val) =>
+    isKrwNative
+      ? { primary: fmtKrw(val), secondary: `${Math.round(val).toLocaleString("ko-KR")}원` }
+      : fmtPricePair(val);
+  const fmtMaVal = (val) => (isKrwNative ? fmtKrw(val) : fmtUsd(val, 1));
+
+  let tfBundle = null;
+  try {
+    tfBundle = await fetchTickerChartData(ticker);
+  } catch (_) {
+    tfBundle = null;
+  }
+
+  if (!tfBundle || !tfBundle.d.length || typeof window.LightweightCharts === "undefined") {
+    canvasEl.style.height = "auto";
+    canvasEl.innerHTML = renderSvgSparkline(fallbackPoints || [], 320, 110);
+    const dl = document.getElementById("tvDateLabel");
+    if (dl) dl.textContent = "간편 추이 차트 (차트 데이터 대기)";
+    return;
+  }
+
+  if (!isKrwNative && state.finnhubKey && state.finnhubKey.trim()) {
+    fetchFinnhubLivePrice(ticker).then((live) => {
+      if (!live) return;
+      const subEl = document.getElementById("tvLiveSub");
+      const cls = live.pct >= 0 ? "text-green" : "text-red";
+      if (subEl) {
+        subEl.innerHTML = `<span class="live-pill">LIVE</span> <span class="${cls}" style="font-weight:700;">${fmtPricePair(live.price).primary} (${live.pct >= 0 ? "+" : ""}${live.pct.toFixed(2)}%)</span>`;
+      }
+      const hdrPx = document.getElementById("detailHeaderPrice");
+      if (hdrPx) hdrPx.textContent = fmtPricePair(live.price).primary;
+      if (onRender) onRender();
+    });
+  }
+
+  const fx = getFx();
+  let drawings = [];
+  let selectedId = null;
+  let pendingStart = null;
+  let activeGuidePt = null;
+  let redrawRef = null;
+
+  const setBanner = (msg, show = true) => {
+    const b = document.getElementById("tvMeasureBanner");
+    const t = document.getElementById("tvMeasureText");
+    if (!b || !t) return;
+    t.innerHTML = msg;
+    b.classList.toggle("show", show);
+  };
+
+  const syncCaptureLayer = () => {
+    if (captureEl) captureEl.classList.toggle("active", tvPrefs.tool !== "crosshair");
+  };
+
+  const formatDrawingBanner = (d) => {
+    if (!d) return "";
+    if (d.kind === "hline") {
+      return `수평선: <strong>${fmtPricePair(d.p1.price).primary}</strong> (${fmtPricePair(d.p1.price).secondary}) · 점을 드래그해 미세 조정`;
+    }
+    if (d.kind === "vline") {
+      return `수직선: <strong>${d.p1.time}</strong> (종가 ${fmtPricePair(d.p1.price).primary})`;
+    }
+    const p1 = d.p1.idx <= d.p2.idx ? d.p1 : d.p2;
+    const p2 = d.p1.idx <= d.p2.idx ? d.p2 : d.p1;
+    const diffUsd = p2.price - p1.price;
+    const pct = p1.price > 0 ? (diffUsd / p1.price) * 100 : 0;
+    const dayDiff = Math.round(Math.abs(new Date(p2.time) - new Date(p1.time)) / 86400000);
+    const barDiff = Math.abs((p2.idx ?? 0) - (p1.idx ?? 0));
+    const cls = pct >= 0 ? "text-green" : "text-red";
+    const diffPair = fmtPricePair(Math.abs(diffUsd));
+    const sign = diffUsd >= 0 ? "+" : "-";
+    return `${p1.time} → ${p2.time} (${barDiff}봉·${dayDiff}일): <strong class="${cls}">${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%</strong> (${sign}${diffPair.primary})`;
+  };
+
+  const renderChartView = () => {
+    destroyActiveChart();
+    canvasEl.innerHTML = "";
+    if (overlaySvg) overlaySvg.innerHTML = "";
+    pendingStart = null;
+    activeGuidePt = null;
+    syncCaptureLayer();
+
+    const rawBars = tfBundle[tvPrefs.tf] && tfBundle[tvPrefs.tf].length ? tfBundle[tvPrefs.tf] : tfBundle.d;
+    const [p1p, p2p, p3p] = state.maPeriods;
+    const ma1Map = computeSmaByTime(rawBars, p1p);
+    const ma2Map = computeSmaByTime(rawBars, p2p);
+    const ma3Map = computeSmaByTime(rawBars, p3p);
+
+    const sliced = sliceBarsForTfAndRange(rawBars, tvPrefs.tf, tvPrefs.range);
+    if (!sliced.length) return;
+
+    const barByTime = Object.fromEntries(sliced.map((b, i) => [b.t, { ...b, _idx: i }]));
+    const first = sliced[0];
+    const last = sliced[sliced.length - 1];
+    const rangePct = first.c > 0 ? ((last.c - first.c) / first.c) * 100 : 0;
+    const rangeDiffUsd = last.c - first.c;
+    const tfNameMap = { d: "일", w: "주", m: "달" };
+
+    const m1Btn = document.getElementById("tvToggleMa1");
+    const m2Btn = document.getElementById("tvToggleMa2");
+    const m3Btn = document.getElementById("tvToggleMa3");
+    if (m1Btn) m1Btn.textContent = `MA${p1p}`;
+    if (m2Btn) m2Btn.textContent = `MA${p2p}`;
+    if (m3Btn) m3Btn.textContent = `MA${p3p}`;
+
+    const updateHudForBar = (b, isDefault = false) => {
+      const dateEl = document.getElementById("tvDateLabel");
+      const ohlcEl = document.getElementById("tvOhlcLabel");
+      const maEl = document.getElementById("tvMaReadout");
+      if (!dateEl || !ohlcEl || !maEl) return;
+
+      const dayChgCls = b.p >= 0 ? "text-green" : "text-red";
+      const dayChgStr = `${b.p >= 0 ? "+" : ""}${b.p.toFixed(2)}%`;
+      const periodLabel = tvPrefs.tf === "m" ? b.t.slice(0, 7) : b.t;
+      dateEl.innerHTML = `${periodLabel} [${tfNameMap[tvPrefs.tf]}] ${isDefault ? "최근" : ""} · <span class="${dayChgCls}">${dayChgStr}</span>`;
+      const cPair = fmtChartPx(b.c);
+      const ohlcSub = isKrwNative
+        ? `시${Math.round(b.o).toLocaleString()} 고${Math.round(b.h).toLocaleString()} 저${Math.round(b.l).toLocaleString()}`
+        : `시${b.o} 고${b.h} 저${b.l}`;
+      ohlcEl.innerHTML =
+        `종가 <strong>${cPair.primary}</strong>${isKrwNative ? "" : ` (${cPair.secondary})`} · ` +
+        `<span class="muted">${ohlcSub}</span>`;
+
+      const maParts = [];
+      if (tvPrefs.ma1On && ma1Map[b.t]) maParts.push(`<span style="color:#f7931a;">MA${p1p} ${fmtMaVal(ma1Map[b.t])}</span>`);
+      if (tvPrefs.ma2On && ma2Map[b.t]) maParts.push(`<span style="color:#6ea0ff;">MA${p2p} ${fmtMaVal(ma2Map[b.t])}</span>`);
+      if (tvPrefs.ma3On && ma3Map[b.t]) maParts.push(`<span style="color:#ce93d8;">MA${p3p} ${fmtMaVal(ma3Map[b.t])}</span>`);
+      if (b.v) maParts.push(`<span class="muted">Vol ${(b.v / 1e6).toFixed(2)}M</span>`);
+      maEl.innerHTML = maParts.join("");
+    };
+
+    const pctBadge = document.getElementById("tvRangePctBadge");
+    if (pctBadge) {
+      const sign = rangePct >= 0 ? "+" : "";
+      const diffTxt = isKrwNative
+        ? `${rangeDiffUsd >= 0 ? "+" : "-"}${fmtKrw(Math.abs(rangeDiffUsd))}`
+        : state.currency === "KRW"
+        ? `${rangeDiffUsd >= 0 ? "+" : "-"}${fmtKrw(Math.abs(rangeDiffUsd * fx))}`
+        : `${rangeDiffUsd >= 0 ? "+" : "-"}${fmtUsd(Math.abs(rangeDiffUsd), 2)}`;
+      const rangeLbl = tvPrefs.range === "ALL" ? "전체" : tvPrefs.range;
+      pctBadge.textContent = `${rangeLbl} ${sign}${rangePct.toFixed(1)}% (${diffTxt})`;
+      pctBadge.className = `badge ${rangePct >= 0 ? "badge-15" : "badge-00"}`;
+    }
+
+    const maStatusEl = document.getElementById("tvMaStatus");
+    if (maStatusEl) {
+      const v1 = ma1Map[last.t], v2 = ma2Map[last.t], v3 = ma3Map[last.t];
+      if (v1 && v2 && v3) {
+        if (last.c > v1 && v1 > v2 && v2 > v3) maStatusEl.innerHTML = `<span class="text-green">정배열</span>`;
+        else if (last.c >= v3) maStatusEl.innerHTML = `<span class="text-accent">MA${p3p} 위</span>`;
+        else maStatusEl.innerHTML = `<span class="text-amber">MA${p3p} 아래</span>`;
+      } else {
+        maStatusEl.textContent = `${sliced.length}봉`;
+      }
+    }
+
+    updateHudForBar(last, true);
+
+    const chartH = tvPrefs.expanded ? 375 : 255;
+    canvasEl.classList.toggle("expanded", tvPrefs.expanded);
+    const chartW = Math.max(260, canvasEl.clientWidth || window.innerWidth - 60);
+
+    const chart = window.LightweightCharts.createChart(canvasEl, {
+      width: chartW,
+      height: chartH,
+      layout: { background: { type: "solid", color: "#131722" }, textColor: "#787b86", fontSize: 10 },
+      grid: {
+        vertLines: { color: "rgba(42, 46, 57, 0.5)" },
+        horzLines: { color: "rgba(42, 46, 57, 0.5)" },
+      },
+      rightPriceScale: { borderColor: "#2a2e39", scaleMargins: { top: 0.08, bottom: 0.22 } },
+      timeScale: { borderColor: "#2a2e39", timeVisible: false },
+      crosshair: { mode: window.LightweightCharts.CrosshairMode.Normal },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+      handleScale: { pinch: true, mouseWheel: true, axisPressedMouseMove: true },
+    });
+    activeTvChart = chart;
+
+    let mainSeries = null;
+    if (tvPrefs.type === "candle") {
+      mainSeries = chart.addCandlestickSeries({
+        upColor: "#089981",
+        downColor: "#f23645",
+        borderVisible: false,
+        wickUpColor: "#089981",
+        wickDownColor: "#f23645",
+      });
+      mainSeries.setData(sliced.map((b) => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })));
+    } else {
+      const isUp = rangePct >= 0;
+      mainSeries = chart.addAreaSeries({
+        lineColor: isUp ? "#089981" : "#f23645",
+        topColor: isUp ? "rgba(8,153,129,0.28)" : "rgba(242,54,69,0.28)",
+        bottomColor: "rgba(19,23,34,0.0)",
+        lineWidth: 2,
+      });
+      mainSeries.setData(sliced.map((b) => ({ time: b.t, value: b.c })));
+    }
+
+    const volSeries = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "" });
+    volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+    volSeries.setData(
+      sliced.map((b) => ({
+        time: b.t,
+        value: b.v,
+        color: b.c >= b.o ? "rgba(8,153,129,0.32)" : "rgba(242,54,69,0.32)",
+      }))
+    );
+
+    const addMaSeries = (maMap, color, enabled) => {
+      if (!enabled) return;
+      const pts = sliced.filter((b) => maMap[b.t] !== undefined).map((b) => ({ time: b.t, value: maMap[b.t] }));
+      if (!pts.length) return;
+      const line = chart.addLineSeries({
+        color,
+        lineWidth: 1.5,
+        priceLineVisible: false,
+        lastValueVisible: false,
+        crosshairMarkerVisible: false,
+      });
+      line.setData(pts);
+    };
+    addMaSeries(ma1Map, "#f7931a", tvPrefs.ma1On);
+    addMaSeries(ma2Map, "#2962ff", tvPrefs.ma2On);
+    addMaSeries(ma3Map, "#ab47bc", tvPrefs.ma3On);
+
+    chart.timeScale().fitContent();
+
+    const toXY = (pt) => ({
+      x: chart.timeScale().timeToCoordinate(pt.time),
+      y: mainSeries.priceToCoordinate(pt.price),
+    });
+
+    const resolveChartPoint = (clientX, clientY, useMagnet = true) => {
+      const rect = canvasEl.getBoundingClientRect();
+      const lx = Math.max(2, Math.min(rect.width - 56, clientX - rect.left));
+      const ly = Math.max(4, Math.min(rect.height - 26, clientY - rect.top));
+      const logical = chart.timeScale().coordinateToLogical(lx);
+      const rawIdx = logical !== null && logical !== undefined ? Math.round(logical) : sliced.length - 1;
+      const idx = Math.max(0, Math.min(sliced.length - 1, rawIdx));
+      const bar = sliced[idx];
+      let price = mainSeries.coordinateToPrice(ly);
+      if (price === null || price === undefined || !isFinite(price)) price = bar.c;
+
+      if (useMagnet && bar) {
+        const candidates = [bar.h, bar.l, bar.c, bar.o];
+        let bestP = price;
+        let bestDist = 11;
+        candidates.forEach((cp) => {
+          const cy = mainSeries.priceToCoordinate(cp);
+          if (cy !== null && Math.abs(cy - ly) < bestDist) {
+            bestDist = Math.abs(cy - ly);
+            bestP = cp;
+          }
+        });
+        price = bestP;
+      }
+
+      return { time: bar.t, price: Number(price.toFixed(2)), idx, bar };
+    };
+
+    const redrawOverlay = () => {
+      if (!overlaySvg || !activeTvChart || !mainSeries) return;
+      const w = canvasEl.clientWidth || chartW;
+      const h = canvasEl.clientHeight || chartH;
+      const plotW = Math.max(180, w - 54);
+      const plotH = Math.max(120, h - 24);
+      const els = [];
+
+      if (activeGuidePt) {
+        const g = toXY(activeGuidePt);
+        if (g.x !== null && g.y !== null) {
+          els.push(`<line x1="${g.x}" y1="0" x2="${g.x}" y2="${plotH}" stroke="rgba(240,243,250,0.35)" stroke-width="1" stroke-dasharray="3 3"/>`);
+          els.push(`<line x1="0" y1="${g.y}" x2="${plotW}" y2="${g.y}" stroke="rgba(240,243,250,0.35)" stroke-width="1" stroke-dasharray="3 3"/>`);
+        }
+      }
+
+      const drawHandle = (x, y, highlight) => {
+        els.push(`<circle cx="${x}" cy="${y}" r="${highlight ? 5.5 : 4.5}" fill="#131722" stroke="${highlight ? "#ffffff" : "#2962ff"}" stroke-width="2"/>`);
+      };
+
+      drawings.forEach((d) => {
+        const isSel = d.id === selectedId || tvPrefs.tool !== "crosshair";
+        if (d.kind === "hline") {
+          const y = mainSeries.priceToCoordinate(d.p1.price);
+          if (y === null || y < 0 || y > plotH) return;
+          els.push(`<line x1="0" y1="${y}" x2="${plotW}" y2="${y}" stroke="#2962ff" stroke-width="1.6"/>`);
+          els.push(`<rect x="${plotW + 1}" y="${y - 9}" width="52" height="18" rx="2" fill="#2962ff"/>`);
+          els.push(`<text x="${plotW + 27}" y="${y + 3}" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">${d.p1.price.toFixed(1)}</text>`);
+          if (isSel) {
+            const hx = chart.timeScale().timeToCoordinate(d.p1.time) ?? plotW * 0.5;
+            drawHandle(Math.max(14, Math.min(plotW - 14, hx)), y, d.id === selectedId);
+          }
+          return;
+        }
+        if (d.kind === "vline") {
+          const x = chart.timeScale().timeToCoordinate(d.p1.time);
+          if (x === null || x < 0 || x > plotW) return;
+          els.push(`<line x1="${x}" y1="0" x2="${x}" y2="${plotH}" stroke="#2962ff" stroke-width="1.5" stroke-dasharray="4 3"/>`);
+          const lx = Math.max(2, Math.min(plotW - 68, x - 34));
+          els.push(`<rect x="${lx}" y="4" width="68" height="17" rx="3" fill="#2962ff"/>`);
+          els.push(`<text x="${lx + 34}" y="15.5" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">${d.p1.time}</text>`);
+          if (isSel) {
+            const hy = mainSeries.priceToCoordinate(d.p1.price) ?? plotH * 0.5;
+            drawHandle(x, Math.max(26, Math.min(plotH - 14, hy)), d.id === selectedId);
+          }
+          return;
+        }
+
+        const a = toXY(d.p1);
+        const b = toXY(d.p2);
+        if (a.x === null || a.y === null || b.x === null || b.y === null) return;
+
+        const chronoStart = d.p1.idx <= d.p2.idx ? d.p1 : d.p2;
+        const chronoEnd = d.p1.idx <= d.p2.idx ? d.p2 : d.p1;
+        const diffUsd = chronoEnd.price - chronoStart.price;
+        const pct = chronoStart.price > 0 ? (diffUsd / chronoStart.price) * 100 : 0;
+        const isUp = pct >= 0;
+        const mainColor = d.kind === "drange" ? "#2962ff" : isUp ? "#089981" : "#f23645";
+        const fillCol =
+          d.kind === "drange"
+            ? "rgba(41,98,255,0.16)"
+            : isUp
+            ? "rgba(8,153,129,0.20)"
+            : "rgba(242,54,69,0.20)";
+
+        const rx = Math.min(a.x, b.x);
+        const ry = Math.min(a.y, b.y);
+        const rw = Math.max(2, Math.abs(b.x - a.x));
+        const rh = Math.max(2, Math.abs(b.y - a.y));
+        const cx = rx + rw / 2;
+        const cy = ry + rh / 2;
+        const barDiff = Math.abs((chronoEnd.idx ?? 0) - (chronoStart.idx ?? 0));
+        const dayDiff = Math.round(Math.abs(new Date(chronoEnd.time) - new Date(chronoStart.time)) / 86400000);
+
+        if (d.kind === "drange") {
+          els.push(`<rect x="${rx}" y="0" width="${rw}" height="${plotH}" fill="${fillCol}" stroke="#2962ff" stroke-width="1"/>`);
+          els.push(`<line x1="${rx}" y1="${cy}" x2="${rx + rw}" y2="${cy}" stroke="#2962ff" stroke-width="1.6"/>`);
+        } else {
+          els.push(`<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fillCol}" stroke="${mainColor}" stroke-width="1.2"/>`);
+          els.push(`<line x1="${cx}" y1="${a.y}" x2="${cx}" y2="${b.y}" stroke="${mainColor}" stroke-width="1.5"/>`);
+          if (d.kind === "box") {
+            els.push(`<line x1="${a.x}" y1="${cy}" x2="${b.x}" y2="${cy}" stroke="${mainColor}" stroke-width="1" stroke-dasharray="3 2"/>`);
+          }
+        }
+
+        if (isSel) {
+          drawHandle(a.x, a.y, d.id === selectedId);
+          drawHandle(b.x, b.y, d.id === selectedId);
+        }
+
+        const sign = pct >= 0 ? "+" : "";
+        const line1 = `${sign}${pct.toFixed(2)}% (${diffUsd >= 0 ? "+" : ""}${fmtUsd(diffUsd, 1)})`;
+        const line2 = `${barDiff}봉 · ${dayDiff}일`;
+        const boxW = Math.min(plotW - 10, Math.max(122, line1.length * 6.4));
+        const boxH = 31;
+        const lx = Math.max(4, Math.min(plotW - boxW - 4, cx - boxW / 2));
+        const ly = ry > boxH + 6 ? ry - boxH - 5 : Math.min(plotH - boxH - 4, ry + rh + 5);
+
+        els.push(`<rect x="${lx}" y="${ly}" width="${boxW}" height="${boxH}" rx="4" fill="${mainColor}" opacity="0.95"/>`);
+        els.push(`<text x="${lx + boxW / 2}" y="${ly + 13}" text-anchor="middle" fill="#ffffff" font-size="10" font-weight="800">${line1}</text>`);
+        els.push(`<text x="${lx + boxW / 2}" y="${ly + 25}" text-anchor="middle" fill="rgba(255,255,255,0.88)" font-size="9" font-weight="600">${line2}</text>`);
+      });
+
+      if (pendingStart) {
+        const p = toXY(pendingStart);
+        if (p.x !== null && p.y !== null) {
+          els.push(`<circle cx="${p.x}" cy="${p.y}" r="6" fill="#2962ff" stroke="#ffffff" stroke-width="2"/>`);
+        }
+      }
+
+      overlaySvg.innerHTML = els.join("");
+    };
+    redrawRef = redrawOverlay;
+
+    chart.timeScale().subscribeVisibleLogicalRangeChange(redrawOverlay);
+
+    if (typeof ResizeObserver !== "undefined") {
+      activeTvResizeObserver = new ResizeObserver(() => {
+        if (activeTvChart && canvasEl.clientWidth > 50) {
+          activeTvChart.applyOptions({ width: canvasEl.clientWidth });
+          redrawOverlay();
+        }
+      });
+      activeTvResizeObserver.observe(canvasEl);
+    }
+
+    const timeKeyOf = (t) =>
+      typeof t === "string"
+        ? t
+        : `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}`;
+
+    chart.subscribeCrosshairMove((param) => {
+      if (tvPrefs.tool !== "crosshair") return;
+      if (!param || !param.time) {
+        updateHudForBar(last, true);
+        return;
+      }
+      const bar = barByTime[timeKeyOf(param.time)];
+      if (bar) updateHudForBar(bar, false);
+    });
+
+    if (captureEl) {
+      let interaction = null;
+      const findHitHandle = (clientX, clientY) => {
+        const rect = canvasEl.getBoundingClientRect();
+        const lx = clientX - rect.left;
+        const ly = clientY - rect.top;
+        const hitRadius = 22;
+        for (let i = drawings.length - 1; i >= 0; i--) {
+          const d = drawings[i];
+          if (d.kind === "hline") {
+            const y = mainSeries.priceToCoordinate(d.p1.price);
+            if (y !== null && Math.abs(ly - y) <= 18) return { drawing: d, handleKey: "p1" };
+          } else if (d.kind === "vline") {
+            const x = chart.timeScale().timeToCoordinate(d.p1.time);
+            if (x !== null && Math.abs(lx - x) <= 18) return { drawing: d, handleKey: "p1" };
+          } else {
+            const a = toXY(d.p1);
+            const b = toXY(d.p2);
+            if (b.x !== null && b.y !== null && Math.hypot(lx - b.x, ly - b.y) <= hitRadius) {
+              return { drawing: d, handleKey: "p2" };
+            }
+            if (a.x !== null && a.y !== null && Math.hypot(lx - a.x, ly - a.y) <= hitRadius) {
+              return { drawing: d, handleKey: "p1" };
+            }
+          }
+        }
+        return null;
+      };
+
+      const onDown = (clientX, clientY, ev) => {
+        if (tvPrefs.tool === "crosshair") return;
+        if (ev && ev.cancelable) ev.preventDefault();
+        if (!pendingStart) {
+          const hit = findHitHandle(clientX, clientY);
+          if (hit) {
+            selectedId = hit.drawing.id;
+            interaction = { mode: "handle", drawing: hit.drawing, handleKey: hit.handleKey, startClientX: clientX, startClientY: clientY, moved: false };
+            const pt = resolveChartPoint(clientX, clientY, hit.drawing.kind !== "hline");
+            activeGuidePt = pt;
+            updateHudForBar(pt.bar, false);
+            redrawOverlay();
+            return;
+          }
+        }
+        const pt = resolveChartPoint(clientX, clientY, tvPrefs.tool !== "hline");
+        updateHudForBar(pt.bar, false);
+        activeGuidePt = pt;
+        if (tvPrefs.tool === "hline" || tvPrefs.tool === "vline") {
+          const d = { id: "d_" + Date.now(), kind: tvPrefs.tool, p1: pt, p2: pt };
+          drawings.push(d);
+          selectedId = d.id;
+          interaction = { mode: "handle", drawing: d, handleKey: "p1", startClientX: clientX, startClientY: clientY, moved: false };
+          setBanner(formatDrawingBanner(d), true);
+          redrawOverlay();
+          return;
+        }
+        if (pendingStart) {
+          const d = { id: "d_" + Date.now(), kind: tvPrefs.tool, p1: pendingStart, p2: pt };
+          drawings.push(d);
+          selectedId = d.id;
+          pendingStart = null;
+          interaction = { mode: "handle", drawing: d, handleKey: "p2", startClientX: clientX, startClientY: clientY, moved: true };
+          setBanner(formatDrawingBanner(d), true);
+          redrawOverlay();
+          return;
+        }
+        interaction = { mode: "new", startPt: pt, drawing: null, startClientX: clientX, startClientY: clientY, moved: false };
+        pendingStart = pt;
+        setBanner(`시작점 <strong>${pt.time} (${fmtPricePair(pt.price).primary})</strong> → 드래그하거나 끝점을 탭하세요`, true);
+        redrawOverlay();
+      };
+
+      const onMove = (clientX, clientY, ev) => {
+        if (!interaction) return;
+        if (ev && ev.cancelable) ev.preventDefault();
+        const dist = Math.hypot(clientX - interaction.startClientX, clientY - interaction.startClientY);
+        const pt = resolveChartPoint(clientX, clientY, (interaction.drawing?.kind || tvPrefs.tool) !== "hline");
+        updateHudForBar(pt.bar, false);
+        activeGuidePt = pt;
+        if (interaction.mode === "handle") {
+          interaction.moved = true;
+          if (interaction.drawing.kind === "hline" || interaction.drawing.kind === "vline") {
+            interaction.drawing.p1 = pt;
+            interaction.drawing.p2 = pt;
+          } else {
+            interaction.drawing[interaction.handleKey] = pt;
+          }
+          setBanner(formatDrawingBanner(interaction.drawing), true);
+          redrawOverlay();
+          return;
+        }
+        if (dist > 8) {
+          interaction.moved = true;
+          if (!interaction.drawing) {
+            const d = { id: "d_" + Date.now(), kind: tvPrefs.tool, p1: interaction.startPt, p2: pt };
+            drawings.push(d);
+            selectedId = d.id;
+            interaction.drawing = d;
+            pendingStart = null;
+          } else {
+            interaction.drawing.p2 = pt;
+          }
+          setBanner(formatDrawingBanner(interaction.drawing), true);
+          redrawOverlay();
+        }
+      };
+
+      const onUp = () => {
+        if (!interaction) return;
+        activeGuidePt = null;
+        if (interaction.mode === "new" && !interaction.moved) {
+          redrawOverlay();
+        } else if (interaction.drawing) {
+          setBanner(formatDrawingBanner(interaction.drawing), true);
+          redrawOverlay();
+        }
+        interaction = null;
+      };
+
+      let touchActive = false;
+      captureEl.ontouchstart = (ev) => {
+        if (!ev.touches || ev.touches.length !== 1) return;
+        touchActive = true;
+        onDown(ev.touches[0].clientX, ev.touches[0].clientY, ev);
+      };
+      captureEl.ontouchmove = (ev) => {
+        if (!ev.touches || ev.touches.length !== 1) return;
+        onMove(ev.touches[0].clientX, ev.touches[0].clientY, ev);
+      };
+      captureEl.ontouchend = () => {
+        onUp();
+        setTimeout(() => { touchActive = false; }, 350);
+      };
+      captureEl.ontouchcancel = () => {
+        onUp();
+        touchActive = false;
+      };
+      captureEl.onmousedown = (ev) => {
+        if (touchActive || ev.button !== 0) return;
+        onDown(ev.clientX, ev.clientY, ev);
+      };
+      captureEl.onmousemove = (ev) => {
+        if (touchActive) return;
+        onMove(ev.clientX, ev.clientY, ev);
+      };
+      captureEl.onmouseup = () => {
+        if (touchActive) return;
+        onUp();
+      };
+      captureEl.onmouseleave = () => {
+        if (!touchActive && interaction) onUp();
+      };
+    }
+
+    redrawOverlay();
+  };
+
+  document.querySelectorAll("#tvTfBtns button").forEach((btn) => {
+    btn.onclick = () => {
+      tvPrefs.tf = btn.dataset.tf;
+      if (tvPrefs.tf === "w" || tvPrefs.tf === "m") tvPrefs.range = "ALL";
+      else if (tvPrefs.range === "ALL") tvPrefs.range = "6M";
+      document.querySelectorAll("#tvTfBtns button").forEach((b) => b.classList.toggle("active", b === btn));
+      document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b.dataset.range === tvPrefs.range));
+      drawings = [];
+      pendingStart = null;
+      setBanner("", false);
+      renderChartView();
+    };
+  });
+
+  document.querySelectorAll("#tvRangeBtns button").forEach((btn) => {
+    btn.onclick = () => {
+      tvPrefs.range = btn.dataset.range;
+      document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b === btn));
+      drawings = [];
+      pendingStart = null;
+      renderChartView();
+    };
+  });
+
+  const toolHints = {
+    crosshair: "",
+    hline: "수평선: 원하는 가격 위치를 터치·드래그하세요",
+    prange: "가격 범위: 시작→끝 드래그 (또는 2번 탭)",
+    drange: "기간 범위: 시작→끝 드래그 (또는 2번 탭)",
+    vline: "수직선: 원하는 날짜를 터치·드래그하세요",
+    box: "구간 측정 박스: 시작→끝 드래그 (또는 2번 탭)",
+  };
+  document.querySelectorAll("#tvDrawTools button").forEach((btn) => {
+    btn.onclick = () => {
+      tvPrefs.tool = btn.dataset.tool;
+      pendingStart = null;
+      activeGuidePt = null;
+      document.querySelectorAll("#tvDrawTools button").forEach((b) => b.classList.toggle("active", b === btn));
+      syncCaptureLayer();
+      const hint = toolHints[tvPrefs.tool];
+      setBanner(hint, !!hint);
+      if (redrawRef) redrawRef();
+    };
+  });
+
+  const clearBtn = document.getElementById("tvClearDrawBtn");
+  if (clearBtn) {
+    clearBtn.onclick = () => {
+      drawings = [];
+      selectedId = null;
+      pendingStart = null;
+      activeGuidePt = null;
+      setBanner("", false);
+      if (redrawRef) redrawRef();
+      showToast("차트 표시선을 모두 지웠습니다");
+    };
+  }
+
+  const btnCandle = document.getElementById("tvTypeCandle");
+  const btnLine = document.getElementById("tvTypeLine");
+  if (btnCandle && btnLine) {
+    btnCandle.onclick = () => {
+      tvPrefs.type = "candle";
+      btnCandle.classList.add("active");
+      btnLine.classList.remove("active");
+      renderChartView();
+    };
+    btnLine.onclick = () => {
+      tvPrefs.type = "line";
+      btnLine.classList.add("active");
+      btnCandle.classList.remove("active");
+      renderChartView();
+    };
+  }
+
+  const bindMaBtn = (id, key, activeCls) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.onclick = () => {
+      tvPrefs[key] = !tvPrefs[key];
+      el.classList.toggle(activeCls, tvPrefs[key]);
+      renderChartView();
+    };
+  };
+  bindMaBtn("tvToggleMa1", "ma1On", "active-20");
+  bindMaBtn("tvToggleMa2", "ma2On", "active-50");
+  bindMaBtn("tvToggleMa3", "ma3On", "active-200");
+
+  const editMaBtn = document.getElementById("tvEditMaBtn");
+  const maEditor = document.getElementById("tvMaEditor");
+  const applyMaBtn = document.getElementById("tvApplyMaBtn");
+  if (editMaBtn && maEditor && applyMaBtn) {
+    editMaBtn.onclick = () => {
+      maEditor.classList.toggle("show");
+      editMaBtn.classList.toggle("active-50", maEditor.classList.contains("show"));
+    };
+    applyMaBtn.onclick = () => {
+      const n1 = Math.max(2, Math.min(400, Math.round(Number(document.getElementById("tvMa1Input").value) || 20)));
+      const n2 = Math.max(2, Math.min(400, Math.round(Number(document.getElementById("tvMa2Input").value) || 50)));
+      const n3 = Math.max(2, Math.min(400, Math.round(Number(document.getElementById("tvMa3Input").value) || 200)));
+      state.maPeriods = [n1, n2, n3];
+      saveLocalState();
+      if (onSyncSettings) onSyncSettings();
+      maEditor.classList.remove("show");
+      editMaBtn.classList.remove("active-50");
+      renderChartView();
+      showToast(`이동평균선 MA${n1} · MA${n2} · MA${n3} 적용`);
+    };
+  }
+
+  const expandBtn = document.getElementById("tvExpandBtn");
+  if (expandBtn) {
+    expandBtn.onclick = () => {
+      tvPrefs.expanded = !tvPrefs.expanded;
+      expandBtn.classList.toggle("active", tvPrefs.expanded);
+      expandBtn.textContent = tvPrefs.expanded ? "축소" : "확대";
+      renderChartView();
+    };
+  }
+
+  requestAnimationFrame(() => renderChartView());
+}

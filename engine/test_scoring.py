@@ -1,13 +1,16 @@
 """Unit tests validating the 4 core scenarios and Cash Reserve allocator."""
 
 import unittest
+from datetime import date
 from scoring import (
     MarketMacro,
     ScoreWeights,
     StockMetrics,
     calculate_dca_allocation,
+    score_etf_metrics,
     score_universe,
 )
+from notify import build_briefing_message
 
 
 class TestNasdaq100Scoring(unittest.TestCase):
@@ -190,6 +193,114 @@ class TestNasdaq100Scoring(unittest.TestCase):
         self.assertEqual(plan2.total_buy_amount, 1500.0)
         self.assertEqual(plan2.reserve_delta, -500.0)
         self.assertEqual(plan2.ending_reserve, 0.0)
+
+    def test_etf_5_tier_buy_and_not_recommended_signals(self):
+        # Oversold QQQ in high fear -> Strong Buy (2.0x)
+        buy_res = score_etf_metrics(
+            ticker="QQQ",
+            label="나스닥 100 대표 ETF",
+            category="index",
+            price=420.0,
+            drawdown_52w=-0.22,
+            ma50_gap=-0.08,
+            ma200_gap=-0.09,
+            rsi_14=29.0,
+            fear_100=85.0,
+            dividend_yield_pct=0.55,
+            expense_ratio_pct=0.20,
+        )
+        self.assertEqual(buy_res["multiplier"], 2.0)
+        self.assertIn("강력 매수", buy_res["signal"])
+
+        # Overheated SMH at 52w high in extreme greed -> Not Recommended (0.0x)
+        avoid_res = score_etf_metrics(
+            ticker="SMH",
+            label="글로벌 반도체 집중 ETF",
+            category="sector",
+            price=310.0,
+            drawdown_52w=-0.005,
+            ma50_gap=0.12,
+            ma200_gap=0.18,
+            rsi_14=76.0,
+            fear_100=15.0,
+            dividend_yield_pct=0.4,
+            expense_ratio_pct=0.35,
+            return_1m=0.16,
+        )
+        self.assertEqual(avoid_res["multiplier"], 0.0)
+        self.assertIn("비추천", avoid_res["signal"])
+
+    def test_etf_dividend_yield_band_bonus(self):
+        # SCHD trading at higher yield than 5y median gets valuation bonus
+        cheap = score_etf_metrics(
+            ticker="SCHD",
+            label="미국 배당성장 100선",
+            category="dividend",
+            price=26.0,
+            drawdown_52w=-0.10,
+            ma50_gap=-0.03,
+            ma200_gap=-0.02,
+            rsi_14=42.0,
+            fear_100=60.0,
+            dividend_yield_pct=4.1,
+            expense_ratio_pct=0.06,
+            yield_5y_median=3.4,
+        )
+        self.assertGreater(cheap["breakdown"]["yield_adj_pts"], 0.0)
+        self.assertGreaterEqual(cheap["multiplier"], 1.5)
+
+    def test_smart_briefing_includes_etf_upgrades_earnings_and_exdiv(self):
+        payload = {
+            "macro": {"vxn": 25.0, "cnn_fear_greed": 35.0},
+            "schd": {
+                "price": 28.0,
+                "usd_krw": 1400.0,
+                "dividend_yield_pct": 3.85,
+                "valuation_zone": "역사적 저평가 (고배당 매력)",
+                "next_ex_div_est": "2026-03-25",
+            },
+            "etfs": [
+                {
+                    "ticker": "QQQM",
+                    "price": 200.0,
+                    "day_change_pct": -1.2,
+                    "dca_score": 71.0,
+                    "multiplier": 1.5,
+                    "signal": "매수 추천",
+                    "signal_emoji": "🟢",
+                    "signal_changed": True,
+                    "prev_signal": "보통",
+                    "score_delta": 6.5,
+                },
+                {
+                    "ticker": "SMH",
+                    "price": 300.0,
+                    "day_change_pct": 2.4,
+                    "dca_score": 22.0,
+                    "multiplier": 0.0,
+                    "signal": "비추천 (과열)",
+                    "signal_emoji": "🔴",
+                },
+            ],
+            "stocks": [
+                {
+                    "ticker": "NVDA",
+                    "price": 120.0,
+                    "day_change_pct": -4.5,
+                    "total_score": 82.0,
+                    "multiplier": 2.0,
+                    "signal": "강력 매수 추천",
+                    "signal_emoji": "🔥",
+                    "earnings_date": "2026-03-23",
+                }
+            ],
+        }
+        msg = build_briefing_message(payload, ["QQQM", "NVDA"], today=date(2026, 3, 21))
+        self.assertIn("ETF 매수 추천", msg)
+        self.assertIn("ETF 관망/비추천", msg)
+        self.assertIn("시그널 상향 전환", msg)
+        self.assertIn("실적 발표 임박", msg)
+        self.assertIn("SCHD 예상 배당락일 D-4", msg)
 
 
 if __name__ == "__main__":

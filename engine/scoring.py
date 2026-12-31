@@ -113,6 +113,9 @@ class StockMetrics:
     market_cap_b: Optional[float] = None        # Market cap in $ Billions
     target_mean_price: Optional[float] = None
     dividend_yield_pct: float = 0.0
+    annual_dividend_per_share: float = 0.0
+    dividend_pay_months: List[int] = field(default_factory=list)
+    ex_dividend_date: Optional[str] = None
     earnings_date: Optional[str] = None
     sparkline_1y: List[float] = field(default_factory=list)
     short_pct_float: Optional[float] = None
@@ -170,6 +173,9 @@ class ScoredStock:
     market_cap_b: Optional[float] = None
     target_upside_pct: Optional[float] = None
     dividend_yield_pct: float = 0.0
+    annual_dividend_per_share: float = 0.0
+    dividend_pay_months: List[int] = field(default_factory=list)
+    ex_dividend_date: Optional[str] = None
     earnings_date: Optional[str] = None
     sparkline_1y: List[float] = field(default_factory=list)
     raw_metrics: Dict[str, Optional[float]] = field(default_factory=dict)
@@ -181,6 +187,9 @@ class ScoredStock:
     bear_points: List[str] = field(default_factory=list)
     persona_verdicts: Dict[str, str] = field(default_factory=dict)
     backtest_1y: Dict[str, float] = field(default_factory=dict)
+    score_delta: Optional[float] = None
+    prev_signal: Optional[str] = None
+    signal_changed: bool = False
 
     def to_dict(self) -> Dict:
         return asdict(self)
@@ -686,6 +695,9 @@ def score_universe(
                 market_cap_b=round(s.market_cap_b, 1) if s.market_cap_b else None,
                 target_upside_pct=target_upside,
                 dividend_yield_pct=round(s.dividend_yield_pct, 2),
+                annual_dividend_per_share=round(s.annual_dividend_per_share, 4),
+                dividend_pay_months=s.dividend_pay_months,
+                ex_dividend_date=s.ex_dividend_date,
                 earnings_date=s.earnings_date,
                 sparkline_1y=s.sparkline_1y,
                 short_pct_float=s.short_pct_float,
@@ -802,3 +814,173 @@ def calculate_dca_allocation(
         ending_reserve=ending_reserve,
         orders=orders,
     )
+
+
+# ---------------------------------------------------------------------------
+# ETF 5-Tier DCA Scoring Engine (강력 매수 ~ 비추천·과열)
+# ---------------------------------------------------------------------------
+
+def score_etf_metrics(
+    ticker: str,
+    label: str,
+    category: str,
+    price: float,
+    drawdown_52w: float,
+    ma50_gap: float,
+    ma200_gap: float,
+    rsi_14: float,
+    fear_100: float,
+    dividend_yield_pct: float = 0.0,
+    expense_ratio_pct: Optional[float] = None,
+    return_1m: Optional[float] = None,
+    return_1y: Optional[float] = None,
+    yield_5y_median: Optional[float] = None,
+) -> Dict:
+    """Compute a 0~100 DCA score and 5-tier Buy/Not-Recommended signal for any ETF.
+
+    Breakdown (100 pts total):
+      - Pullback vs 52w High: up to 35 pts
+      - Market Fear Timing:   up to 25 pts
+      - RSI(14) Cooling:      up to 22 pts
+      - 200MA Trend Gap:      up to 18 pts
+      - Optional Dividend Valuation Bonus/Penalty for income ETFs: -6 ~ +8 pts
+    Special handling for ultra-short Treasury cash-parking ETFs (e.g. SGOV):
+      Evaluated on cash-parking utility & fear deployment readiness rather than drawdown.
+    """
+    bulls: List[str] = []
+    bears: List[str] = []
+    reasons: List[str] = []
+
+    is_cash_etf = ticker.upper() in {"SGOV", "BIL", "SHV"}
+    is_dividend_etf = category == "dividend"
+
+    if is_cash_etf:
+        pullback_pts = 18.0
+        fear_pts = round(25.0 * clamp((100.0 - fear_100) / 100.0, 0.0, 1.0), 2)
+        rsi_pts = 12.0
+        trend_pts = 10.0
+        yield_adj = piecewise_linear(dividend_yield_pct, [(2.0, 0.0), (4.0, 6.0), (5.5, 10.0)])
+        total = round(clamp(pullback_pts + fear_pts + rsi_pts + trend_pts + yield_adj, 0.0, 100.0), 1)
+
+        if dividend_yield_pct >= 3.5:
+            bulls.append(f"초단기 미국채 연 {dividend_yield_pct:.2f}% 월 이자 수익 (원금 변동 극소)")
+        if fear_100 <= 45:
+            bulls.append("주식 시장 탐욕·고점 구간 — 공포 총알(대기 현금) 파킹 용도로 적합")
+        else:
+            bears.append("주식 공포 할인 구간 — 현금 파킹보다 성장·배당 ETF 분할 투입 우선 검토")
+        bears.append("장기 자본차익 없음 (금리 인하 시 분배율 점진 하락)")
+    else:
+        dd = min(0.0, drawdown_52w)
+        pullback_pts = round(
+            piecewise_linear(
+                dd,
+                [(-0.26, 35.0), (-0.16, 26.0), (-0.09, 17.5), (-0.03, 7.5), (0.0, 2.0)],
+            ),
+            2,
+        )
+        fear_pts = round(25.0 * clamp(fear_100 / 100.0, 0.0, 1.0), 2)
+        rsi_pts = round(
+            piecewise_linear(
+                rsi_14,
+                [(26.0, 22.0), (38.0, 16.5), (50.0, 10.5), (62.0, 4.5), (72.0, 0.0)],
+            ),
+            2,
+        )
+        trend_pts = round(
+            piecewise_linear(
+                ma200_gap,
+                [(-0.12, 18.0), (-0.04, 13.5), (0.0, 9.5), (0.08, 4.0), (0.16, 0.0)],
+            ),
+            2,
+        )
+
+        yield_adj = 0.0
+        if is_dividend_etf and yield_5y_median and yield_5y_median > 0 and dividend_yield_pct > 0:
+            ratio = dividend_yield_pct / yield_5y_median
+            yield_adj = round(
+                piecewise_linear(ratio, [(0.82, -6.0), (0.95, -1.5), (1.0, 0.0), (1.12, 5.0), (1.25, 8.0)]),
+                2,
+            )
+
+        overheat_penalty = 0.0
+        if dd > -0.015 and rsi_14 >= 70.0 and ma200_gap >= 0.12:
+            overheat_penalty = -10.0
+        elif return_1m is not None and return_1m >= 0.12 and rsi_14 >= 68.0:
+            overheat_penalty = -6.0
+
+        total = round(
+            clamp(pullback_pts + fear_pts + rsi_pts + trend_pts + yield_adj + overheat_penalty, 0.0, 100.0),
+            1,
+        )
+
+        if dd <= -0.12:
+            bulls.append(f"52주 고점 대비 {dd * 100:.1f}% 조정 — 분할매수 가격 매력 구간")
+        elif dd > -0.02:
+            bears.append("52주 신고가 부근 — 단기 추격 매수 부담")
+
+        if rsi_14 <= 38:
+            bulls.append(f"RSI(14) {rsi_14:.1f} 과매도 진입 — 반등 기대 구간")
+        elif rsi_14 >= 68:
+            bears.append(f"RSI(14) {rsi_14:.1f} 단기 과열 — 추격 매수 비추천")
+
+        if ma200_gap <= -0.02:
+            bulls.append(f"200일 이동평균선 하회({ma200_gap * 100:+.1f}%) — 장기 저가 적립 기회")
+        elif ma200_gap >= 0.12:
+            bears.append(f"200일선 대비 {ma200_gap * 100:+.1f}% 과이격 — 되돌림 주의")
+
+        if is_dividend_etf and dividend_yield_pct > 0:
+            if yield_5y_median and dividend_yield_pct >= yield_5y_median * 1.05:
+                bulls.append(
+                    f"연 배당률 {dividend_yield_pct:.2f}% (5년 중앙값 {yield_5y_median:.2f}% 상회 · 저평가)"
+                )
+            elif dividend_yield_pct >= 3.0:
+                bulls.append(f"안정적 현금흐름 배당률 연 {dividend_yield_pct:.2f}%")
+
+        if expense_ratio_pct is not None:
+            if expense_ratio_pct <= 0.10:
+                bulls.append(f"초저보수 운용(연 {expense_ratio_pct:.2f}%) — 장기 복리 적립 유리")
+            elif expense_ratio_pct >= 0.35:
+                bears.append(f"상대적 높은 운용보수(연 {expense_ratio_pct:.2f}%)")
+
+        if fear_100 >= 65:
+            bulls.append("시장 공포 심리 확대 — 공포 총알 가산 매수 타이밍")
+        elif fear_100 <= 30:
+            bears.append("시장 탐욕 구간 — 분할매수 속도 조절 권장")
+
+    if not bulls:
+        bulls.append(f"{label} — 분산 투자 및 장기 적립에 적합한 대표 ETF")
+    if not bears:
+        bears.append("뚜렷한 기술적 과열 없음 (거시 변동성만 유의)")
+
+    if total >= 78.0:
+        mult, sig, emoji = 2.0, "강력 매수 추천", "🔥"
+        reasons.append("고점 대비 조정 + 공포/과매도 겹침 — 2.0x 적극 분할매수")
+    elif total >= 62.0:
+        mult, sig, emoji = 1.5, "매수 추천", "🟢"
+        reasons.append("가격·기술적 매력 확보 — 1.5x 비중 확대 매수 추천")
+    elif total >= 42.0:
+        mult, sig, emoji = 1.0, "보통", "⚪"
+        reasons.append("중립 구간 — 정해진 1.0x 정액 적립 유지")
+    elif total >= 28.0:
+        mult, sig, emoji = 0.5, "관망", "🟡"
+        reasons.append("단기 상승 부담 — 0.5x 축소 매수 후 공포 총알 적립")
+    else:
+        mult, sig, emoji = 0.0, "비추천 (과열)", "🔴"
+        reasons.append("신고가·RSI 과열 + 탐욕 구간 — 신규 추격 매수 비추천(대기)")
+
+    return {
+        "dca_score": total,
+        "multiplier": mult,
+        "signal": sig,
+        "signal_emoji": emoji,
+        "breakdown": {
+            "pullback_pts": pullback_pts,
+            "fear_pts": fear_pts,
+            "rsi_pts": rsi_pts,
+            "trend_pts": trend_pts,
+            "yield_adj_pts": round(yield_adj, 2),
+        },
+        "summary_reasons": reasons,
+        "bull_points": bulls[:3],
+        "bear_points": bears[:3],
+    }

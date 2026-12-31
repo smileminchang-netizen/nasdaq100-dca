@@ -1,11 +1,12 @@
-"""Morning Briefing Notifier (Telegram & Discord) inspired by daily_stock_analysis.
+"""Smart Morning Briefing Notifier (Telegram & Discord).
 
 Triggered automatically by GitHub Actions after daily scoring.
-Reads optional environment variables (GitHub Repository Secrets):
-  - TELEGRAM_BOT_TOKEN & TELEGRAM_CHAT_ID
-  - DISCORD_WEBHOOK_URL
-  - WATCHLIST_TICKERS (optional, comma-separated, e.g. "NVDA,MSFT,AAPL,GOOGL,AMZN,META,AVGO,COST")
-  - PWA_URL (optional link to your GitHub Pages app)
+Includes:
+  - Market macro (VXN, CNN Fear & Greed, USD/KRW)
+  - Representative ETF Buy / Not-Recommended (Overheated) highlights
+  - Signal upgrade alerts (when a stock or ETF moves up to 매수 추천 / 강력 매수)
+  - Watchlist status with day change & score delta
+  - Upcoming earnings D-3 / D-1 reminders & SCHD next Ex-Dividend reminder
 """
 
 from __future__ import annotations
@@ -13,60 +14,115 @@ from __future__ import annotations
 import json
 import os
 import urllib.request
+from datetime import date, datetime
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Optional
 
 
-def build_briefing_message(data: Dict, watchlist: List[str], pwa_url: str = "") -> str:
+def _days_until(iso_date: Optional[str], today: Optional[date] = None) -> Optional[int]:
+    if not iso_date:
+        return None
+    try:
+        target = datetime.strptime(iso_date[:10], "%Y-%m-%d").date()
+        ref = today or date.today()
+        return (target - ref).days
+    except Exception:
+        return None
+
+
+def build_briefing_message(
+    data: Dict, watchlist: List[str], pwa_url: str = "", today: Optional[date] = None
+) -> str:
     macro = data.get("macro", {})
     schd = data.get("schd", {})
     etfs = data.get("etfs", [])
     stocks = data.get("stocks", [])
     fx = float(schd.get("usd_krw") or 1350.0)
 
-    strong_buys = [s for s in stocks if s.get("multiplier", 0) >= 2.0]
-    buys = [s for s in stocks if 1.5 <= s.get("multiplier", 0) < 2.0]
-    watched = [s for s in stocks if s.get("ticker") in watchlist]
+    strong_buys = [s for s in stocks if (s.get("multiplier") or 0) >= 2.0]
+    buys = [s for s in stocks if 1.5 <= (s.get("multiplier") or 0) < 2.0]
+    etf_buys = [e for e in etfs if e.get("multiplier") is not None and e["multiplier"] >= 1.5]
+    etf_avoids = [e for e in etfs if e.get("multiplier") is not None and e["multiplier"] <= 0.5]
+
+    all_items_by_ticker: Dict[str, Dict] = {e["ticker"]: e for e in etfs if e.get("ticker")}
+    for s in stocks:
+        if s.get("ticker"):
+            all_items_by_ticker[s["ticker"]] = s
+
+    watched = [all_items_by_ticker[t] for t in watchlist if t in all_items_by_ticker]
     big_drops = [s for s in stocks if (s.get("day_change_pct") or 0) <= -4.0]
     big_drops.sort(key=lambda x: x.get("day_change_pct", 0))
 
+    # Signal upgrades (newly entered >= 1.5x compared to previous run)
+    upgrades: List[str] = []
+    for item in etfs + stocks:
+        if item.get("signal_changed") and (item.get("multiplier") or 0) >= 1.5:
+            prev_sig = item.get("prev_signal") or "이전"
+            upgrades.append(f"{item['ticker']}({prev_sig}→{item['signal']})")
+
+    # Earnings alerts within 3 days for watchlist
+    earnings_alerts: List[str] = []
+    for s in watched:
+        d = _days_until(s.get("earnings_date"), today=today)
+        if d is not None and 0 <= d <= 3:
+            d_label = "오늘" if d == 0 else f"D-{d}"
+            earnings_alerts.append(f"{s['ticker']}({d_label}, {s['earnings_date']})")
+
     lines: List[str] = []
-    lines.append("📊 [나스닥 100 · ETF · SCHD 아침 브리핑]")
+    lines.append("📊 [나스닥 100 · 대표 ETF · SCHD 아침 브리핑]")
     lines.append(
-        f"• 공포지수 VXN {macro.get('vxn', '-')} | Fear&Greed {macro.get('cnn_fear_greed', '-')} | "
+        f"• VXN {macro.get('vxn', '-')} | Fear&Greed {macro.get('cnn_fear_greed', '-')} | "
         f"환율 ₩{fx:,.0f}/$"
     )
 
-    if etfs:
-        etf_parts = [f"{e['ticker']} {e['signal_emoji']}{e['signal']}" for e in etfs[:4]]
-        lines.append("• ETF: " + " · ".join(etf_parts))
+    if etf_buys:
+        eb_str = ", ".join(f"{e['signal_emoji']}{e['ticker']}({e['dca_score']}점)" for e in etf_buys[:6])
+        lines.append(f"🟢 ETF 매수 추천: {eb_str}")
+    if etf_avoids:
+        ea_str = ", ".join(f"{e['signal_emoji']}{e['ticker']}({e['signal']})" for e in etf_avoids[:5])
+        lines.append(f"🚫 ETF 관망/비추천: {ea_str}")
+
+    if upgrades:
+        lines.append("🔔 시그널 상향 전환: " + ", ".join(upgrades[:6]))
 
     if strong_buys:
         sb_str = ", ".join(f"{s['ticker']}({s['total_score']}점)" for s in strong_buys[:5])
-        lines.append(f"🔥 강력 매수 추천: {sb_str}")
+        lines.append(f"🔥 개별주 강력 매수: {sb_str}")
     if buys:
         b_str = ", ".join(f"{s['ticker']}({s['total_score']}점)" for s in buys[:6])
-        lines.append(f"🟢 매수 추천 상위: {b_str}")
+        lines.append(f"🟢 개별주 매수 추천: {b_str}")
 
     if watched:
-        lines.append("\n⭐ 내 관심종목")
-        for s in watched[:8]:
-            krw = round(s["price"] * fx)
-            chg = s.get("day_change_pct", 0.0)
+        lines.append("\n⭐ 내 관심종목 · ETF")
+        for s in watched[:10]:
+            krw = round(float(s.get("price") or 0) * fx)
+            chg = float(s.get("day_change_pct") or 0.0)
+            score = s.get("total_score", s.get("dca_score", 0))
+            delta = s.get("score_delta")
+            delta_str = f" ({delta:+.1f})" if delta is not None and abs(delta) >= 0.5 else ""
             lines.append(
-                f"  {s['signal_emoji']} {s['ticker']} {s['signal']} ({s['total_score']}점) | "
+                f"  {s.get('signal_emoji', '')} {s['ticker']} {s.get('signal', '')} ({score}점{delta_str}) | "
                 f"₩{krw:,} ({chg:+.1f}%)"
             )
+
+    if earnings_alerts:
+        lines.append("\n📅 실적 발표 임박: " + ", ".join(earnings_alerts))
 
     if big_drops:
         drops_str = ", ".join(f"{s['ticker']}({s['day_change_pct']:+.1f}%)" for s in big_drops[:5])
         lines.append(f"\n⚠️ -4% 이상 급락 (눌림목 체크): {drops_str}")
 
     if schd:
+        zone = schd.get("valuation_zone", "")
+        zone_txt = f" · {zone}" if zone else ""
         lines.append(
-            f"\n💵 SCHD ₩{round(schd.get('price', 0)*fx):,} (${schd.get('price', 0):.2f}) | "
-            f"연 배당률 {schd.get('dividend_yield_pct', 0):.2f}%"
+            f"\n💵 SCHD ₩{round(float(schd.get('price') or 0)*fx):,} (${float(schd.get('price') or 0):.2f}) | "
+            f"연 배당률 {float(schd.get('dividend_yield_pct') or 0):.2f}%{zone_txt}"
         )
+        ex_est = schd.get("next_ex_div_est")
+        ex_days = _days_until(ex_est, today=today)
+        if ex_days is not None and 0 <= ex_days <= 7:
+            lines.append(f"📌 SCHD 예상 배당락일 D-{ex_days} ({ex_est}) — 배당 수령 시 전일까지 매수 필요")
 
     if pwa_url:
         lines.append(f"\n🔗 앱 열기: {pwa_url}")
@@ -100,7 +156,7 @@ def main() -> None:
         return
 
     data = json.loads(data_path.read_text(encoding="utf-8"))
-    wl_raw = os.environ.get("WATCHLIST_TICKERS", "NVDA,MSFT,AAPL,GOOGL,AMZN,META,AVGO,COST")
+    wl_raw = os.environ.get("WATCHLIST_TICKERS", "QQQM,SCHD,VOO,NVDA,MSFT,AAPL,GOOGL,AMZN")
     watchlist = [t.strip().upper() for t in wl_raw.split(",") if t.strip()]
     pwa_url = os.environ.get("PWA_URL", "").strip()
 
