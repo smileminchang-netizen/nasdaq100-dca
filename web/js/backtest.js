@@ -1,12 +1,16 @@
-/* Client-Side Multi-Year (3Y / 5Y / 10Y) QQQ + SCHD Smart DCA Portfolio Backtester */
+/* Client-Side Future Asset Projection Simulator (2027 -> 2030/2032/2037)
+ * Replays real historical 3Y/5Y/10Y monthly return & drawdown paths of QQQ & SCHD
+ * onto the forward timeline starting from today, with interactive legend highlight & drag HUD.
+ */
 
-import { fmtKrwCompact } from "./state.js";
+import { fmtKrwCompact, isDarkActive } from "./state.js";
+import { currentYm, addMonthsYm } from "./tracker.js";
 
 const monthlyCache = {};
 
 async function loadMonthlyBars(ticker) {
   if (monthlyCache[ticker]) return monthlyCache[ticker];
-  const res = await fetch(`./data/charts/${encodeURIComponent(ticker)}.json`);
+  const res = await fetch(`./data/charts/${encodeURIComponent(ticker)}.json?v=5y`);
   if (!res.ok) throw new Error(`Chart HTTP ${res.status}`);
   const data = await res.json();
   const bars = (data.m && data.m.length ? data.m : data.w && data.w.length ? data.w : data.d || []).map((b) => ({
@@ -14,7 +18,6 @@ async function loadMonthlyBars(ticker) {
     t: b.t,
     c: Number(b.c),
   }));
-  // Deduplicate by YYYY-MM keeping last bar of month
   const byYm = {};
   bars.forEach((b) => {
     if (b.c > 0) byYm[b.ym] = b;
@@ -34,8 +37,7 @@ function calcRsiFromCloses(closes, period = 6) {
     else losses += -diff;
   }
   if (losses === 0) return 100;
-  const rs = gains / losses;
-  return 100 - 100 / (1 + rs);
+  return 100 - 100 / (1 + gains / losses);
 }
 
 function calcMaxDrawdown(values) {
@@ -52,14 +54,12 @@ function calcMaxDrawdown(values) {
 }
 
 /**
- * Run a real historical monthly DCA backtest comparing:
- *  1) QQQ 100% Fixed DCA
- *  2) SCHD 100% Fixed DCA
- *  3) QQQ:SCHD Custom Mix Fixed DCA
- *  4) QQQ:SCHD Custom Mix Smart DCA (pullback/RSI multiplier + cash reserve)
- * Includes approximate dividend reinvestment (SCHD ~3.4%/yr, QQQ ~0.6%/yr).
+ * Forward Projection Simulator:
+ * Takes the real historical monthly return path of QQQ & SCHD over the last N years
+ * and replays it forward starting from the current month (e.g. 2027-01 -> 2037-01).
+ * Clearly separates Total Principal + Projected Profit = Final Projected Value.
  */
-export async function runPortfolioBacktest({ years = 5, mixQqqPct = 60, monthlyKrw = 1000000 }) {
+export async function runPortfolioBacktest({ years = 10, mixQqqPct = 60, initialKrw = 0, monthlyKrw = 1000000 }) {
   const [qqqBars, schdBars] = await Promise.all([loadMonthlyBars("QQQ"), loadMonthlyBars("SCHD")]);
   const schdByYm = Object.fromEntries(schdBars.map((b) => [b.ym, b.c]));
 
@@ -73,20 +73,30 @@ export async function runPortfolioBacktest({ years = 5, mixQqqPct = 60, monthlyK
   const needMonths = Math.max(12, Math.round(years * 12));
   const series = aligned.slice(-needMonths);
   if (series.length < 12) {
-    throw new Error("백테스트에 필요한 기간 데이터가 부족합니다.");
+    throw new Error("시뮬레이션에 필요한 과거 데이터가 부족합니다.");
   }
 
   const wQ = Math.max(0, Math.min(1, mixQqqPct / 100));
   const wS = 1 - wQ;
-  const qqqDivMonthly = 0.006 / 12;   // ~0.6% annual yield (net)
-  const schdDivMonthly = 0.030 / 12;  // ~3.0% annual yield (after 15% tax)
+  const qqqDivMonthly = 0.006 / 12;
+  const schdDivMonthly = 0.030 / 12;
 
-  let qOnlyShares = 0;
-  let sOnlyShares = 0;
-  let mixQ = 0, mixS = 0;
-  let smartQ = 0, smartS = 0, smartReserve = 0;
-  let totalInvested = 0;
+  const initCap = Math.max(0, Number(initialKrw) || 0);
+  const firstQ = series[0].qqq;
+  const firstS = series[0].schd;
 
+  let qOnlyShares = initCap > 0 ? initCap / firstQ : 0;
+  let sOnlyShares = initCap > 0 ? initCap / firstS : 0;
+  let mixQ = initCap > 0 ? (initCap * wQ) / firstQ : 0;
+  let mixS = initCap > 0 ? (initCap * wS) / firstS : 0;
+  let smartQ = mixQ;
+  let smartS = mixS;
+  let smartReserve = 0;
+  let totalInvested = initCap;
+
+  const startFutureYm = currentYm();
+  const futureYms = [];
+  const principalCurve = [];
   const qCurve = [];
   const sCurve = [];
   const mixCurve = [];
@@ -99,7 +109,6 @@ export async function runPortfolioBacktest({ years = 5, mixQqqPct = 60, monthlyK
     qHist.push(qqq);
     sHist.push(schd);
 
-    // Reinvest monthly dividend equivalent
     qOnlyShares *= 1 + qqqDivMonthly;
     sOnlyShares *= 1 + schdDivMonthly;
     mixQ *= 1 + qqqDivMonthly;
@@ -109,15 +118,11 @@ export async function runPortfolioBacktest({ years = 5, mixQqqPct = 60, monthlyK
 
     totalInvested += monthlyKrw;
 
-    // 1) QQQ 100% Fixed
     qOnlyShares += monthlyKrw / qqq;
-    // 2) SCHD 100% Fixed
     sOnlyShares += monthlyKrw / schd;
-    // 3) Mixed Fixed
     mixQ += (monthlyKrw * wQ) / qqq;
     mixS += (monthlyKrw * wS) / schd;
 
-    // 4) Mixed Smart DCA (52w/12m drawdown + 6m RSI multiplier + reserve pool)
     const qPeak = Math.max(...qHist.slice(-12));
     const sPeak = Math.max(...sHist.slice(-12));
     const qDd = qPeak > 0 ? (qqq - qPeak) / qPeak : 0;
@@ -143,27 +148,32 @@ export async function runPortfolioBacktest({ years = 5, mixQqqPct = 60, monthlyK
     smartQ += spendQ / qqq;
     smartS += spendS / schd;
 
-    qCurve.push(qOnlyShares * qqq);
-    sCurve.push(sOnlyShares * schd);
-    mixCurve.push(mixQ * qqq + mixS * schd);
-    smartCurve.push(smartQ * qqq + smartS * schd + smartReserve);
+    futureYms.push(addMonthsYm(startFutureYm, i));
+    principalCurve.push(Math.round(totalInvested));
+    qCurve.push(Math.round(qOnlyShares * qqq));
+    sCurve.push(Math.round(sOnlyShares * schd));
+    mixCurve.push(Math.round(mixQ * qqq + mixS * schd));
+    smartCurve.push(Math.round(smartQ * qqq + smartS * schd + smartReserve));
   }
 
   const yrsActual = series.length / 12;
-  const summarize = (name, curve, color) => {
+  const summarize = (key, name, curve, color) => {
     const finalVal = curve[curve.length - 1] || 0;
-    const retPct = totalInvested > 0 ? ((finalVal - totalInvested) / totalInvested) * 100 : 0;
+    const profitKrw = Math.round(finalVal - totalInvested);
+    const retPct = totalInvested > 0 ? (profitKrw / totalInvested) * 100 : 0;
     const cagrPct =
       totalInvested > 0 && finalVal > 0 && yrsActual > 0
         ? (Math.pow(finalVal / totalInvested, 1 / yrsActual) - 1) * 100
         : 0;
-    // Use normalized wealth ratio (value / cumulative invested) for fair DCA drawdown
-    const ratios = curve.map((v, idx) => v / ((idx + 1) * monthlyKrw));
+    const ratios = curve.map((v, idx) => (principalCurve[idx] > 0 ? v / principalCurve[idx] : 1));
     const mddPct = calcMaxDrawdown(ratios);
     return {
+      key,
       name,
       color,
-      finalVal,
+      principalKrw: Math.round(totalInvested),
+      profitKrw,
+      finalVal: Math.round(finalVal),
       retPct,
       cagrPct,
       mddPct,
@@ -172,66 +182,181 @@ export async function runPortfolioBacktest({ years = 5, mixQqqPct = 60, monthlyK
   };
 
   return {
-    startYm: series[0].ym,
-    endYm: series[series.length - 1].ym,
+    startYm: futureYms[0],
+    endYm: futureYms[futureYms.length - 1],
+    histBasisStart: series[0].ym,
+    histBasisEnd: series[series.length - 1].ym,
     months: series.length,
-    totalInvested,
+    futureYms,
+    principalCurve,
+    totalInvested: Math.round(totalInvested),
     strategies: {
-      smart: summarize(`스마트 혼합 (${mixQqqPct}:${100 - mixQqqPct})`, smartCurve, "#2962ff"),
-      mix: summarize(`정액 혼합 (${mixQqqPct}:${100 - mixQqqPct})`, mixCurve, "#089981"),
-      qqq: summarize("QQQ 100%", qCurve, "#ab47bc"),
-      schd: summarize("SCHD 100%", sCurve, "#ff9800"),
+      smart: summarize("smart", `스마트 혼합 (${mixQqqPct}:${100 - mixQqqPct})`, smartCurve, "#2563eb"),
+      mix: summarize("mix", `정액 혼합 (${mixQqqPct}:${100 - mixQqqPct})`, mixCurve, "#059669"),
+      qqq: summarize("qqq", "QQQ 100%", qCurve, "#7c3aed"),
+      schd: summarize("schd", "SCHD 100%", sCurve, "#d97706"),
     },
   };
 }
 
-export function renderBacktestSvg(result) {
-  const { strategies, startYm, endYm } = result;
+/**
+ * Render Future Projection SVG with interactive Legend Focus highlighting & Crosshair elements.
+ */
+export function renderBacktestSvg(result, focusKey = null) {
+  const { strategies, principalCurve, startYm, endYm } = result;
   const list = [strategies.qqq, strategies.schd, strategies.mix, strategies.smart];
-  const allVals = list.flatMap((s) => s.curve);
+  const allVals = [...list.flatMap((s) => s.curve), ...principalCurve];
   const minV = 0;
-  const maxV = Math.max(...allVals, 1) * 1.05;
+  const maxV = Math.max(...allVals, 1) * 1.06;
   const w = 340;
-  const h = 150;
-  const padL = 46, padR = 8, padT = 12, padB = 22;
+  const h = 166;
+  const padL = 48, padR = 10, padT = 12, padB = 22;
   const plotW = w - padL - padR;
   const plotH = h - padT - padB;
   const n = Math.max(2, strategies.smart.curve.length);
 
-  const toPath = (curve) =>
-    curve
-      .map((v, i) => {
-        const x = padL + (i / (n - 1)) * plotW;
-        const y = padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
-        return `${x.toFixed(1)},${y.toFixed(1)}`;
-      })
-      .join(" ");
+  const xOf = (i) => padL + (i / (n - 1)) * plotW;
+  const yOf = (v) => padT + plotH - ((v - minV) / (maxV - minV)) * plotH;
+  const toPath = (curve) => curve.map((v, i) => `${xOf(i).toFixed(1)},${yOf(v).toFixed(1)}`).join(" ");
+
+  const gridCol = isDarkActive() ? "#2a3340" : "#e2e8f0";
+  const txtCol = isDarkActive() ? "#8b95a5" : "#6b7684";
+  const dotStroke = isDarkActive() ? "#161b22" : "#ffffff";
+  const crossCol = isDarkActive() ? "rgba(243,245,248,0.45)" : "rgba(25,31,40,0.35)";
 
   const gridLines = [0.25, 0.5, 0.75, 1.0]
     .map((f) => {
       const y = (padT + plotH * (1 - f)).toFixed(1);
       const lbl = fmtKrwCompact(maxV * f);
       return `
-        <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="rgba(42,46,57,0.75)" stroke-dasharray="2 3"/>
-        <text x="${padL - 4}" y="${Number(y) + 3}" text-anchor="end" fill="#787b86" font-size="8.5">${lbl}</text>
+        <line x1="${padL}" y1="${y}" x2="${w - padR}" y2="${y}" stroke="${gridCol}" stroke-dasharray="2 3"/>
+        <text x="${padL - 4}" y="${Number(y) + 3}" text-anchor="end" fill="${txtCol}" font-size="9" font-weight="600">${lbl}</text>
       `;
     })
     .join("");
 
-  const polylines = list
+  // Draw non-focused lines first, then focused line on top with subtle shaded area
+  const ordered = focusKey
+    ? [...list.filter((s) => s.key !== focusKey), ...list.filter((s) => s.key === focusKey)]
+    : list;
+
+  const polylines = ordered
     .map((s) => {
-      const sw = s === strategies.smart ? 2.2 : 1.5;
-      const dash = s === strategies.mix ? 'stroke-dasharray="4 2"' : "";
-      return `<polyline fill="none" stroke="${s.color}" stroke-width="${sw}" ${dash} points="${toPath(s.curve)}"/>`;
+      const isFocused = focusKey === s.key;
+      const isDimmed = !!focusKey && !isFocused;
+      const sw = isFocused ? 3.0 : isDimmed ? 1.2 : s.key === "smart" ? 2.2 : 1.6;
+      const op = isDimmed ? 0.16 : 1;
+      const dash = s.key === "mix" && !isFocused ? 'stroke-dasharray="4 2"' : "";
+      const ptsStr = toPath(s.curve);
+      let areaHtml = "";
+      if (isFocused) {
+        const areaPts = `${xOf(0).toFixed(1)},${(padT + plotH).toFixed(1)} ${ptsStr} ${xOf(n - 1).toFixed(1)},${(padT + plotH).toFixed(1)}`;
+        areaHtml = `<polygon points="${areaPts}" fill="${s.color}" opacity="0.11"/>`;
+      }
+      return `${areaHtml}<polyline fill="none" stroke="${s.color}" stroke-width="${sw}" opacity="${op}" ${dash} points="${ptsStr}"/>`;
     })
     .join("");
 
+  const activeStrat = strategies[focusKey] || strategies.smart;
+
   return `
-    <svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" style="display:block;">
+    <svg id="btSvgEl" viewBox="0 0 ${w} ${h}" width="100%" height="${h}" style="display:block; touch-action:none; cursor:crosshair; user-select:none;"
+      data-pad-l="${padL}" data-pad-r="${padR}" data-pad-t="${padT}" data-pad-b="${padB}" data-w="${w}" data-h="${h}" data-max-v="${maxV}">
       ${gridLines}
+      <polyline fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="3 3" points="${toPath(principalCurve)}"/>
       ${polylines}
-      <text x="${padL}" y="${h - 5}" fill="#787b86" font-size="9">${startYm}</text>
-      <text x="${w - padR}" y="${h - 5}" text-anchor="end" fill="#787b86" font-size="9">${endYm}</text>
+      <line id="btCrossV" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="${crossCol}" stroke-width="1.2" stroke-dasharray="3 2" visibility="hidden"/>
+      <circle id="btDotMain" cx="0" cy="0" r="4.5" fill="${activeStrat.color}" stroke="${dotStroke}" stroke-width="1.8" visibility="hidden"/>
+      <circle id="btDotPrin" cx="0" cy="0" r="3.8" fill="#64748b" stroke="${dotStroke}" stroke-width="1.5" visibility="hidden"/>
+      <text x="${padL}" y="${h - 5}" fill="${txtCol}" font-size="9.5" font-weight="600">${startYm}</text>
+      <text x="${w - padR}" y="${h - 5}" text-anchor="end" fill="${txtCol}" font-size="9.5" font-weight="600">${endYm} (예측)</text>
     </svg>
   `;
+}
+
+/**
+ * Attach touch & mouse drag scrubbing to Future Projection SVG chart.
+ */
+export function attachBacktestScrub(chartContainer, hudEl, result, focusKey = null) {
+  if (!chartContainer || !hudEl || !result || !result.futureYms || result.futureYms.length < 2) return;
+  const svg = chartContainer.querySelector("#btSvgEl");
+  if (!svg) return;
+
+  const yms = result.futureYms;
+  const prin = result.principalCurve;
+  const activeStrat = result.strategies[focusKey] || result.strategies.smart;
+  const padL = Number(svg.dataset.padL);
+  const padR = Number(svg.dataset.padR);
+  const padT = Number(svg.dataset.padT);
+  const padB = Number(svg.dataset.padB);
+  const w = Number(svg.dataset.w);
+  const h = Number(svg.dataset.h);
+  const maxV = Number(svg.dataset.maxV) || 1;
+  const plotW = w - padL - padR;
+  const plotH = h - padT - padB;
+
+  const crossV = svg.querySelector("#btCrossV");
+  const dotMain = svg.querySelector("#btDotMain");
+  const dotPrin = svg.querySelector("#btDotPrin");
+
+  const renderHudAt = (idx, showMarker = true) => {
+    const i = Math.max(0, Math.min(yms.length - 1, idx));
+    const val = activeStrat.curve[i];
+    const pVal = prin[i];
+    const gain = val - pVal;
+    const pct = pVal > 0 ? (gain / pVal) * 100 : 0;
+    const gainCls = gain >= 0 ? "text-green" : "text-red";
+
+    hudEl.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+        <span style="font-weight:800; color:var(--text-strong);">${yms[i]} <span style="color:${activeStrat.color}; font-size:11.5px;">· ${activeStrat.name}</span></span>
+        <span class="${gainCls} sensitive-num" style="font-weight:800;">수익 ${gain >= 0 ? "+" : "-"}${fmtKrwCompact(Math.abs(gain))} (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)</span>
+      </div>
+      <div style="font-size:11.5px; color:var(--muted); margin-top:3px;">
+        누적 원금 <strong class="sensitive-num" style="color:var(--text);">${fmtKrwCompact(pVal)}</strong>
+        + 예상 수익 <strong class="${gainCls} sensitive-num">${gain >= 0 ? "+" : "-"}${fmtKrwCompact(Math.abs(gain))}</strong>
+        = 최종 <strong class="sensitive-num" style="color:var(--text-strong);">${fmtKrwCompact(val)}</strong>
+      </div>
+    `;
+
+    if (showMarker && crossV && dotMain && dotPrin) {
+      const x = (padL + (i / (yms.length - 1)) * plotW).toFixed(1);
+      const yMain = (padT + plotH - (val / maxV) * plotH).toFixed(1);
+      const yPrin = (padT + plotH - (pVal / maxV) * plotH).toFixed(1);
+      crossV.setAttribute("x1", x);
+      crossV.setAttribute("x2", x);
+      crossV.setAttribute("visibility", "visible");
+      dotMain.setAttribute("cx", x);
+      dotMain.setAttribute("cy", yMain);
+      dotMain.setAttribute("visibility", "visible");
+      dotPrin.setAttribute("cx", x);
+      dotPrin.setAttribute("cy", yPrin);
+      dotPrin.setAttribute("visibility", "visible");
+    }
+  };
+
+  renderHudAt(yms.length - 1, false);
+
+  const handleX = (clientX) => {
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width) return;
+    const svgX = ((clientX - rect.left) / rect.width) * w;
+    const ratio = Math.max(0, Math.min(1, (svgX - padL) / plotW));
+    renderHudAt(Math.round(ratio * (yms.length - 1)), true);
+  };
+
+  svg.onmousemove = (e) => handleX(e.clientX);
+  svg.onmousedown = (e) => handleX(e.clientX);
+  svg.ontouchstart = (e) => {
+    if (e.touches && e.touches.length === 1) {
+      if (e.cancelable) e.preventDefault();
+      handleX(e.touches[0].clientX);
+    }
+  };
+  svg.ontouchmove = (e) => {
+    if (e.touches && e.touches.length === 1) {
+      if (e.cancelable) e.preventDefault();
+      handleX(e.touches[0].clientX);
+    }
+  };
 }

@@ -36,15 +36,22 @@ export const state = {
   payload: null,
   history90d: [],
   watchlist: [...DEFAULT_WATCHLIST],
-  targetWeights: {},        // { TICKER: number } custom % weight per watchlist item
+  dcaTickers: ["QQQM", "SCHD"],
+  dcaRemainderMode: "reserve", // "reserve" (대기현금 이월) | "fill" (잔돈으로 싼 종목 1주 추가)
+  targetWeights: {},        // { TICKER: number } custom % weight per DCA item
   useCustomWeights: false,
   autoRecordBuy: true,
   weights: { ...DEFAULT_WEIGHTS },
   currency: "KRW",
   budgetKrw: 1000000,
   reserveKrw: 500000,
-  // Tab 2 (Stocks & ETFs)
-  exploreSubTab: "stocks",  // "stocks" | "etfs"
+  // Navigation Sub-Tabs (Option B Architecture)
+  assetsSubTab: "holdings", // "holdings" | "trajectory" | "analytics"
+  exploreSubTab: "overview",// "overview" | "stocks" | "etfs" | "kr"
+  strategySubTab: "dca",    // "dca" | "avgcalc" | "backtest"
+  dividendSubTab: "income", // "income" | "tax"
+  planHorizonYears: 5,
+  detailBtYears: 5,
   filterSignal: "all",
   filterSector: "all",
   sortBy: "mcap",
@@ -53,7 +60,7 @@ export const state = {
   etfSignal: "all",
   etfSort: "score",
   etfSearch: "",
-  // Tab 3 (SCHD & Backtest)
+  // Tab 3/4 (SCHD Simulator — decoupled from actual holdings!)
   schdShares: 500,
   schdTaxMode: "after",
   fxRate: 1335.73,
@@ -65,24 +72,45 @@ export const state = {
   simDivGrowthPct: 10,
   simPriceGrowthPct: 6,
   simDrip: true,
-  btYears: 5,
+  btYears: 10,
   btMixQqq: 60,
+  btInitialManwon: 0,
   btMonthlyManwon: 100,
-  // Tab 4 (Assets & Rebalancing)
-  holdings: {},             // { TICKER: { qty, avgUsd, account?: 'general'|'isa'|'pension' } }
+  btFocusStrategy: null,    // null | "smart" | "mix" | "qqq" | "schd"
+  // Tab 1 (Assets & Rebalancing)
+  holdings: {},             // { TICKER: { qty, avgUsd, avgKrw?, account?: 'general'|'isa'|'pension' } }
   customAssets: [],         // [{ id, name, costKrw, valueKrw, role?: 'defensive'|'growth'|'dividend' }]
   rebalTarget: { growth: 60, dividend: 30, defensive: 10 },
   rebalAddManwon: 100,
   assetPlan: {
     startYm: "",
     initialManwon: null,
+    initialKrw: null,
     monthlyAddManwon: 100,
     expectedCagrPct: 10,
   },
   assetHistory: [],         // [{ ym, date, actualKrw, costKrw, monthlyDivKrw, fx, auto }]
   memos: {},
   trades: [],
-  // Preferences & Integrations
+  // Preferences, Theme & Advanced Analytics State
+  themeMode: "light",       // "light" | "dark" | "auto"
+  fxCohortPreset: "avg_2y", // "avg_6m" | "avg_1y" | "avg_2y" | "avg_3y" | "avg_5y" | "custom"
+  customAvgFx: 1330,
+  manualRealizedManwon: 0,
+  manualCumDivManwon: "",
+  cgtRealizedYtdManwon: 0,
+  pensionPaidManwon: 300,
+  irpPaidManwon: 150,
+  isaPaidManwon: 600,
+  highIncomeTax: false,
+  fireMonthlySaveManwon: 150,
+  fireGrowthCagrPct: 11,
+  fireRetireYieldPct: 4.5,
+  fireTargetMonthlyManwon: 250,
+  spiderMode: "standard",   // "tight" | "standard" | "deep"
+  moverHorizon: "1M",       // "1W" | "1M" | "3M" | "6M"
+  calOnlyMine: false,
+  crashScenario: "bear2022",
   zenMode: false,
   finnhubKey: "",
   finnhubAuto: true,
@@ -96,6 +124,8 @@ export const state = {
 
 const PERSIST_KEYS = [
   "watchlist",
+  "dcaTickers",
+  "dcaRemainderMode",
   "targetWeights",
   "useCustomWeights",
   "autoRecordBuy",
@@ -116,15 +146,35 @@ const PERSIST_KEYS = [
   "simDrip",
   "btYears",
   "btMixQqq",
+  "btInitialManwon",
   "btMonthlyManwon",
   "holdings",
   "customAssets",
   "rebalTarget",
   "rebalAddManwon",
   "assetPlan",
+  "planHorizonYears",
   "assetHistory",
   "memos",
   "trades",
+  "themeMode",
+  "fxCohortPreset",
+  "customAvgFx",
+  "manualRealizedManwon",
+  "manualCumDivManwon",
+  "cgtRealizedYtdManwon",
+  "pensionPaidManwon",
+  "irpPaidManwon",
+  "isaPaidManwon",
+  "highIncomeTax",
+  "fireMonthlySaveManwon",
+  "fireGrowthCagrPct",
+  "fireRetireYieldPct",
+  "fireTargetMonthlyManwon",
+  "spiderMode",
+  "moverHorizon",
+  "calOnlyMine",
+  "crashScenario",
   "zenMode",
   "finnhubKey",
   "finnhubAuto",
@@ -145,6 +195,8 @@ export function serializeState(includeSecrets = true) {
 export function applySavedObject(saved) {
   if (!saved || typeof saved !== "object") return;
   if (Array.isArray(saved.watchlist) && saved.watchlist.length) state.watchlist = saved.watchlist;
+  if (Array.isArray(saved.dcaTickers) && saved.dcaTickers.length) state.dcaTickers = saved.dcaTickers;
+  if (saved.dcaRemainderMode === "reserve" || saved.dcaRemainderMode === "fill") state.dcaRemainderMode = saved.dcaRemainderMode;
   if (saved.targetWeights && typeof saved.targetWeights === "object") state.targetWeights = saved.targetWeights;
   if (typeof saved.useCustomWeights === "boolean") state.useCustomWeights = saved.useCustomWeights;
   if (typeof saved.autoRecordBuy === "boolean") state.autoRecordBuy = saved.autoRecordBuy;
@@ -167,6 +219,7 @@ export function applySavedObject(saved) {
   if (typeof saved.simDrip === "boolean") state.simDrip = saved.simDrip;
   if (typeof saved.btYears === "number") state.btYears = saved.btYears;
   if (typeof saved.btMixQqq === "number") state.btMixQqq = saved.btMixQqq;
+  if (typeof saved.btInitialManwon === "number") state.btInitialManwon = saved.btInitialManwon;
   if (typeof saved.btMonthlyManwon === "number") state.btMonthlyManwon = saved.btMonthlyManwon;
   if (saved.holdings && typeof saved.holdings === "object") state.holdings = saved.holdings;
   if (Array.isArray(saved.customAssets)) state.customAssets = saved.customAssets;
@@ -178,10 +231,14 @@ export function applySavedObject(saved) {
     };
   }
   if (typeof saved.rebalAddManwon === "number") state.rebalAddManwon = saved.rebalAddManwon;
+  if (typeof saved.planHorizonYears === "number" && [1, 3, 5, 10].includes(saved.planHorizonYears)) {
+    state.planHorizonYears = saved.planHorizonYears;
+  }
   if (saved.assetPlan && typeof saved.assetPlan === "object") {
     state.assetPlan = {
       startYm: typeof saved.assetPlan.startYm === "string" ? saved.assetPlan.startYm : "",
       initialManwon: saved.assetPlan.initialManwon !== undefined ? saved.assetPlan.initialManwon : null,
+      initialKrw: saved.assetPlan.initialKrw !== undefined ? saved.assetPlan.initialKrw : null,
       monthlyAddManwon: Number(saved.assetPlan.monthlyAddManwon ?? 100),
       expectedCagrPct: Number(saved.assetPlan.expectedCagrPct ?? 10),
     };
@@ -189,6 +246,24 @@ export function applySavedObject(saved) {
   if (Array.isArray(saved.assetHistory)) state.assetHistory = saved.assetHistory;
   if (saved.memos && typeof saved.memos === "object") state.memos = saved.memos;
   if (Array.isArray(saved.trades)) state.trades = saved.trades;
+  if (["light", "dark", "auto"].includes(saved.themeMode)) state.themeMode = saved.themeMode;
+  if (typeof saved.fxCohortPreset === "string") state.fxCohortPreset = saved.fxCohortPreset;
+  if (typeof saved.customAvgFx === "number" && saved.customAvgFx >= 800) state.customAvgFx = saved.customAvgFx;
+  if (typeof saved.manualRealizedManwon === "number") state.manualRealizedManwon = saved.manualRealizedManwon;
+  if (saved.manualCumDivManwon !== undefined) state.manualCumDivManwon = saved.manualCumDivManwon;
+  if (typeof saved.cgtRealizedYtdManwon === "number") state.cgtRealizedYtdManwon = saved.cgtRealizedYtdManwon;
+  if (typeof saved.pensionPaidManwon === "number") state.pensionPaidManwon = saved.pensionPaidManwon;
+  if (typeof saved.irpPaidManwon === "number") state.irpPaidManwon = saved.irpPaidManwon;
+  if (typeof saved.isaPaidManwon === "number") state.isaPaidManwon = saved.isaPaidManwon;
+  if (typeof saved.highIncomeTax === "boolean") state.highIncomeTax = saved.highIncomeTax;
+  if (typeof saved.fireMonthlySaveManwon === "number") state.fireMonthlySaveManwon = saved.fireMonthlySaveManwon;
+  if (typeof saved.fireGrowthCagrPct === "number") state.fireGrowthCagrPct = saved.fireGrowthCagrPct;
+  if (typeof saved.fireRetireYieldPct === "number") state.fireRetireYieldPct = saved.fireRetireYieldPct;
+  if (typeof saved.fireTargetMonthlyManwon === "number") state.fireTargetMonthlyManwon = saved.fireTargetMonthlyManwon;
+  if (["tight", "standard", "deep"].includes(saved.spiderMode)) state.spiderMode = saved.spiderMode;
+  if (["1W", "1M", "3M", "6M"].includes(saved.moverHorizon)) state.moverHorizon = saved.moverHorizon;
+  if (typeof saved.calOnlyMine === "boolean") state.calOnlyMine = saved.calOnlyMine;
+  if (typeof saved.crashScenario === "string") state.crashScenario = saved.crashScenario;
   if (typeof saved.zenMode === "boolean") state.zenMode = saved.zenMode;
   if (typeof saved.finnhubKey === "string") state.finnhubKey = saved.finnhubKey;
   if (typeof saved.finnhubAuto === "boolean") state.finnhubAuto = saved.finnhubAuto;
@@ -210,6 +285,18 @@ export function loadLocalState() {
       localStorage.getItem("n100_schd_state_v2");
     if (!raw) return;
     applySavedObject(JSON.parse(raw));
+    // Clean up legacy phantom SCHD-500 auto-snapshots if user actually has 0 real holdings
+    const hasRealHoldings =
+      Object.values(state.holdings || {}).some((h) => h && Number(h.qty) > 0) ||
+      (state.customAssets || []).some((c) => c && Number(c.valueKrw) > 0);
+    if (!hasRealHoldings && Array.isArray(state.assetHistory) && state.assetHistory.length > 0 && state.assetHistory.every((x) => x.auto)) {
+      state.assetHistory = [];
+      if (state.assetPlan) {
+        state.assetPlan.initialManwon = 0;
+        state.assetPlan.initialKrw = 0;
+      }
+      saveLocalState();
+    }
   } catch (_) {}
 }
 
@@ -222,6 +309,21 @@ export function saveLocalState() {
 // ---------------------------------------------------------------------------
 // Formatting & Visual Helpers
 // ---------------------------------------------------------------------------
+
+export function isDarkActive() {
+  if (state.themeMode === "dark") return true;
+  if (state.themeMode === "auto") {
+    return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  }
+  return false;
+}
+
+export function applyThemeToDom() {
+  const dark = isDarkActive();
+  document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute("content", dark ? "#161b22" : "#ffffff");
+}
 
 export const getFx = () => (state.fxRate > 0 ? state.fxRate : 1350);
 
@@ -252,14 +354,14 @@ export function fmtAmountPairFromKrw(krwAmount) {
 }
 
 export function signalMeta(mult, isEtf = false) {
-  if (mult >= 2.0) return { short: "강력 매수", full: "강력 매수 추천", emoji: "🔥", cls: "badge-20" };
-  if (mult >= 1.5) return { short: "매수 추천", full: "매수 추천", emoji: "🟢", cls: "badge-15" };
-  if (mult >= 1.0) return { short: "보통", full: "보통 (정액 적립)", emoji: "⚪", cls: "badge-10" };
-  if (mult >= 0.5) return { short: "관망", full: "관망 (속도 조절)", emoji: "🟡", cls: "badge-05" };
+  if (mult >= 2.0) return { short: "강력 매수", full: "강력 매수 추천", emoji: "", cls: "badge-20" };
+  if (mult >= 1.5) return { short: "매수 추천", full: "매수 추천", emoji: "", cls: "badge-15" };
+  if (mult >= 1.0) return { short: "보통", full: "보통 (정액 적립)", emoji: "", cls: "badge-10" };
+  if (mult >= 0.5) return { short: "관망", full: "관망 (속도 조절)", emoji: "", cls: "badge-05" };
   return {
     short: isEtf ? "비추천" : "매수 보류",
     full: isEtf ? "비추천 (과열)" : "매수 보류",
-    emoji: "🔴",
+    emoji: "",
     cls: "badge-00",
   };
 }
@@ -273,25 +375,28 @@ export function renderDeltaBadge(delta) {
 
 export function renderTvSpeedometer(score0to100, caption) {
   const s = Math.max(0, Math.min(100, Number(score0to100) || 50));
-  const angleDeg = -90 + (s / 100) * 180;
-  const rad = ((angleDeg - 90) * Math.PI) / 180;
-  const cx = 110, cy = 96, r = 68;
-  const nx = (cx + Math.cos(rad) * (r - 10)).toFixed(1);
-  const ny = (cy + Math.sin(rad) * (r - 10)).toFixed(1);
-  const color = s >= 70 ? "#089981" : s >= 45 ? "#d1d4dc" : "#f23645";
+  const angleDeg = 180 - (s / 100) * 180;
+  const rad = (angleDeg * Math.PI) / 180;
+  const cx = 110, cy = 92, r = 76;
+  const px = (cx + Math.cos(rad) * r).toFixed(1);
+  const py = (cy - Math.sin(rad) * r).toFixed(1);
+  const dark = isDarkActive();
+  const neutral = dark ? "#f3f4f6" : "#191f28";
+  const ringStroke = dark ? "#161b22" : "#ffffff";
+  const subCol = dark ? "#9ca3af" : "#6b7684";
+  const color = s >= 70 ? (dark ? "#34d399" : "#047857") : s >= 45 ? neutral : (dark ? "#f87171" : "#dc2626");
   return `
-    <svg viewBox="0 0 220 118" width="210" height="112" style="display:block;">
-      <path d="M 32 96 A 78 78 0 0 1 64 33" fill="none" stroke="#f23645" stroke-width="8" stroke-linecap="butt"/>
-      <path d="M 67 31 A 78 78 0 0 1 97 19" fill="none" stroke="#ff9800" stroke-width="8"/>
-      <path d="M 101 19 A 78 78 0 0 1 119 19" fill="none" stroke="#787b86" stroke-width="8"/>
-      <path d="M 123 19 A 78 78 0 0 1 153 31" fill="none" stroke="#26a69a" stroke-width="8"/>
-      <path d="M 156 33 A 78 78 0 0 1 188 96" fill="none" stroke="#089981" stroke-width="8"/>
-      <line x1="${cx}" y1="${cy}" x2="${nx}" y2="${ny}" stroke="#f0f3fa" stroke-width="2.5" stroke-linecap="round"/>
-      <circle cx="${cx}" cy="${cy}" r="5" fill="#f0f3fa"/>
-      <text x="110" y="76" text-anchor="middle" fill="${color}" font-size="18" font-weight="800">${Math.round(s)}</text>
-      <text x="110" y="114" text-anchor="middle" fill="#787b86" font-size="10" font-weight="600">${caption}</text>
-      <text x="18" y="108" text-anchor="middle" fill="#787b86" font-size="9">탐욕</text>
-      <text x="202" y="108" text-anchor="middle" fill="#787b86" font-size="9">공포</text>
+    <svg viewBox="0 0 220 116" width="224" height="118" style="display:block;">
+      <path d="M 34 92 A 76 76 0 0 1 65 31" fill="none" stroke="#dc2626" stroke-width="10" stroke-linecap="round"/>
+      <path d="M 70 28 A 76 76 0 0 1 97 17" fill="none" stroke="#f59e0b" stroke-width="10"/>
+      <path d="M 102 16.5 A 76 76 0 0 1 118 16.5" fill="none" stroke="#94a3b8" stroke-width="10"/>
+      <path d="M 123 17 A 76 76 0 0 1 150 28" fill="none" stroke="#10b981" stroke-width="10"/>
+      <path d="M 155 31 A 76 76 0 0 1 186 92" fill="none" stroke="#059669" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="${px}" cy="${py}" r="7.5" fill="${color}" stroke="${ringStroke}" stroke-width="3"/>
+      <text x="110" y="76" text-anchor="middle" fill="${color}" font-size="28" font-weight="800" letter-spacing="-0.8">${Math.round(s)}</text>
+      <text x="110" y="96" text-anchor="middle" fill="${subCol}" font-size="11" font-weight="600">${caption}</text>
+      <text x="34" y="110" text-anchor="middle" fill="${subCol}" font-size="10" font-weight="600">탐욕</text>
+      <text x="186" y="110" text-anchor="middle" fill="${subCol}" font-size="10" font-weight="600">공포</text>
     </svg>
   `;
 }
@@ -301,15 +406,15 @@ export function renderMiniSparkline(points) {
   const min = Math.min(...points);
   const max = Math.max(...points);
   const span = max - min || 1;
-  const w = 52, h = 24;
+  const w = 54, h = 26;
   const coords = points.map((v, i) => {
     const x = ((i / (points.length - 1)) * w).toFixed(1);
     const y = (h - 2 - ((v - min) / span) * (h - 4)).toFixed(1);
     return `${x},${y}`;
   });
   const isUp = points[points.length - 1] >= points[0];
-  const stroke = isUp ? "#089981" : "#f23645";
-  return `<svg class="row-spark" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${stroke}" stroke-width="1.5" points="${coords.join(" ")}"/></svg>`;
+  const stroke = isUp ? "#059669" : "#dc2626";
+  return `<svg class="row-spark" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${stroke}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" points="${coords.join(" ")}"/></svg>`;
 }
 
 export function renderSvgSparkline(points, width = 320, height = 90) {
@@ -327,8 +432,8 @@ export function renderSvgSparkline(points, width = 320, height = 90) {
   });
   const line = coords.map((c) => c.join(",")).join(" ");
   const isUp = points[points.length - 1] >= points[0];
-  const stroke = isUp ? "#089981" : "#f23645";
-  const fill = isUp ? "rgba(8,153,129,0.16)" : "rgba(242,54,69,0.16)";
+  const stroke = isUp ? "#059669" : "#dc2626";
+  const fill = isUp ? "rgba(5,150,105,0.12)" : "rgba(220,38,38,0.12)";
   const area = `${coords[0][0]},${height - pad} ${line} ${coords[coords.length - 1][0]},${height - pad}`;
   return `
     <svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" style="display:block;">

@@ -360,7 +360,7 @@ def _df_to_bars(df: pd.DataFrame, max_bars: int) -> List[Dict]:
 
 
 def _export_chart_json(ticker: str, hist_full: pd.DataFrame, charts_dir: Optional[Path]) -> None:
-    """Export Daily(2Y), Weekly(5Y), Monthly(15Y), and Yearly(All) OHLCV + MA bars."""
+    """Export Daily(5Y), Weekly(5Y), Monthly(15Y), and Yearly(All) OHLCV + MA bars."""
     if charts_dir is None or hist_full is None or hist_full.empty:
         return
     try:
@@ -375,8 +375,8 @@ def _export_chart_json(ticker: str, hist_full: pd.DataFrame, charts_dir: Optiona
         df_m = base.resample("ME").agg(agg).dropna(subset=["Close"])
         df_y = base.resample("YE").agg(agg).dropna(subset=["Close"])
 
-        bars_d = _df_to_bars(base, 504)
-        bars_w = _df_to_bars(df_w, 260)
+        bars_d = _df_to_bars(base, 1265)
+        bars_w = _df_to_bars(df_w, 265)
         bars_m = _df_to_bars(df_m, 180)
         bars_y = _df_to_bars(df_y, 40)
 
@@ -1086,10 +1086,17 @@ def fetch_etf_summaries(
 
 # (yahoo_symbol, krx_code, Korean name, kind, asset_role, description)
 KOREAN_ASSETS = [
-    ("000660.KS", "000660", "SK하이닉스", "stock", "growth", "국내 AI 메모리 반도체 대표주"),
+    ("458730.KS", "458730", "TIGER 미국배당다우존스", "etf", "dividend", "한국판 SCHD 월배당 · 연금/ISA 핵심"),
+    ("360750.KS", "360750", "TIGER 미국S&P500", "etf", "growth", "국내 상장 S&P 500 대표 ETF"),
+    ("133690.KS", "133690", "TIGER 미국나스닥100", "etf", "growth", "국내 상장 미국 나스닥 100 대표"),
+    ("379800.KS", "379800", "KODEX 미국S&P500", "etf", "growth", "저보수 연금·ISA S&P 500 ETF"),
+    ("379810.KS", "379810", "KODEX 미국나스닥100", "etf", "growth", "저보수 연금·ISA 나스닥 100 ETF"),
+    ("446720.KS", "446720", "SOL 미국배당다우존스", "etf", "dividend", "월배당 미국 배당성장 ETF"),
+    ("465580.KS", "465580", "ACE 미국빅테크TOP7 Plus", "etf", "growth", "미국 빅테크 M7 집중 성장 ETF"),
+    ("441680.KS", "441680", "TIGER 미국나스닥100커버드콜", "etf", "dividend", "한국판 JEPQ 월배당 커버드콜"),
     ("005930.KS", "005930", "삼성전자", "stock", "growth", "국내 시총 1위 반도체 · 전자"),
+    ("000660.KS", "000660", "SK하이닉스", "stock", "growth", "국내 AI 메모리 반도체 대표주"),
     ("0167A0.KS", "0167A0", "SOL AI반도체TOP2플러스", "etf", "growth", "삼성전자 · SK하이닉스 TOP2 집중 ETF"),
-    ("133690.KS", "133690", "TIGER 미국나스닥100", "etf", "growth", "국내 상장 미국 나스닥 100 ETF"),
     ("0051G0.KS", "0051G0", "SOL 미국원자력SMR", "etf", "growth", "미국 원자력 · SMR 테마 ETF"),
 ]
 
@@ -1218,6 +1225,50 @@ def _fetch_single_korean_asset(
         }
     except Exception:
         return None
+
+
+def fetch_fx_5y_band(charts_dir: Optional[Path] = None) -> Dict:
+    """Fetch 5-year USD/KRW daily history, export USDKRW.json chart & compute percentile band."""
+    try:
+        hist = yf.Ticker("KRW=X").history(period="6y")
+        if hist is None or hist.empty:
+            return {}
+        base = hist[hist["Close"].between(850.0, 2000.0)].copy()
+        if base.empty:
+            return {}
+        _export_chart_json("USDKRW", base, charts_dir)
+        closes = [float(v) for v in base["Close"].dropna().tail(1265)]
+        if len(closes) < 20:
+            return {}
+        s_vals = sorted(closes)
+        cur = closes[-1]
+        pct = round(sum(1 for v in s_vals if v <= cur) / len(s_vals) * 100.0, 1)
+
+        def _avg_tail(n: int) -> float:
+            sub = closes[-min(len(closes), n) :]
+            return round(sum(sub) / len(sub), 1) if sub else round(cur, 1)
+
+        idx = base.index.tz_localize(None) if base.index.tz is not None else base.index
+        m_close = pd.Series(base["Close"].values, index=idx).resample("ME").last().dropna().tail(72)
+        monthly_fx = {pd.Timestamp(dt).strftime("%Y-%m"): round(float(v), 1) for dt, v in m_close.items()}
+
+        return {
+            "current": round(cur, 2),
+            "min_5y": round(s_vals[0], 1),
+            "p25_5y": round(s_vals[len(s_vals) // 4], 1),
+            "median_5y": round(s_vals[len(s_vals) // 2], 1),
+            "p75_5y": round(s_vals[(len(s_vals) * 3) // 4], 1),
+            "max_5y": round(s_vals[-1], 1),
+            "percentile_5y": pct,
+            "avg_6m": _avg_tail(126),
+            "avg_1y": _avg_tail(252),
+            "avg_2y": _avg_tail(504),
+            "avg_3y": _avg_tail(756),
+            "avg_5y": _avg_tail(1260),
+            "monthly_fx": monthly_fx,
+        }
+    except Exception:
+        return {}
 
 
 def fetch_korean_assets(

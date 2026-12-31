@@ -77,7 +77,7 @@ export function getEvaluatedEtfs() {
   return state.payload.etfs.map((e) => evaluateEtf(e));
 }
 
-export function getUnifiedTrackableMap(evaluatedStocks, evaluatedEtfs) {
+export function getUnifiedTrackableMap(evaluatedStocks, evaluatedEtfs, evaluatedKr = []) {
   const map = {};
   (evaluatedStocks || []).forEach((s) => {
     map[s.ticker] = s;
@@ -85,16 +85,33 @@ export function getUnifiedTrackableMap(evaluatedStocks, evaluatedEtfs) {
   (evaluatedEtfs || []).forEach((e) => {
     map[e.ticker] = e;
   });
+  (evaluatedKr || []).forEach((k) => {
+    map[k.ticker] = {
+      ...k,
+      isKr: true,
+      price: k.price_krw,
+    };
+  });
   return map;
 }
 
 /**
- * Compute periodic DCA allocation across BOTH Nasdaq-100 stocks & ETFs in the watchlist.
- * Supports equal weights OR user-defined custom target weights (%).
+ * Compute periodic DCA allocation in WHOLE SHARES (1주 단위 정수 매수) across user-selected
+ * US stocks, US ETFs, and Korean ISA/Pension ETFs/stocks.
+ * remainderMode:
+ *   - "reserve": leftover < 1 share stays in cash reserve (공포 총알 이월)
+ *   - "fill": greedily buys additional whole shares of the cheapest buy-eligible selected ticker(s)
  */
-export function computeAllocationKrw(watchedItems, budgetKrw, reserveKrw, targetWeights = {}, useCustomWeights = false) {
-  if (!watchedItems.length || budgetKrw <= 0) {
-    return { totalBuyKrw: 0, deltaKrw: budgetKrw, endReserveKrw: reserveKrw + budgetKrw, orders: [] };
+export function computeAllocationKrw(
+  selectedItems,
+  budgetKrw,
+  reserveKrw,
+  targetWeights = {},
+  useCustomWeights = false,
+  remainderMode = "reserve"
+) {
+  if (!selectedItems.length || budgetKrw <= 0) {
+    return { totalBuyKrw: 0, deltaKrw: budgetKrw, endReserveKrw: reserveKrw + budgetKrw, leftoverBudgetKrw: budgetKrw, orders: [] };
   }
   const fx = getFx();
 
@@ -102,29 +119,29 @@ export function computeAllocationKrw(watchedItems, budgetKrw, reserveKrw, target
   if (useCustomWeights) {
     const raw = {};
     let sum = 0;
-    watchedItems.forEach((item) => {
+    selectedItems.forEach((item) => {
       const w = Math.max(0, Number(targetWeights[item.ticker] ?? 0));
       raw[item.ticker] = w;
       sum += w;
     });
     if (sum > 0) {
-      watchedItems.forEach((item) => {
+      selectedItems.forEach((item) => {
         normW[item.ticker] = raw[item.ticker] / sum;
       });
     } else {
-      watchedItems.forEach((item) => {
-        normW[item.ticker] = 1 / watchedItems.length;
+      selectedItems.forEach((item) => {
+        normW[item.ticker] = 1 / selectedItems.length;
       });
     }
   } else {
-    watchedItems.forEach((item) => {
-      normW[item.ticker] = 1 / watchedItems.length;
+    selectedItems.forEach((item) => {
+      normW[item.ticker] = 1 / selectedItems.length;
     });
   }
 
   const baseByTicker = {};
   let totalDesiredKrw = 0;
-  watchedItems.forEach((item) => {
+  selectedItems.forEach((item) => {
     const base = budgetKrw * normW[item.ticker];
     baseByTicker[item.ticker] = base;
     totalDesiredKrw += base * item.liveMult;
@@ -133,30 +150,62 @@ export function computeAllocationKrw(watchedItems, budgetKrw, reserveKrw, target
   const maxAvailKrw = budgetKrw + Math.max(0, reserveKrw);
   const scale = totalDesiredKrw > maxAvailKrw && totalDesiredKrw > 0 ? maxAvailKrw / totalDesiredKrw : 1.0;
 
-  const orders = watchedItems.map((item) => {
+  // Step 1: Whole-share floor allocation per selected ticker
+  const orders = selectedItems.map((item) => {
     const weightPct = Math.round(normW[item.ticker] * 1000) / 10;
-    const amountKrw = Math.round(baseByTicker[item.ticker] * item.liveMult * scale);
-    const amountUsd = amountKrw / fx;
+    const targetKrw = Math.round(baseByTicker[item.ticker] * item.liveMult * scale);
+    const isKr = !!item.isKr;
+    const sharePriceKrw = isKr ? Number(item.price_krw || item.price || 0) : Number(item.price || 0) * fx;
+    const shares = sharePriceKrw > 0 && item.liveMult > 0 ? Math.floor(targetKrw / sharePriceKrw) : 0;
+    const amountKrw = Math.round(shares * sharePriceKrw);
     return {
       ticker: item.ticker,
+      displayTitle: isKr ? item.name : item.ticker,
       name: item.name,
       isEtf: !!item.isEtf,
-      price: item.price,
+      isKr,
+      price: isKr ? sharePriceKrw : Number(item.price || 0),
+      priceKrw: Math.round(sharePriceKrw),
       mult: item.liveMult,
       emoji: item.liveEmoji,
       short: item.liveShort,
       badgeCls: item.liveBadgeCls,
       weightPct,
+      targetKrw,
+      shares,
+      extraFillShares: 0,
       amountKrw,
-      amountUsd,
-      shares: item.price > 0 ? amountUsd / item.price : 0,
+      amountUsd: amountKrw / fx,
     };
   });
+
+  // Step 2: Optional "fill" mode — use unspent budget/cap to buy extra whole shares of cheapest eligible ticker(s)
+  let spendCapKrw = Math.min(maxAvailKrw, Math.round(totalDesiredKrw));
+  let spentKrw = orders.reduce((a, o) => a + o.amountKrw, 0);
+  if (remainderMode === "fill" && spendCapKrw > spentKrw) {
+    let rem = spendCapKrw - spentKrw;
+    const eligible = orders
+      .filter((o) => o.mult > 0 && o.priceKrw > 0)
+      .sort((a, b) => a.priceKrw - b.priceKrw || b.mult - a.mult);
+    let safety = 0;
+    while (eligible.length && safety < 200) {
+      safety++;
+      const pick = eligible.find((o) => o.priceKrw <= rem);
+      if (!pick) break;
+      pick.shares += 1;
+      pick.extraFillShares += 1;
+      pick.amountKrw = Math.round(pick.shares * pick.priceKrw);
+      pick.amountUsd = pick.amountKrw / fx;
+      rem -= pick.priceKrw;
+      spentKrw += pick.priceKrw;
+    }
+  }
 
   const totalBuyKrw = orders.reduce((a, o) => a + o.amountKrw, 0);
   const deltaKrw = budgetKrw - totalBuyKrw;
   const endReserveKrw = Math.max(0, reserveKrw + deltaKrw);
-  return { totalBuyKrw, deltaKrw, endReserveKrw, orders };
+  const leftoverBudgetKrw = Math.max(0, Math.round(totalDesiredKrw) - totalBuyKrw);
+  return { totalBuyKrw, deltaKrw, endReserveKrw, leftoverBudgetKrw, orders };
 }
 
 /**

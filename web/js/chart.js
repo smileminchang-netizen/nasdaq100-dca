@@ -3,6 +3,7 @@
 import {
   state,
   saveLocalState,
+  isDarkActive,
   getFx,
   fmtUsd,
   fmtKrw,
@@ -18,7 +19,7 @@ let livePollTimer = null;
 
 export const tvPrefs = {
   tf: "d",           // d (일) | w (주) | m (달)
-  range: "6M",       // 1M | 3M | 6M | 1Y | ALL
+  range: "5Y",       // 1M | 3M | 6M | 1Y | 3Y | 5Y | ALL
   type: "candle",    // candle | line
   ma1On: true,
   ma2On: true,
@@ -74,22 +75,7 @@ export function tvChartShellHtml(subHint) {
         <div class="tv-btn-group" id="tvTfBtns">
           <button class="tv-btn ${tvPrefs.tf === "d" ? "active" : ""}" data-tf="d" type="button">일</button>
           <button class="tv-btn ${tvPrefs.tf === "w" ? "active" : ""}" data-tf="w" type="button">주</button>
-          <button class="tv-btn ${tvPrefs.tf === "m" ? "active" : ""}" data-tf="m" type="button">달</button>
-        </div>
-        <div class="tv-btn-group">
-          <button class="tv-btn ${tvPrefs.type === "candle" ? "active" : ""}" id="tvTypeCandle" type="button">캔들</button>
-          <button class="tv-btn ${tvPrefs.type === "line" ? "active" : ""}" id="tvTypeLine" type="button">라인</button>
-          <button class="tv-btn ${tvPrefs.expanded ? "active" : ""}" id="tvExpandBtn" type="button">${tvPrefs.expanded ? "축소" : "확대"}</button>
-        </div>
-      </div>
-
-      <div class="tv-toolbar">
-        <div class="tv-btn-group" id="tvRangeBtns">
-          <button class="tv-btn ${tvPrefs.range === "1M" ? "active" : ""}" data-range="1M" type="button">1M</button>
-          <button class="tv-btn ${tvPrefs.range === "3M" ? "active" : ""}" data-range="3M" type="button">3M</button>
-          <button class="tv-btn ${tvPrefs.range === "6M" ? "active" : ""}" data-range="6M" type="button">6M</button>
-          <button class="tv-btn ${tvPrefs.range === "1Y" ? "active" : ""}" data-range="1Y" type="button">1Y</button>
-          <button class="tv-btn ${tvPrefs.range === "ALL" ? "active" : ""}" data-range="ALL" type="button">전체</button>
+          <button class="tv-btn ${tvPrefs.tf === "m" ? "active" : ""}" data-tf="m" type="button">월</button>
         </div>
         <div class="tv-btn-group">
           <button class="tv-ma-chip ${tvPrefs.ma1On ? "active-20" : ""}" id="tvToggleMa1" type="button">MA${p1}</button>
@@ -99,17 +85,34 @@ export function tvChartShellHtml(subHint) {
         </div>
       </div>
 
+      <div class="tv-toolbar">
+        <div class="tv-btn-group" id="tvRangeBtns" style="flex-wrap:wrap;">
+          <button class="tv-btn ${tvPrefs.range === "1M" ? "active" : ""}" data-range="1M" type="button">1M</button>
+          <button class="tv-btn ${tvPrefs.range === "6M" ? "active" : ""}" data-range="6M" type="button">6M</button>
+          <button class="tv-btn ${tvPrefs.range === "1Y" ? "active" : ""}" data-range="1Y" type="button">1Y</button>
+          <button class="tv-btn ${tvPrefs.range === "3Y" ? "active" : ""}" data-range="3Y" type="button">3Y</button>
+          <button class="tv-btn ${tvPrefs.range === "5Y" ? "active" : ""}" data-range="5Y" type="button">5Y</button>
+          <button class="tv-btn ${tvPrefs.range === "ALL" ? "active" : ""}" data-range="ALL" type="button">전체</button>
+        </div>
+        <div class="tv-btn-group">
+          <button class="tv-btn ${tvPrefs.type === "candle" ? "active" : ""}" id="tvTypeCandle" type="button">캔들</button>
+          <button class="tv-btn ${tvPrefs.type === "line" ? "active" : ""}" id="tvTypeLine" type="button">라인</button>
+          <button class="tv-btn ${tvPrefs.type === "drawdown" ? "active" : ""}" id="tvTypeDrawdown" type="button" title="5년 전고점 대비 낙폭(%) 수중 차트">낙폭%</button>
+          <button class="tv-btn ${tvPrefs.expanded ? "active" : ""}" id="tvExpandBtn" type="button">${tvPrefs.expanded ? "축소" : "확대"}</button>
+        </div>
+      </div>
+
       <div id="tvMaEditor" class="tv-ma-editor">
         <div>
-          <label style="color:#f7931a;">MA1</label>
+          <label style="color:#b45309;">MA1</label>
           <input id="tvMa1Input" type="number" min="2" max="400" value="${p1}" />
         </div>
         <div>
-          <label style="color:#6ea0ff;">MA2</label>
+          <label style="color:#2563eb;">MA2</label>
           <input id="tvMa2Input" type="number" min="2" max="400" value="${p2}" />
         </div>
         <div>
-          <label style="color:#ce93d8;">MA3</label>
+          <label style="color:#7c3aed;">MA3</label>
           <input id="tvMa3Input" type="number" min="2" max="400" value="${p3}" />
         </div>
         <button id="tvApplyMaBtn" class="tv-confirm-btn" style="height:28px;" type="button">적용</button>
@@ -133,7 +136,7 @@ export function tvChartShellHtml(subHint) {
             <svg viewBox="0 0 24 24"><line x1="12" y1="3" x2="12" y2="9"/><circle cx="12" cy="12" r="2.5"/><line x1="12" y1="15" x2="12" y2="21"/></svg>
           </button>
           <button class="tv-tool-btn ${tvPrefs.tool === "box" ? "active" : ""}" data-tool="box" title="구간 상승·하락 박스 측정" type="button">
-            <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><circle cx="5" cy="5" r="2" fill="#131722"/><circle cx="19" cy="5" r="2" fill="#131722"/><circle cx="5" cy="19" r="2" fill="#131722"/><circle cx="19" cy="19" r="2" fill="#131722"/></svg>
+            <svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/><circle cx="5" cy="5" r="2" fill="#ffffff"/><circle cx="19" cy="5" r="2" fill="#ffffff"/><circle cx="5" cy="19" r="2" fill="#ffffff"/><circle cx="19" cy="19" r="2" fill="#ffffff"/></svg>
           </button>
         </div>
         <div style="display:flex; align-items:center; gap:6px;">
@@ -157,7 +160,7 @@ export function tvChartShellHtml(subHint) {
 
 export async function fetchTickerChartData(ticker) {
   if (chartCache[ticker]) return chartCache[ticker];
-  const res = await fetch(`./data/charts/${encodeURIComponent(ticker)}.json`);
+  const res = await fetch(`./data/charts/${encodeURIComponent(ticker)}.json?v=5y`);
   if (!res.ok) throw new Error(`Chart HTTP ${res.status}`);
   const data = await res.json();
   chartCache[ticker] = {
@@ -169,20 +172,145 @@ export async function fetchTickerChartData(ticker) {
 }
 
 function sliceBarsForTfAndRange(bars, tf, range) {
-  if (range === "ALL") return bars;
+  if (!bars || !bars.length || range === "ALL") return bars || [];
+  const daysMap = {
+    "1M": 32,
+    "3M": 93,
+    "6M": 184,
+    "1Y": 366,
+    "3Y": 1096,
+    "5Y": 1827,
+  };
+  const days = daysMap[range];
+  if (!days) return bars;
+  const lastTs = Date.parse(bars[bars.length - 1].t);
+  if (!isNaN(lastTs)) {
+    const cutoffTs = lastTs - days * 86400000;
+    const filtered = bars.filter((b) => Date.parse(b.t) >= cutoffTs);
+    if (filtered.length >= 4) return filtered;
+  }
   if (tf === "d") {
-    const map = { "1M": 22, "3M": 65, "6M": 130, "1Y": 252 };
-    return bars.slice(-(map[range] || 130));
+    const map = { "1M": 22, "3M": 65, "6M": 130, "1Y": 252, "3Y": 756, "5Y": 1260 };
+    return bars.slice(-(map[range] || 1260));
   }
   if (tf === "w") {
-    const map = { "1M": 8, "3M": 15, "6M": 26, "1Y": 52 };
-    return bars.slice(-(map[range] || 104));
+    const map = { "1M": 6, "3M": 14, "6M": 26, "1Y": 52, "3Y": 156, "5Y": 260 };
+    return bars.slice(-(map[range] || 260));
   }
-  if (tf === "m") {
-    const map = { "1M": 12, "3M": 24, "6M": 36, "1Y": 60 };
-    return bars.slice(-(map[range] || 120));
+  const map = { "1M": 6, "3M": 12, "6M": 18, "1Y": 24, "3Y": 36, "5Y": 60 };
+  return bars.slice(-(map[range] || 60));
+}
+
+function computeSimpleRsi(closes, period = 14) {
+  if (!closes || closes.length < period + 1) return 50;
+  let gains = 0, losses = 0;
+  for (let i = closes.length - period; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d >= 0) gains += d;
+    else losses -= d;
   }
-  return bars;
+  if (losses === 0) return 100;
+  return 100 - 100 / (1 + gains / losses);
+}
+
+export function computeMultiYearTickerStats(tfBundle) {
+  const daily = (tfBundle && tfBundle.d) || [];
+  if (daily.length < 30) return null;
+  const lastBar = daily[daily.length - 1];
+  const lastTs = Date.parse(lastBar.t);
+  const price = lastBar.c;
+
+  // 5Y range & cumulative return
+  const cutoff5y = lastTs - 1827 * 86400000;
+  const bars5y = daily.filter((b) => Date.parse(b.t) >= cutoff5y);
+  const spanBars = bars5y.length >= 20 ? bars5y : daily;
+  let high5y = -Infinity, low5y = Infinity;
+  spanBars.forEach((b) => {
+    if (b.h > high5y) high5y = b.h;
+    if (b.l < low5y) low5y = b.l;
+  });
+  const first5y = spanBars[0];
+  const ret5yPct = first5y.c > 0 ? ((price - first5y.c) / first5y.c) * 100 : 0;
+  const actualYears = Math.max(0.5, (lastTs - Date.parse(first5y.t)) / (365.25 * 86400000));
+  const cagr5yPct = first5y.c > 0 && actualYears >= 1 ? (Math.pow(price / first5y.c, 1 / actualYears) - 1) * 100 : null;
+  const pos5y = high5y > low5y ? Math.max(0, Math.min(100, ((price - low5y) / (high5y - low5y)) * 100)) : 50;
+
+  // Multi-horizon (1Y / 3Y / 5Y) monthly Smart DCA vs Fixed DCA backtest
+  const backtests = {};
+  [1, 3, 5].forEach((yrs) => {
+    const cut = lastTs - yrs * 365.25 * 86400000;
+    const sub = daily.filter((b) => Date.parse(b.t) >= cut);
+    if (sub.length < 40) return;
+    // Sample 1 checkpoint per month
+    const byYm = {};
+    sub.forEach((b, idx) => {
+      const ym = b.t.slice(0, 7);
+      if (!byYm[ym]) byYm[ym] = { bar: b, subIdx: idx };
+    });
+    const checkpoints = Object.values(byYm);
+    if (checkpoints.length < 6) return;
+
+    const budget = 1000;
+    let fixedShares = 0, fixedInv = 0;
+    let smartShares = 0, smartInv = 0, reserve = 0;
+
+    checkpoints.forEach(({ bar, subIdx }) => {
+      const px = bar.c;
+      if (px <= 0) return;
+      fixedShares += budget / px;
+      fixedInv += budget;
+
+      const winStart = Math.max(0, subIdx - 252);
+      const win = sub.slice(winStart, subIdx + 1);
+      let hi = px;
+      win.forEach((w) => { if (w.c > hi) hi = w.c; });
+      const dd = hi > 0 ? (px - hi) / hi : 0;
+      const rsi = computeSimpleRsi(win.slice(-30).map((w) => w.c), 14);
+
+      let mult = 1.0;
+      if (dd <= -0.20 || (dd <= -0.14 && rsi <= 42)) mult = 2.0;
+      else if (dd <= -0.10 || rsi <= 38) mult = 1.5;
+      else if (dd > -0.02 && rsi >= 66) mult = 0.5;
+
+      const desired = budget * mult;
+      const avail = budget + reserve;
+      const spend = Math.min(desired, avail);
+      reserve = Math.max(0, avail - spend);
+      smartShares += spend / px;
+      smartInv += spend;
+    });
+
+    const committed = budget * checkpoints.length;
+    const fixedVal = fixedShares * price;
+    const smartVal = smartShares * price + reserve;
+    const fixedRet = fixedInv > 0 ? ((fixedVal - fixedInv) / fixedInv) * 100 : 0;
+    const smartRet = committed > 0 ? ((smartVal - committed) / committed) * 100 : 0;
+    const fixedAvg = fixedShares > 0 ? fixedInv / fixedShares : price;
+    const smartAvg = smartShares > 0 ? smartInv / smartShares : price;
+    const avgDiff = fixedAvg > 0 ? ((smartAvg - fixedAvg) / fixedAvg) * 100 : 0;
+
+    backtests[yrs] = {
+      months: checkpoints.length,
+      startYm: checkpoints[0].bar.t.slice(0, 7),
+      endYm: lastBar.t.slice(0, 7),
+      fixedRet: Number(fixedRet.toFixed(1)),
+      smartRet: Number(smartRet.toFixed(1)),
+      alpha: Number((smartRet - fixedRet).toFixed(1)),
+      avgDiff: Number(avgDiff.toFixed(2)),
+    };
+  });
+
+  return {
+    firstDate: first5y.t,
+    lastDate: lastBar.t,
+    yearsSpan: Number(actualYears.toFixed(1)),
+    high5y,
+    low5y,
+    pos5y,
+    ret5yPct: Number(ret5yPct.toFixed(1)),
+    cagr5yPct: cagr5yPct !== null ? Number(cagr5yPct.toFixed(1)) : null,
+    backtests,
+  };
 }
 
 export function applyLiveQuoteToPayload(ticker, live) {
@@ -263,7 +391,7 @@ export function restartLivePolling(onRender) {
 }
 
 export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = {}) {
-  const { onRender, onSyncSettings, isKrwNative = false } = callbacks;
+  const { onRender, onSyncSettings, isKrwNative = false, onStatsReady = null, heldAvgPrice = 0 } = callbacks;
   destroyActiveChart();
   const canvasEl = document.getElementById("tvCanvas");
   const overlaySvg = document.getElementById("tvOverlaySvg");
@@ -289,6 +417,13 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
     const dl = document.getElementById("tvDateLabel");
     if (dl) dl.textContent = "간편 추이 차트 (차트 데이터 대기)";
     return;
+  }
+
+  if (onStatsReady) {
+    try {
+      const stats = computeMultiYearTickerStats(tfBundle);
+      if (stats) onStatsReady(stats);
+    } catch (_) {}
   }
 
   if (!isKrwNative && state.finnhubKey && state.finnhubKey.trim()) {
@@ -375,6 +510,17 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
     if (m2Btn) m2Btn.textContent = `MA${p2p}`;
     if (m3Btn) m3Btn.textContent = `MA${p3p}`;
 
+    let peakRun = 0;
+    let maxDdInSlice = 0;
+    const ddByTime = {};
+    sliced.forEach((b) => {
+      if (b.h > peakRun) peakRun = b.h;
+      if (b.c > peakRun) peakRun = b.c;
+      const ddPct = peakRun > 0 ? ((b.c - peakRun) / peakRun) * 100 : 0;
+      if (ddPct < maxDdInSlice) maxDdInSlice = ddPct;
+      ddByTime[b.t] = Number(ddPct.toFixed(2));
+    });
+
     const updateHudForBar = (b, isDefault = false) => {
       const dateEl = document.getElementById("tvDateLabel");
       const ohlcEl = document.getElementById("tvOhlcLabel");
@@ -386,6 +532,16 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       const periodLabel = tvPrefs.tf === "m" ? b.t.slice(0, 7) : b.t;
       dateEl.innerHTML = `${periodLabel} [${tfNameMap[tvPrefs.tf]}] ${isDefault ? "최근" : ""} · <span class="${dayChgCls}">${dayChgStr}</span>`;
       const cPair = fmtChartPx(b.c);
+
+      if (tvPrefs.type === "drawdown") {
+        const curDd = ddByTime[b.t] ?? 0;
+        ohlcEl.innerHTML =
+          `전고점 대비 <strong class="text-red">${curDd.toFixed(1)}%</strong> · ` +
+          `<span class="muted">종가 ${cPair.primary} · 구간 MDD ${maxDdInSlice.toFixed(1)}%</span>`;
+        maEl.innerHTML = `<span class="muted">수중 낙폭(Underwater) 뷰: -15% · -25% 이하 구간이 역사적 분할매수 호기</span>`;
+        return;
+      }
+
       const ohlcSub = isKrwNative
         ? `시${Math.round(b.o).toLocaleString()} 고${Math.round(b.h).toLocaleString()} 저${Math.round(b.l).toLocaleString()}`
         : `시${b.o} 고${b.h} 저${b.l}`;
@@ -394,9 +550,9 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
         `<span class="muted">${ohlcSub}</span>`;
 
       const maParts = [];
-      if (tvPrefs.ma1On && ma1Map[b.t]) maParts.push(`<span style="color:#f7931a;">MA${p1p} ${fmtMaVal(ma1Map[b.t])}</span>`);
-      if (tvPrefs.ma2On && ma2Map[b.t]) maParts.push(`<span style="color:#6ea0ff;">MA${p2p} ${fmtMaVal(ma2Map[b.t])}</span>`);
-      if (tvPrefs.ma3On && ma3Map[b.t]) maParts.push(`<span style="color:#ce93d8;">MA${p3p} ${fmtMaVal(ma3Map[b.t])}</span>`);
+      if (tvPrefs.ma1On && ma1Map[b.t]) maParts.push(`<span style="color:#b45309;">MA${p1p} ${fmtMaVal(ma1Map[b.t])}</span>`);
+      if (tvPrefs.ma2On && ma2Map[b.t]) maParts.push(`<span style="color:#2563eb;">MA${p2p} ${fmtMaVal(ma2Map[b.t])}</span>`);
+      if (tvPrefs.ma3On && ma3Map[b.t]) maParts.push(`<span style="color:#7c3aed;">MA${p3p} ${fmtMaVal(ma3Map[b.t])}</span>`);
       if (b.v) maParts.push(`<span class="muted">Vol ${(b.v / 1e6).toFixed(2)}M</span>`);
       maEl.innerHTML = maParts.join("");
     };
@@ -432,16 +588,25 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
     canvasEl.classList.toggle("expanded", tvPrefs.expanded);
     const chartW = Math.max(260, canvasEl.clientWidth || window.innerWidth - 60);
 
+    const dark = isDarkActive();
+    const chartBg = dark ? "#161b22" : "#ffffff";
+    const chartGrid = dark ? "#212834" : "#f1f5f9";
+    const chartBorder = dark ? "#2d3744" : "#e5e8eb";
+    const chartText = dark ? "#8b95a5" : "#6b7684";
+
     const chart = window.LightweightCharts.createChart(canvasEl, {
       width: chartW,
       height: chartH,
-      layout: { background: { type: "solid", color: "#131722" }, textColor: "#787b86", fontSize: 10 },
+      layout: { background: { type: "solid", color: chartBg }, textColor: chartText, fontSize: 10.5 },
       grid: {
-        vertLines: { color: "rgba(42, 46, 57, 0.5)" },
-        horzLines: { color: "rgba(42, 46, 57, 0.5)" },
+        vertLines: { color: chartGrid },
+        horzLines: { color: chartGrid },
       },
-      rightPriceScale: { borderColor: "#2a2e39", scaleMargins: { top: 0.08, bottom: 0.22 } },
-      timeScale: { borderColor: "#2a2e39", timeVisible: false },
+      rightPriceScale: {
+        borderColor: chartBorder,
+        scaleMargins: tvPrefs.type === "drawdown" ? { top: 0.08, bottom: 0.08 } : { top: 0.08, bottom: 0.22 },
+      },
+      timeScale: { borderColor: chartBorder, timeVisible: false, minBarSpacing: 0.12 },
       crosshair: { mode: window.LightweightCharts.CrosshairMode.Normal },
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       handleScale: { pinch: true, mouseWheel: true, axisPressedMouseMove: true },
@@ -449,54 +614,142 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
     activeTvChart = chart;
 
     let mainSeries = null;
-    if (tvPrefs.type === "candle") {
+    if (tvPrefs.type === "drawdown") {
+      // Underwater Drawdown (%) Area Chart (0% at top, negative drawdown below)
+      mainSeries = chart.addBaselineSeries
+        ? chart.addBaselineSeries({
+            baseValue: { type: "price", price: 0 },
+            topLineColor: "#059669",
+            topFillColor1: "rgba(5,150,105,0.05)",
+            topFillColor2: "rgba(5,150,105,0.01)",
+            bottomLineColor: "#dc2626",
+            bottomFillColor1: "rgba(220,38,38,0.06)",
+            bottomFillColor2: "rgba(220,38,38,0.30)",
+            lineWidth: 1.8,
+            priceFormat: { type: "custom", formatter: (p) => `${p.toFixed(0)}%` },
+          })
+        : chart.addAreaSeries({
+            lineColor: "#dc2626",
+            topColor: "rgba(220,38,38,0.08)",
+            bottomColor: "rgba(220,38,38,0.28)",
+            lineWidth: 2,
+          });
+      mainSeries.setData(sliced.map((b) => ({ time: b.t, value: ddByTime[b.t] ?? 0 })));
+      if (typeof mainSeries.createPriceLine === "function") {
+        [-10, -20, -30].forEach((lvl) => {
+          if (maxDdInSlice <= lvl + 3) {
+            mainSeries.createPriceLine({
+              price: lvl,
+              color: lvl === -20 ? "#d97706" : lvl === -30 ? "#059669" : chartBorder,
+              lineWidth: 1,
+              lineStyle: 2,
+              axisLabelVisible: true,
+              title: lvl === -20 ? "1.5x 매수선" : lvl === -30 ? "2.0x 공포선" : "",
+            });
+          }
+        });
+      }
+    } else if (tvPrefs.type === "candle") {
       mainSeries = chart.addCandlestickSeries({
-        upColor: "#089981",
-        downColor: "#f23645",
+        upColor: "#059669",
+        downColor: "#dc2626",
         borderVisible: false,
-        wickUpColor: "#089981",
-        wickDownColor: "#f23645",
+        wickUpColor: "#059669",
+        wickDownColor: "#dc2626",
       });
       mainSeries.setData(sliced.map((b) => ({ time: b.t, open: b.o, high: b.h, low: b.l, close: b.c })));
     } else {
       const isUp = rangePct >= 0;
       mainSeries = chart.addAreaSeries({
-        lineColor: isUp ? "#089981" : "#f23645",
-        topColor: isUp ? "rgba(8,153,129,0.28)" : "rgba(242,54,69,0.28)",
-        bottomColor: "rgba(19,23,34,0.0)",
+        lineColor: isUp ? "#059669" : "#dc2626",
+        topColor: isUp ? "rgba(5,150,105,0.20)" : "rgba(220,38,38,0.20)",
+        bottomColor: dark ? "rgba(22,27,34,0.0)" : "rgba(255,255,255,0.0)",
         lineWidth: 2,
       });
       mainSeries.setData(sliced.map((b) => ({ time: b.t, value: b.c })));
     }
 
-    const volSeries = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "" });
-    volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-    volSeries.setData(
-      sliced.map((b) => ({
-        time: b.t,
-        value: b.v,
-        color: b.c >= b.o ? "rgba(8,153,129,0.32)" : "rgba(242,54,69,0.32)",
-      }))
-    );
+    if (tvPrefs.type !== "drawdown") {
+      const volSeries = chart.addHistogramSeries({ priceFormat: { type: "volume" }, priceScaleId: "" });
+      volSeries.priceScale().applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+      volSeries.setData(
+        sliced.map((b) => ({
+          time: b.t,
+          value: b.v,
+          color: b.c >= b.o ? "rgba(5,150,105,0.24)" : "rgba(220,38,38,0.24)",
+        }))
+      );
 
-    const addMaSeries = (maMap, color, enabled) => {
-      if (!enabled) return;
-      const pts = sliced.filter((b) => maMap[b.t] !== undefined).map((b) => ({ time: b.t, value: maMap[b.t] }));
-      if (!pts.length) return;
-      const line = chart.addLineSeries({
-        color,
-        lineWidth: 1.5,
-        priceLineVisible: false,
-        lastValueVisible: false,
-        crosshairMarkerVisible: false,
-      });
-      line.setData(pts);
-    };
-    addMaSeries(ma1Map, "#f7931a", tvPrefs.ma1On);
-    addMaSeries(ma2Map, "#2962ff", tvPrefs.ma2On);
-    addMaSeries(ma3Map, "#ab47bc", tvPrefs.ma3On);
+      const addMaSeries = (maMap, color, enabled) => {
+        if (!enabled) return;
+        const pts = sliced.filter((b) => maMap[b.t] !== undefined).map((b) => ({ time: b.t, value: maMap[b.t] }));
+        if (!pts.length) return;
+        const line = chart.addLineSeries({
+          color,
+          lineWidth: 1.6,
+          priceLineVisible: false,
+          lastValueVisible: false,
+          crosshairMarkerVisible: false,
+        });
+        line.setData(pts);
+      };
+      addMaSeries(ma1Map, "#d97706", tvPrefs.ma1On);
+      addMaSeries(ma2Map, "#2563eb", tvPrefs.ma2On);
+      addMaSeries(ma3Map, "#7c3aed", tvPrefs.ma3On);
+
+      if (heldAvgPrice && heldAvgPrice > 0 && mainSeries && typeof mainSeries.createPriceLine === "function") {
+        mainSeries.createPriceLine({
+          price: Number(heldAvgPrice),
+          color: "#2563eb",
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: "내 평단",
+        });
+      }
+    }
+
+    // Plot Buy (B) / Sell (S) trade execution markers directly on the chart!
+    if (mainSeries && typeof mainSeries.setMarkers === "function") {
+      const tickerTrades = (state.trades || []).filter((tr) => tr.ticker === ticker && tr.date);
+      if (tickerTrades.length > 0) {
+        const barTimes = sliced.map((b) => b.t);
+        const snapTime = (dtStr) => {
+          if (barByTime[dtStr]) return dtStr;
+          // Find nearest bar on or after trade date within sliced range
+          for (let i = 0; i < barTimes.length; i++) {
+            if (barTimes[i] >= dtStr) return barTimes[i];
+          }
+          return null;
+        };
+        const byTime = {};
+        tickerTrades.forEach((tr) => {
+          const snapped = snapTime(String(tr.date).slice(0, 10));
+          if (!snapped || snapped < barTimes[0]) return;
+          const isSell = tr.side === "SELL";
+          const key = `${snapped}_${isSell ? "S" : "B"}`;
+          if (!byTime[key]) {
+            byTime[key] = { time: snapped, isSell, qty: 0 };
+          }
+          byTime[key].qty += Number(tr.qty) || 0;
+        });
+        const markers = Object.values(byTime)
+          .sort((a, b) => a.time.localeCompare(b.time))
+          .map((m) => ({
+            time: m.time,
+            position: m.isSell ? "aboveBar" : "belowBar",
+            color: m.isSell ? "#dc2626" : "#059669",
+            shape: m.isSell ? "arrowDown" : "arrowUp",
+            text: `${m.isSell ? "S" : "B"} ${Number(m.qty.toFixed(1))}주`,
+          }));
+        if (markers.length) mainSeries.setMarkers(markers);
+      }
+    }
 
     chart.timeScale().fitContent();
+    if (sliced.length > 2) {
+      chart.timeScale().setVisibleLogicalRange({ from: 0, to: sliced.length - 1 });
+    }
 
     const toXY = (pt) => ({
       x: chart.timeScale().timeToCoordinate(pt.time),
@@ -542,13 +795,13 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       if (activeGuidePt) {
         const g = toXY(activeGuidePt);
         if (g.x !== null && g.y !== null) {
-          els.push(`<line x1="${g.x}" y1="0" x2="${g.x}" y2="${plotH}" stroke="rgba(240,243,250,0.35)" stroke-width="1" stroke-dasharray="3 3"/>`);
-          els.push(`<line x1="0" y1="${g.y}" x2="${plotW}" y2="${g.y}" stroke="rgba(240,243,250,0.35)" stroke-width="1" stroke-dasharray="3 3"/>`);
+          els.push(`<line x1="${g.x}" y1="0" x2="${g.x}" y2="${plotH}" stroke="rgba(25,31,40,0.30)" stroke-width="1" stroke-dasharray="3 3"/>`);
+          els.push(`<line x1="0" y1="${g.y}" x2="${plotW}" y2="${g.y}" stroke="rgba(25,31,40,0.30)" stroke-width="1" stroke-dasharray="3 3"/>`);
         }
       }
 
       const drawHandle = (x, y, highlight) => {
-        els.push(`<circle cx="${x}" cy="${y}" r="${highlight ? 5.5 : 4.5}" fill="#131722" stroke="${highlight ? "#ffffff" : "#2962ff"}" stroke-width="2"/>`);
+        els.push(`<circle cx="${x}" cy="${y}" r="${highlight ? 5.5 : 4.5}" fill="#ffffff" stroke="${highlight ? "#191f28" : "#2563eb"}" stroke-width="2"/>`);
       };
 
       drawings.forEach((d) => {
@@ -556,8 +809,8 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
         if (d.kind === "hline") {
           const y = mainSeries.priceToCoordinate(d.p1.price);
           if (y === null || y < 0 || y > plotH) return;
-          els.push(`<line x1="0" y1="${y}" x2="${plotW}" y2="${y}" stroke="#2962ff" stroke-width="1.6"/>`);
-          els.push(`<rect x="${plotW + 1}" y="${y - 9}" width="52" height="18" rx="2" fill="#2962ff"/>`);
+          els.push(`<line x1="0" y1="${y}" x2="${plotW}" y2="${y}" stroke="#2563eb" stroke-width="1.6"/>`);
+          els.push(`<rect x="${plotW + 1}" y="${y - 9}" width="52" height="18" rx="2" fill="#2563eb"/>`);
           els.push(`<text x="${plotW + 27}" y="${y + 3}" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">${d.p1.price.toFixed(1)}</text>`);
           if (isSel) {
             const hx = chart.timeScale().timeToCoordinate(d.p1.time) ?? plotW * 0.5;
@@ -568,9 +821,9 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
         if (d.kind === "vline") {
           const x = chart.timeScale().timeToCoordinate(d.p1.time);
           if (x === null || x < 0 || x > plotW) return;
-          els.push(`<line x1="${x}" y1="0" x2="${x}" y2="${plotH}" stroke="#2962ff" stroke-width="1.5" stroke-dasharray="4 3"/>`);
+          els.push(`<line x1="${x}" y1="0" x2="${x}" y2="${plotH}" stroke="#2563eb" stroke-width="1.5" stroke-dasharray="4 3"/>`);
           const lx = Math.max(2, Math.min(plotW - 68, x - 34));
-          els.push(`<rect x="${lx}" y="4" width="68" height="17" rx="3" fill="#2962ff"/>`);
+          els.push(`<rect x="${lx}" y="4" width="68" height="17" rx="3" fill="#2563eb"/>`);
           els.push(`<text x="${lx + 34}" y="15.5" text-anchor="middle" fill="#ffffff" font-size="9" font-weight="700">${d.p1.time}</text>`);
           if (isSel) {
             const hy = mainSeries.priceToCoordinate(d.p1.price) ?? plotH * 0.5;
@@ -588,13 +841,13 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
         const diffUsd = chronoEnd.price - chronoStart.price;
         const pct = chronoStart.price > 0 ? (diffUsd / chronoStart.price) * 100 : 0;
         const isUp = pct >= 0;
-        const mainColor = d.kind === "drange" ? "#2962ff" : isUp ? "#089981" : "#f23645";
+        const mainColor = d.kind === "drange" ? "#2563eb" : isUp ? "#059669" : "#dc2626";
         const fillCol =
           d.kind === "drange"
-            ? "rgba(41,98,255,0.16)"
+            ? "rgba(37,99,235,0.12)"
             : isUp
-            ? "rgba(8,153,129,0.20)"
-            : "rgba(242,54,69,0.20)";
+            ? "rgba(5,150,105,0.14)"
+            : "rgba(220,38,38,0.14)";
 
         const rx = Math.min(a.x, b.x);
         const ry = Math.min(a.y, b.y);
@@ -606,8 +859,8 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
         const dayDiff = Math.round(Math.abs(new Date(chronoEnd.time) - new Date(chronoStart.time)) / 86400000);
 
         if (d.kind === "drange") {
-          els.push(`<rect x="${rx}" y="0" width="${rw}" height="${plotH}" fill="${fillCol}" stroke="#2962ff" stroke-width="1"/>`);
-          els.push(`<line x1="${rx}" y1="${cy}" x2="${rx + rw}" y2="${cy}" stroke="#2962ff" stroke-width="1.6"/>`);
+          els.push(`<rect x="${rx}" y="0" width="${rw}" height="${plotH}" fill="${fillCol}" stroke="#2563eb" stroke-width="1"/>`);
+          els.push(`<line x1="${rx}" y1="${cy}" x2="${rx + rw}" y2="${cy}" stroke="#2563eb" stroke-width="1.6"/>`);
         } else {
           els.push(`<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="${fillCol}" stroke="${mainColor}" stroke-width="1.2"/>`);
           els.push(`<line x1="${cx}" y1="${a.y}" x2="${cx}" y2="${b.y}" stroke="${mainColor}" stroke-width="1.5"/>`);
@@ -637,7 +890,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       if (pendingStart) {
         const p = toXY(pendingStart);
         if (p.x !== null && p.y !== null) {
-          els.push(`<circle cx="${p.x}" cy="${p.y}" r="6" fill="#2962ff" stroke="#ffffff" stroke-width="2"/>`);
+          els.push(`<circle cx="${p.x}" cy="${p.y}" r="6" fill="#2563eb" stroke="#ffffff" stroke-width="2"/>`);
         }
       }
 
@@ -832,8 +1085,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
   document.querySelectorAll("#tvTfBtns button").forEach((btn) => {
     btn.onclick = () => {
       tvPrefs.tf = btn.dataset.tf;
-      if (tvPrefs.tf === "w" || tvPrefs.tf === "m") tvPrefs.range = "ALL";
-      else if (tvPrefs.range === "ALL") tvPrefs.range = "6M";
+      if (tvPrefs.tf === "m" && (tvPrefs.range === "1M" || tvPrefs.range === "6M")) tvPrefs.range = "5Y";
       document.querySelectorAll("#tvTfBtns button").forEach((b) => b.classList.toggle("active", b === btn));
       document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b.dataset.range === tvPrefs.range));
       drawings = [];
@@ -889,20 +1141,17 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
 
   const btnCandle = document.getElementById("tvTypeCandle");
   const btnLine = document.getElementById("tvTypeLine");
-  if (btnCandle && btnLine) {
-    btnCandle.onclick = () => {
-      tvPrefs.type = "candle";
-      btnCandle.classList.add("active");
-      btnLine.classList.remove("active");
-      renderChartView();
-    };
-    btnLine.onclick = () => {
-      tvPrefs.type = "line";
-      btnLine.classList.add("active");
-      btnCandle.classList.remove("active");
-      renderChartView();
-    };
-  }
+  const btnDd = document.getElementById("tvTypeDrawdown");
+  const syncTypeBtns = (t) => {
+    tvPrefs.type = t;
+    if (btnCandle) btnCandle.classList.toggle("active", t === "candle");
+    if (btnLine) btnLine.classList.toggle("active", t === "line");
+    if (btnDd) btnDd.classList.toggle("active", t === "drawdown");
+    renderChartView();
+  };
+  if (btnCandle) btnCandle.onclick = () => syncTypeBtns("candle");
+  if (btnLine) btnLine.onclick = () => syncTypeBtns("line");
+  if (btnDd) btnDd.onclick = () => syncTypeBtns("drawdown");
 
   const bindMaBtn = (id, key, activeCls) => {
     const el = document.getElementById(id);

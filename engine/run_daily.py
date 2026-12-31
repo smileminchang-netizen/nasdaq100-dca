@@ -10,6 +10,7 @@ from typing import Dict, List, Tuple
 
 from fetcher import (
     fetch_etf_summaries,
+    fetch_fx_5y_band,
     fetch_korean_assets,
     fetch_market_macro,
     fetch_schd_dividend_info,
@@ -143,8 +144,9 @@ def main() -> None:
             f"Score {e['dca_score']:4.1f} | ${e['price']:.2f} | DD {e['drawdown_52w']:+.1%} | RSI {e['rsi_14']:.1f}"
         )
 
-    print("[5/6] Fetching Korean stocks & domestic ETFs (KRX / KRW)...")
+    print("[5/6] Fetching Korean stocks, ISA/Pension ETFs & 5Y USD/KRW FX band...")
     kr_assets = fetch_korean_assets(macro, charts_dir=charts_dir)
+    fx_band_5y = fetch_fx_5y_band(charts_dir=charts_dir)
     for k in kr_assets:
         print(
             f"      {k['signal_emoji']} {k['ticker']} {k['name']} | ₩{k['price_krw']:,.0f} ({k['day_change_pct']:+.2f}%) | "
@@ -167,6 +169,7 @@ def main() -> None:
         "generated_at": macro.as_of,
         "default_weights": asdict(weights),
         "macro": asdict(macro),
+        "fx_band_5y": fx_band_5y,
         "schd": schd,
         "etfs": etfs,
         "kr_assets": kr_assets,
