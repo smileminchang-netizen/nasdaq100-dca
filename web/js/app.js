@@ -78,18 +78,23 @@ function getHeaderTitleForTab(tab) {
   if (tab === "assets") return "내 자산";
   if (tab === "explore") {
     const map = {
-      overview: "시장 · 관심 워치리스트",
-      stocks: "나스닥 100 스크리너",
-      etfs: "대표 미국 ETF 스크리너",
-      kr: "국내 주식 · ETF 시세",
+      overview: "시장 · 관심",
+      stocks: "나스닥 100",
+      etfs: "미국 ETF",
+      kr: "국내 · 연금ETF",
     };
     return map[state.exploreSubTab] || "시장 · 탐색";
   }
   if (tab === "strategy") {
-    return state.strategySubTab === "backtest" ? "장기 백테스트 · 복리" : "분할매수 · 리밸런싱";
+    const map = {
+      dca: "분할매수",
+      avgcalc: "물타기 계산기",
+      backtest: "미래 예측 · FIRE",
+    };
+    return map[state.strategySubTab] || "매수 · 전략";
   }
   if (tab === "dividend") {
-    return state.dividendSubTab === "tax" ? "절세 · 세금 관리" : "배당 캘린더 · SCHD";
+    return state.dividendSubTab === "tax" ? "절세 · 계좌" : "배당 · SCHD";
   }
   return "내 자산";
 }
@@ -2434,6 +2439,115 @@ function renderAll() {
   renderPortfolioAndCalendar(evaluated, etfs);
 }
 
+// Helper: unified searchable ticker catalog (KR 12 + US ETFs 18 + N100 98) with Korean aliases
+function getSearchableCatalog() {
+  const evaluated = getEvaluatedStocks();
+  const etfs = getEvaluatedEtfs();
+  const krAssets = getEvaluatedKrAssets();
+  const aliasMap = {
+    "458730": "타미당 한국판SCHD 미배당",
+    "446720": "솔미당 미배당",
+    "360750": "타미에스 s&p500 sp500",
+    "379800": "코미에스 s&p500 sp500",
+    "133690": "타미나 나스닥",
+    "379810": "코미나 나스닥",
+    "465580": "빅테크 매그니피센트 m7",
+    "441680": "타미커버드콜 한국판JEPQ",
+    SCHD: "슈드 배당성장",
+    JEPQ: "젭큐 월배당 나스닥커버드콜",
+    JEPI: "제피 월배당",
+    QQQM: "큐큐큐엠 나스닥",
+    QQQ: "큐큐큐 나스닥",
+    VOO: "부 에스앤피 sp500",
+    NVDA: "엔비디아",
+    AAPL: "애플",
+    MSFT: "마이크로소프트 마소",
+    AMZN: "아마존",
+    GOOGL: "구글 알파벳",
+    TSLA: "테슬라",
+    META: "메타 페이스북",
+    AVGO: "브로드컴",
+  };
+  return [
+    ...krAssets.map((k) => ({
+      ticker: k.ticker,
+      title: k.name,
+      sub: `${k.ticker} · 국내 ${k.kind === "etf" ? "ETF" : "주식"}`,
+      priceTxt: fmtKrw(k.price_krw),
+      isKr: true,
+      haystack: `${k.ticker} ${k.name} ${k.label || ""} ${aliasMap[k.ticker] || ""}`.toLowerCase(),
+    })),
+    ...etfs.map((e) => ({
+      ticker: e.ticker,
+      title: e.ticker,
+      sub: `${e.name} · 미국ETF`,
+      priceTxt: fmtUsd(e.price, 2),
+      isKr: false,
+      haystack: `${e.ticker} ${e.name} ${aliasMap[e.ticker] || ""}`.toLowerCase(),
+    })),
+    ...evaluated.map((s) => ({
+      ticker: s.ticker,
+      title: s.ticker,
+      sub: `${s.name} · N100`,
+      priceTxt: fmtUsd(s.price, 2),
+      isKr: false,
+      haystack: `${s.ticker} ${s.name} ${aliasMap[s.ticker] || ""}`.toLowerCase(),
+    })),
+  ];
+}
+
+function selectHoldingTicker(ticker) {
+  const item = getSearchableCatalog().find((x) => x.ticker === ticker);
+  const sel = document.getElementById("addHoldTicker");
+  const inp = document.getElementById("addHoldSearch");
+  const hint = document.getElementById("addHoldSelectedHint");
+  const unitSel = document.getElementById("addHoldAvgUnit");
+  if (sel) sel.value = ticker;
+  if (item) {
+    if (inp) inp.value = item.isKr ? `${item.title} (${item.ticker})` : `${item.ticker} · ${item.sub.split(" · ")[0]}`;
+    if (unitSel) unitSel.value = item.isKr ? "KRW" : "USD";
+    if (hint) {
+      hint.style.display = "flex";
+      hint.innerHTML = `<span>선택됨: ${item.title} (${item.ticker})</span><span class="muted">현재가 ${item.priceTxt}</span>`;
+    }
+  }
+  const sug = document.getElementById("addHoldSuggest");
+  if (sug) sug.classList.remove("open");
+}
+
+function renderTickerSuggestions(query, boxEl, onPick) {
+  if (!boxEl) return;
+  const q = String(query || "").trim().toLowerCase();
+  const cat = getSearchableCatalog();
+  const matches = q
+    ? cat.filter((x) => x.haystack.includes(q)).slice(0, 12)
+    : cat.filter((x) => ["458730", "360750", "133690", "SCHD", "QQQM", "VOO", "JEPQ", "NVDA", "AAPL", "005930"].includes(x.ticker));
+  if (!matches.length) {
+    boxEl.innerHTML = `<div class="muted" style="padding:10px 12px; font-size:12px;">검색 결과가 없습니다.</div>`;
+  } else {
+    boxEl.innerHTML = matches
+      .map(
+        (m) => `
+      <div class="ticker-opt" data-pick-tk="${m.ticker}">
+        <div style="min-width:0;">
+          <strong style="color:var(--text-strong);">${m.title}</strong>
+          <div class="muted" style="font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:200px;">${m.sub}</div>
+        </div>
+        <span style="font-weight:700; color:var(--text-strong); white-space:nowrap;">${m.priceTxt}</span>
+      </div>`
+      )
+      .join("");
+    boxEl.querySelectorAll("[data-pick-tk]").forEach((row) => {
+      row.onmousedown = (ev) => {
+        ev.preventDefault();
+        onPick(row.dataset.pickTk);
+      };
+      row.onclick = () => onPick(row.dataset.pickTk);
+    });
+  }
+  boxEl.classList.add("open");
+}
+
 // ---------------------------------------------------------------------------
 // Data Loading & Event Wiring
 // ---------------------------------------------------------------------------
@@ -2452,9 +2566,9 @@ async function fetchData(forceReload = false) {
     const dt = new Date(state.payload.generated_at);
     const formatted = isNaN(dt.getTime())
       ? state.payload.generated_at
-      : dt.toLocaleString("ko-KR", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      : `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, "0")}:${String(dt.getMinutes()).padStart(2, "0")}`;
     document.getElementById("lastUpdated").textContent =
-      `기준: ${formatted} · ₩${Math.round(getFx()).toLocaleString()}/$`;
+      `${formatted} · ₩${Math.round(getFx()).toLocaleString()}/$`;
     renderAll();
     if (state.finnhubKey && state.finnhubKey.trim()) {
       await refreshLiveQuotesBatch(renderAll, !forceReload);
@@ -2535,23 +2649,36 @@ function bindEvents() {
     saveLocalState();
   });
 
-  // DCA Target Tickers Picker & Remainder Mode Toggle
-  const dcaAddBtn = document.getElementById("dcaAddTickerBtn");
-  if (dcaAddBtn) {
-    dcaAddBtn.addEventListener("click", () => {
-      const sel = document.getElementById("dcaAddTickerSelect");
-      const tk = sel && sel.value;
-      if (!tk) return;
-      if (!Array.isArray(state.dcaTickers)) state.dcaTickers = [];
-      if (state.dcaTickers.includes(tk)) {
-        showToast(`${tk}는 이미 매수 목록에 있습니다`);
-        return;
-      }
+  // Searchable Ticker Combobox for Adding Holdings (replaces long select scrolling)
+  const holdSearch = document.getElementById("addHoldSearch");
+  const holdSug = document.getElementById("addHoldSuggest");
+  if (holdSearch && holdSug) {
+    holdSearch.addEventListener("focus", () => renderTickerSuggestions(holdSearch.value, holdSug, selectHoldingTicker));
+    holdSearch.addEventListener("input", () => renderTickerSuggestions(holdSearch.value, holdSug, selectHoldingTicker));
+    holdSearch.addEventListener("blur", () => setTimeout(() => holdSug.classList.remove("open"), 180));
+  }
+
+  // Searchable Ticker Combobox for DCA Target Picker
+  const dcaSearch = document.getElementById("dcaTickerSearch");
+  const dcaSug = document.getElementById("dcaTickerSuggest");
+  const addDcaTicker = (tk) => {
+    if (!tk) return;
+    if (!Array.isArray(state.dcaTickers)) state.dcaTickers = [];
+    if (state.dcaTickers.includes(tk)) {
+      showToast(`${tk}는 이미 매수 목록에 있습니다`);
+    } else {
       state.dcaTickers.push(tk);
       saveLocalState();
       renderAll();
       showToast(`${tk} 매수 대상에 추가 완료`);
-    });
+    }
+    if (dcaSearch) dcaSearch.value = "";
+    if (dcaSug) dcaSug.classList.remove("open");
+  };
+  if (dcaSearch && dcaSug) {
+    dcaSearch.addEventListener("focus", () => renderTickerSuggestions(dcaSearch.value, dcaSug, addDcaTicker));
+    dcaSearch.addEventListener("input", () => renderTickerSuggestions(dcaSearch.value, dcaSug, addDcaTicker));
+    dcaSearch.addEventListener("blur", () => setTimeout(() => dcaSug.classList.remove("open"), 180));
   }
 
   document.querySelectorAll("#remainderModeToggle button").forEach((btn) => {
@@ -2997,7 +3124,7 @@ function bindEvents() {
       switchTab("assets");
       switchAssetsSubTab("holdings");
       document.querySelector('#assetFormTypeToggle button[data-kind="stock"]').click();
-      document.getElementById("addHoldTicker").value = tk;
+      selectHoldingTicker(tk);
       document.getElementById("addHoldAccount").value = h?.account || "general";
       document.getElementById("addHoldQty").value = h?.qty || "";
       document.getElementById("addHoldAvgUnit").value = isKr ? "KRW" : "USD";

@@ -1,4 +1,4 @@
-const CACHE_NAME = "n100-schd-pwa-v23-__APP_VERSION__";
+const CACHE_NAME = "n100-schd-pwa-v25-__APP_VERSION__";
 const APP_SHELL = [
   "./",
   "./index.html",

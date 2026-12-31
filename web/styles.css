@@ -138,6 +138,7 @@ html, body {
   -webkit-font-smoothing: antialiased;
   font-variant-numeric: tabular-nums;
   overscroll-behavior-y: none;
+  overflow-x: hidden;
   letter-spacing: -0.2px;
 }
 
@@ -146,6 +147,7 @@ html, body {
   margin: 0 auto;
   min-height: 100dvh;
   background: var(--bg);
+  overflow-x: hidden;
   padding: env(safe-area-inset-top) 0 calc(var(--tab-h) + 24px + env(safe-area-inset-bottom));
 }
 
@@ -154,7 +156,8 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 18px;
+  gap: 8px;
+  padding: 11px 14px;
   border-bottom: 1px solid rgba(229, 232, 235, 0.85);
   background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(14px);
@@ -164,34 +167,46 @@ html, body {
   z-index: 30;
 }
 
+.top-bar > div:first-child {
+  min-width: 0;
+  flex: 1;
+}
+
 .top-title {
-  font-size: 19px;
+  font-size: 17px;
   font-weight: 800;
   color: var(--text-strong);
   letter-spacing: -0.4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .top-sub {
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   color: var(--muted);
   margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .top-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+  flex-shrink: 0;
 }
 
 .icon-btn {
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text);
-  border-radius: 9px;
-  height: 34px;
-  min-width: 34px;
-  padding: 0 9px;
+  border-radius: 8px;
+  height: 31px;
+  min-width: 31px;
+  padding: 0 7px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -223,10 +238,10 @@ html, body {
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text-strong);
-  border-radius: 9px;
-  height: 34px;
-  padding: 0 11px;
-  font-size: 12px;
+  border-radius: 8px;
+  height: 31px;
+  padding: 0 8px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
   letter-spacing: 0.1px;
@@ -257,14 +272,17 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   margin-bottom: 14px;
 }
 
 .card-title strong {
   color: var(--text-strong);
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.3px;
+  line-height: 1.3;
+  min-width: 0;
 }
 
 /* Macro KPI Grid & Semicircle Gauge */
@@ -593,12 +611,14 @@ html, body {
   background: transparent;
   border: none;
   color: var(--muted);
-  padding: 8px 8px;
-  font-size: 12.5px;
+  padding: 8px 4px;
+  font-size: 12px;
   font-weight: 700;
   font-family: inherit;
   border-radius: 8px;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -1151,9 +1171,11 @@ html, body {
 }
 
 .cal-lbl {
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
   color: var(--muted);
+  white-space: nowrap;
+  letter-spacing: -0.4px;
 }
 
 /* Assets P&L */
@@ -1396,9 +1418,10 @@ input[type="range"] {
   align-items: center;
   gap: 3px;
   padding: 3px 0;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
   font-family: inherit;
+  white-space: nowrap;
   cursor: pointer;
   transition: color 0.15s ease;
 }
@@ -1739,4 +1762,79 @@ body.zen-mode .sensitive-num {
 .coach-item.good {
   background: var(--up-bg);
   border: 1px solid var(--up-border);
+}
+
+/* Searchable Ticker Combobox */
+.ticker-combo {
+  position: relative;
+}
+
+.ticker-suggest {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 4px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-float);
+  max-height: 220px;
+  overflow-y: auto;
+  z-index: 35;
+  display: none;
+}
+
+.ticker-suggest.open {
+  display: block;
+}
+
+.ticker-opt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--border-subtle);
+  cursor: pointer;
+  font-size: 12.5px;
+}
+
+.ticker-opt:last-child {
+  border-bottom: none;
+}
+
+.ticker-opt:hover, .ticker-opt:active {
+  background: var(--surface-2);
+}
+
+.ticker-selected-pill {
+  margin-top: 5px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--blue);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+/* Mobile compact optimization (iPhone SE / 13 mini / 14 / 15 / 16: <= 400px) */
+@media (max-width: 400px) {
+  .card {
+    padding: 15px 14px;
+    margin: 10px 10px 0;
+  }
+  .subnav-bar {
+    margin: 10px 10px 0;
+  }
+  .top-bar {
+    padding: 10px 12px;
+  }
+  .top-title {
+    font-size: 16px;
+  }
+  .segmented button {
+    font-size: 11.5px;
+    padding: 7px 3px;
+  }
 }
