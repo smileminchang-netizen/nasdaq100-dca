@@ -455,45 +455,6 @@ def _clean_complete_snippet(desc: str, max_len: int = 240) -> str:
     return cut.rstrip(" ,;:-") + "…"
 
 
-def _translate_batch_microsoft_edge(lines: List[str], timeout: int = 12) -> Optional[List[str]]:
-    """Batch-translate English strings to Korean via Microsoft Edge Translator (1:1 JSON array, <1s)."""
-    if not lines:
-        return []
-    auth_req = urllib.request.Request(
-        "https://edge.microsoft.com/translate/auth",
-        headers={"User-Agent": UA},
-    )
-    with urllib.request.urlopen(auth_req, timeout=timeout) as resp:
-        token = resp.read().decode("utf-8").strip()
-    if not token or len(token) < 20:
-        return None
-
-    out = list(lines)
-    # Process in chunks of 25 items (well below 100-item / 50k-char limits)
-    for start in range(0, len(lines), 25):
-        chunk = lines[start : start + 25]
-        body = json.dumps([{"Text": re.sub(r"\s+", " ", (s or "")).strip()[:450]} for s in chunk]).encode("utf-8")
-        req = urllib.request.Request(
-            "https://api-edge.cognitive.microsofttranslator.com/translate?from=en&to=ko&api-version=3.0",
-            data=body,
-            headers={
-                "Authorization": f"Bearer {token}",
-                "Content-Type": "application/json",
-                "User-Agent": UA,
-            },
-        )
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-        if not isinstance(data, list) or len(data) != len(chunk):
-            return None
-        for idx, item in enumerate(data):
-            tr_list = item.get("translations") or []
-            ko = str((tr_list[0] or {}).get("text") or "").strip() if tr_list else ""
-            if ko and _has_korean(ko):
-                out[start + idx] = re.sub(r"\s+", " ", ko).strip()
-    return out
-
-
 def _translate_google_gtx(text: str, timeout: int = 12) -> str:
     url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ko&dt=t"
     body = urllib.parse.urlencode({"q": text[:1800]}).encode("utf-8")
@@ -542,11 +503,11 @@ def _translate_mymemory(text: str, timeout: int = 10) -> str:
 
 
 def _translate_en_to_ko_free(text: str) -> str:
-    """Translate English text to Korean using multi-provider fallback."""
+    """Translate English text to Korean using multi-provider fallback (MyMemory first for CI reliability)."""
     clean = re.sub(r"\s+", " ", (text or "")).strip()
     if not clean or _has_korean(clean):
         return clean
-    for fn in (_translate_google_gtx, _translate_google_mobile, _translate_mymemory):
+    for fn in (_translate_mymemory, _translate_google_gtx, _translate_google_mobile):
         try:
             res = fn(clean)
             if res and _has_korean(res):
@@ -557,19 +518,10 @@ def _translate_en_to_ko_free(text: str) -> str:
 
 
 def _translate_batch_lines(lines: List[str]) -> List[str]:
-    """Translate a batch of English lines to Korean using Edge JSON batch first, then Google/MyMemory fallbacks."""
+    """Translate a batch of English lines to Korean using Google batched chunks first, falling back cleanly to MyMemory."""
     if not lines:
         return []
 
-    # Provider 1: Microsoft Edge Translator JSON batch (fast, exact 1:1 array, Azure-friendly)
-    try:
-        edge_res = _translate_batch_microsoft_edge(lines)
-        if edge_res and sum(1 for x in edge_res if _has_korean(x)) >= max(1, len(lines) // 2):
-            return edge_res
-    except Exception as exc:
-        print(f"      [Briefing] Edge batch translator error: {exc}")
-
-    # Provider 2: Google Translate batched newline chunks
     chunks: List[Tuple[int, List[str]]] = []
     cur: List[str] = []
     cur_len = 0
@@ -588,22 +540,26 @@ def _translate_batch_lines(lines: List[str]) -> List[str]:
         chunks.append((start_idx, cur))
 
     results = list(lines)
+    google_blocked = False
     for base_idx, chunk in chunks:
         joined = "\n".join(chunk)
         translated_block = ""
-        for fn in (_translate_google_gtx, _translate_google_mobile):
-            try:
-                cand = fn(joined)
-                if cand and _has_korean(cand):
-                    parts = [p.strip() for p in cand.splitlines() if p.strip()]
-                    if len(parts) == len(chunk):
-                        translated_block = cand
-                        for offset, p in enumerate(parts):
-                            results[base_idx + offset] = p
-                        break
-            except Exception as exc:
-                print(f"      [Briefing] {fn.__name__} batch error: {exc}")
-                continue
+        if not google_blocked:
+            for fn in (_translate_google_gtx, _translate_google_mobile):
+                try:
+                    cand = fn(joined)
+                    if cand and _has_korean(cand):
+                        parts = [p.strip() for p in cand.splitlines() if p.strip()]
+                        if len(parts) == len(chunk):
+                            translated_block = cand
+                            for offset, p in enumerate(parts):
+                                results[base_idx + offset] = p
+                            break
+                except Exception as exc:
+                    print(f"      [Briefing] {fn.__name__} batch error: {exc}")
+                    continue
+            if not translated_block:
+                google_blocked = True
         if not translated_block:
             for offset, item in enumerate(chunk):
                 if item and not _has_korean(item):
