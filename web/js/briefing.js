@@ -207,36 +207,26 @@ export function renderBriefing(ctx = null) {
   // ------------------------------------------------------------------
   const news = briefing?.news || [];
   const digest = briefing?.digest_3lines || [];
-  const filteredNews = activeNewsCat === "all" ? news : news.filter((a) => a.category === activeNewsCat);
+  // Preserve original index so article.html?i=... maps accurately even when category filter is active
+  const indexedNews = news.map((a, origIdx) => ({ a, origIdx }));
+  const filteredNews =
+    activeNewsCat === "all" ? indexedNews : indexedNews.filter(({ a }) => a.category === activeNewsCat);
 
-  const toKoreanTranslatedUrl = (rawUrl) => {
-    const url = String(rawUrl || "").trim();
-    if (!/^https?:\/\//i.test(url)) return url;
+  const toKoreanArticleUrl = (article, origIdx) => {
     try {
-      const u = new URL(url);
-      const host = u.hostname.toLowerCase();
-      if (host.endsWith(".translate.goog") || host === "translate.google.com") return url;
-      // Google News redirect tokens cannot be proxied directly via hostname rewrite; use translate.google.com
-      if (host === "news.google.com" || host.endsWith(".news.google.com")) {
-        return `https://translate.google.com/translate?sl=en&tl=ko&hl=ko&u=${encodeURIComponent(url)}`;
-      }
-      // Direct publisher URL -> official Google Translate .translate.goog proxy (opens immediately in Korean)
-      const encodedHost = `${host.replace(/-/g, "--").replace(/\./g, "-")}.translate.goog`;
-      const out = new URL(`${u.protocol}//${encodedHost}${u.pathname}${u.search}${u.hash}`);
-      out.searchParams.set("_x_tr_sl", "en");
-      out.searchParams.set("_x_tr_tl", "ko");
-      out.searchParams.set("_x_tr_hl", "ko");
-      out.searchParams.set("_x_tr_pto", "wapp");
-      return out.toString();
+      const readerUrl = new URL("./article.html", window.location.href);
+      readerUrl.searchParams.set("i", String(origIdx));
+      if (article?.link) readerUrl.searchParams.set("u", article.link);
+      return readerUrl.toString();
     } catch (_) {
-      return `https://translate.google.com/translate?sl=en&tl=ko&hl=ko&u=${encodeURIComponent(url)}`;
+      return `./article.html?i=${origIdx}`;
     }
   };
 
-  const toSafariLinkAttrs = (rawUrl) => {
-    const translatedUrl = toKoreanTranslatedUrl(rawUrl);
-    if (!/^https?:\/\//i.test(translatedUrl)) {
-      return { href: translatedUrl, extra: 'target="_blank" rel="noopener noreferrer"' };
+  const toSafariLinkAttrs = (article, origIdx) => {
+    const readerUrl = toKoreanArticleUrl(article, origIdx);
+    if (!/^https?:\/\//i.test(readerUrl)) {
+      return { href: readerUrl, extra: 'target="_blank" rel="noopener noreferrer"' };
     }
     const ua = navigator.userAgent || "";
     const isIos =
@@ -247,9 +237,9 @@ export function renderBriefing(ctx = null) {
       (typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches);
     const isInApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line|WebView|wv/i.test(ua) || (isIos && !/Safari/i.test(ua));
     if (isIos && (isStandalone || isInApp)) {
-      return { href: `x-safari-${translatedUrl}`, extra: 'rel="external"' };
+      return { href: `x-safari-${readerUrl}`, extra: 'rel="external"' };
     }
-    return { href: translatedUrl, extra: 'target="_blank" rel="noopener noreferrer"' };
+    return { href: readerUrl, extra: 'target="_blank" rel="noopener noreferrer"' };
   };
 
   const catChips = Object.entries(CAT_LABEL)
@@ -273,8 +263,9 @@ export function renderBriefing(ctx = null) {
 
   const newsRowsHtml = filteredNews.length
     ? filteredNews
-        .map((a) => {
-          const { href, extra } = toSafariLinkAttrs(a.link);
+        .map(({ a, origIdx }) => {
+          const { href, extra } = toSafariLinkAttrs(a, origIdx);
+          const hasFullKo = Array.isArray(a.body_ko) && a.body_ko.length > 0;
           return `
           <a class="news-row" href="${esc(href)}" ${extra} data-raw-link="${esc(a.link)}">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:3px;">
@@ -282,7 +273,7 @@ export function renderBriefing(ctx = null) {
                 <span class="etf-cat-pill" style="margin-left:0;">${CAT_LABEL[a.category] || "뉴스"}</span>
                 <strong style="font-size:11px; color:var(--text-strong);">${esc(a.source)}</strong>
               </div>
-              <span class="muted" style="font-size:10.5px; white-space:nowrap;">${a.published ? `${esc(a.published)} · ` : ""}한글 Safari ↗</span>
+              <span class="muted" style="font-size:10.5px; white-space:nowrap;">${a.published ? `${esc(a.published)} · ` : ""}${hasFullKo ? "한글 전문" : "한글 Safari"} ↗</span>
             </div>
             <div class="news-title">${esc(a.title)}</div>
             ${a.summary ? `<div class="news-summary">${esc(a.summary)}</div>` : ""}

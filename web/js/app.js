@@ -34,7 +34,7 @@ import {
 
 import { renderInsights } from "./insights.js?v=42";
 import { renderGoals, ensureGoalsInitialized, computeAutoScheduleStatus } from "./goals.js?v=42";
-import { renderBriefing, markBriefingRead } from "./briefing.js?v=44";
+import { renderBriefing, markBriefingRead } from "./briefing.js?v=45";
 
 import {
   getEvaluatedStocks,
@@ -4111,4 +4111,7 @@ if ("serviceWorker" in navigator) {
 
 loadLocalState();
 bindEvents();
+if (window.location.hash === "#briefing") {
+  switchTab("briefing");
+}
 fetchData(false);

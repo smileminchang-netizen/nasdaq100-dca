@@ -492,7 +492,7 @@ def _translate_google_mobile(text: str, timeout: int = 12) -> str:
 def _translate_mymemory(text: str, timeout: int = 10) -> str:
     url = (
         "https://api.mymemory.translated.net/get"
-        f"?q={urllib.parse.quote(text[:480])}&langpair=en|ko"
+        f"?q={urllib.parse.quote(text[:460])}&langpair=en|ko&de=nasdaq100-dca@users.noreply.github.com"
     )
     raw = _http_get_text(url, timeout=timeout)
     data = json.loads(raw)
@@ -502,12 +502,26 @@ def _translate_mymemory(text: str, timeout: int = 10) -> str:
     return ""
 
 
+def _translate_lingva(text: str, timeout: int = 10) -> str:
+    q = urllib.parse.quote(text[:460], safe="")
+    for host in ("https://lingva.ml", "https://lingva.lunar.icu"):
+        try:
+            raw = _http_get_text(f"{host}/api/v1/en/ko/{q}", timeout=timeout)
+            data = json.loads(raw)
+            out = str(data.get("translation") or "").strip()
+            if out and _has_korean(out):
+                return out
+        except Exception:
+            continue
+    return ""
+
+
 def _translate_en_to_ko_free(text: str) -> str:
-    """Translate English text to Korean using multi-provider fallback (MyMemory first for CI reliability)."""
+    """Translate English text to Korean using multi-provider fallback (MyMemory 50k/day -> Lingva -> Google)."""
     clean = re.sub(r"\s+", " ", (text or "")).strip()
     if not clean or _has_korean(clean):
         return clean
-    for fn in (_translate_mymemory, _translate_google_gtx, _translate_google_mobile):
+    for fn in (_translate_mymemory, _translate_lingva, _translate_google_gtx, _translate_google_mobile):
         try:
             res = fn(clean)
             if res and _has_korean(res):
@@ -518,7 +532,7 @@ def _translate_en_to_ko_free(text: str) -> str:
 
 
 def _translate_batch_lines(lines: List[str]) -> List[str]:
-    """Translate a batch of English lines to Korean using Google batched chunks first, falling back cleanly to MyMemory."""
+    """Translate a batch of English lines to Korean using Google batched chunks first, falling back cleanly to MyMemory/Lingva."""
     if not lines:
         return []
 
@@ -541,6 +555,7 @@ def _translate_batch_lines(lines: List[str]) -> List[str]:
 
     results = list(lines)
     google_blocked = False
+    pending_single: List[Tuple[int, str]] = []
     for base_idx, chunk in chunks:
         joined = "\n".join(chunk)
         translated_block = ""
@@ -563,8 +578,198 @@ def _translate_batch_lines(lines: List[str]) -> List[str]:
         if not translated_block:
             for offset, item in enumerate(chunk):
                 if item and not _has_korean(item):
-                    results[base_idx + offset] = _translate_en_to_ko_free(item)
+                    pending_single.append((base_idx + offset, item))
+
+    if pending_single:
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            futs = {ex.submit(_translate_en_to_ko_free, txt): idx for idx, txt in pending_single}
+            for fut in as_completed(futs):
+                idx = futs[fut]
+                try:
+                    ko = fut.result()
+                    if ko:
+                        results[idx] = ko
+                except Exception:
+                    pass
     return results
+
+
+_BODY_NOISE_RE = re.compile(
+    r"(cookie|subscribe|subscription|sign up|newsletter|all rights reserved|copyright\s*©|"
+    r"privacy policy|terms of use|terms of service|got a confidential news tip|watch live|"
+    r"download the .* app|follow us on|share this article|read more:|related:|"
+    r"advertisement|already a subscriber|create a free account|log in to|register now|"
+    r"data is a real-time snapshot|global business and financial news|stock quotes, and market data)",
+    re.IGNORECASE,
+)
+
+
+def _split_long_paragraph_en(text: str, max_len: int = 380) -> List[str]:
+    clean = re.sub(r"\s+", " ", (text or "")).strip()
+    if not clean:
+        return []
+    if len(clean) <= max_len:
+        return [clean]
+    # Split cleanly by sentences into <=max_len chunks
+    sentences = re.split(r"(?<=[.!?])\s+", clean)
+    out: List[str] = []
+    cur = ""
+    for sent in sentences:
+        if cur and len(cur) + len(sent) + 1 > max_len:
+            out.append(cur)
+            cur = sent[:max_len]
+        else:
+            cur = f"{cur} {sent}".strip() if cur else sent[:max_len]
+    if cur:
+        out.append(cur)
+    return out
+
+
+def _extract_article_paragraphs_en(url: str, timeout: int = 8) -> List[str]:
+    """Fetch a direct US publisher article page and extract up to 6 clean English body paragraphs."""
+    host = _extract_host(url)
+    if not host or "news.google.com" in host:
+        return []
+    try:
+        req = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": UA,
+                "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+                "Accept-Language": "en-US,en;q=0.9",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            ctype = (resp.headers.get("Content-Type") or "").lower()
+            if "html" not in ctype and "xml" not in ctype:
+                return []
+            page = resp.read(350_000).decode("utf-8", errors="replace")
+    except Exception:
+        return []
+
+    raw_paras: List[str] = []
+
+    # 1) Try JSON-LD articleBody (often full clean prose on CNBC, AP, MarketWatch, etc.)
+    for m in re.finditer(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', page, re.DOTALL | re.IGNORECASE):
+        try:
+            blob = json.loads(m.group(1).strip())
+        except Exception:
+            continue
+        nodes = blob if isinstance(blob, list) else [blob]
+        for node in nodes:
+            if not isinstance(node, dict):
+                continue
+            graph = node.get("@graph") if isinstance(node.get("@graph"), list) else [node]
+            for item in graph:
+                if not isinstance(item, dict):
+                    continue
+                body = item.get("articleBody")
+                if isinstance(body, str) and len(body.strip()) > 120:
+                    for part in re.split(r"\n{2,}|\r\n\r\n", body.strip()):
+                        cleaned = _strip_html(part)
+                        if len(cleaned) >= 45 and not _BODY_NOISE_RE.search(cleaned):
+                            raw_paras.extend(_split_long_paragraph_en(cleaned, 380))
+                    if len(raw_paras) >= 3:
+                        break
+            if len(raw_paras) >= 3:
+                break
+        if len(raw_paras) >= 3:
+            break
+
+    # 2) Fallback: extract <p> tags inside <article> or CNBC ArticleBody or main body
+    if len(raw_paras) < 2:
+        scope = page
+        for pat in (
+            r'<div[^>]+class="[^"]*ArticleBody-articleBody[^"]*"[^>]*>(.*?)</div>\s*</div>',
+            r"<article\b[^>]*>(.*?)</article>",
+        ):
+            m = re.search(pat, page, re.DOTALL | re.IGNORECASE)
+            if m and len(m.group(1)) > 200:
+                scope = m.group(1)
+                break
+        # Strip scripts/styles/nav/aside/footer inside scope
+        scope = re.sub(r"<(script|style|nav|footer|aside|figcaption|noscript)\b[^>]*>.*?</\1>", " ", scope, flags=re.DOTALL | re.IGNORECASE)
+        for pm in re.finditer(r"<p\b[^>]*>(.*?)</p>", scope, re.DOTALL | re.IGNORECASE):
+            txt = _strip_html(pm.group(1))
+            if len(txt) < 50 or len(txt) > 1200:
+                continue
+            if _BODY_NOISE_RE.search(txt):
+                continue
+            raw_paras.extend(_split_long_paragraph_en(txt, 380))
+            if len(raw_paras) >= 7:
+                break
+
+    # 3) Fallback: og:description / meta description
+    if not raw_paras:
+        for pat in (
+            r'<meta[^>]+property=["\']og:description["\'][^>]+content=["\']([^"\']+)["\']',
+            r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:description["\']',
+            r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)["\']',
+        ):
+            m = re.search(pat, page, re.IGNORECASE)
+            if m:
+                txt = _strip_html(m.group(1))
+                if len(txt) >= 40 and not _BODY_NOISE_RE.search(txt):
+                    raw_paras.append(_clean_complete_snippet(txt, 380))
+                    break
+
+    # Deduplicate paragraphs while preserving order, cap at 6 paragraphs
+    dedup: List[str] = []
+    seen = set()
+    for p in raw_paras:
+        key = re.sub(r"[^a-zA-Z0-9]", "", p)[:40].lower()
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        dedup.append(p)
+        if len(dedup) >= 6:
+            break
+    return dedup
+
+
+def _enrich_articles_body_ko(articles: List[Dict]) -> None:
+    """Fetch & translate up to 6 Korean body paragraphs per direct article for the in-app/Safari Korean reader."""
+    if not articles:
+        return
+
+    direct_idxs = [i for i, a in enumerate(articles) if a.get("is_direct")]
+    if not direct_idxs:
+        return
+
+    extracted: Dict[int, List[str]] = {}
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        futs = {ex.submit(_extract_article_paragraphs_en, articles[i]["link"]): i for i in direct_idxs}
+        for fut in as_completed(futs):
+            idx = futs[fut]
+            try:
+                paras = fut.result() or []
+                if paras:
+                    extracted[idx] = paras
+            except Exception:
+                pass
+
+    if not extracted:
+        return
+
+    flat_lines: List[str] = []
+    slices: List[Tuple[int, int, int]] = []
+    for idx in sorted(extracted.keys()):
+        paras = extracted[idx]
+        start = len(flat_lines)
+        flat_lines.extend(paras)
+        slices.append((idx, start, len(flat_lines)))
+
+    ko_lines = _translate_batch_lines(flat_lines)
+    rich_cnt = 0
+    for idx, start, end in slices:
+        ko_paras = [p.strip() for p in ko_lines[start:end] if p and _has_korean(p)]
+        if ko_paras:
+            articles[idx]["body_ko"] = ko_paras
+            rich_cnt += 1
+            if not articles[idx].get("summary"):
+                articles[idx]["summary"] = _clean_complete_snippet(ko_paras[0], 115)
+
+    print(f"      [Briefing] Built Korean translated article bodies for {rich_cnt}/{len(articles)} articles.")
 
 
 def _translate_articles_fallback_ko(articles: List[Dict]) -> None:
@@ -792,6 +997,9 @@ def fetch_and_summarize_news(guardrails: List[Dict], limit: int = 18) -> Dict:
     # Guarantee Korean headlines & clean summaries even when GEMINI_API_KEY is not configured
     _translate_articles_fallback_ko(deduped)
 
+    # Fetch & pre-translate article body paragraphs so Korean Safari reader works in Korea with zero region lock
+    _enrich_articles_body_ko(deduped)
+
     if not digest_3lines:
         cat_ko = {"macro": "금리·연준", "tech": "나스닥·AI", "fx": "환율·채권", "market": "증시"}
         picks: List[str] = []
@@ -811,6 +1019,7 @@ def fetch_and_summarize_news(guardrails: List[Dict], limit: int = 18) -> Dict:
             "title": a["title"],
             "title_en": a.get("title_en") if a.get("title_en") != a["title"] else "",
             "summary": a.get("summary") or "",
+            "body_ko": a.get("body_ko") or [],
             "source": a["source"],
             "published": a["published"],
             "link": a["link"],

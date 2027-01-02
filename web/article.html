@@ -1,0 +1,370 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#f2f4f6" />
+  <title>미국 주요 언론 한글 번역 · N100 Terminal</title>
+  <style>
+    :root {
+      --bg: #f2f4f6;
+      --surface: #ffffff;
+      --surface-2: #f9fafb;
+      --border: #e5e8eb;
+      --ink: #191f28;
+      --ink-2: #333d4b;
+      --muted: #6b7684;
+      --accent: #3182f6;
+      --accent-soft: #e8f3ff;
+      --radius: 18px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .top-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .top-btn.back {
+      color: var(--ink-2);
+      background: var(--bg);
+    }
+    .top-btn.orig {
+      color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 14px 14px calc(32px + env(safe-area-inset-bottom, 0px));
+    }
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 20px 18px;
+      box-shadow: 0 2px 12px rgba(15, 23, 42, 0.04);
+      border: 1px solid rgba(229, 232, 235, 0.8);
+    }
+    .meta-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .pill.ko {
+      background: #e8faf0;
+      color: #0f7b45;
+    }
+    .source {
+      font-weight: 800;
+      color: var(--ink);
+    }
+    h1.headline {
+      margin: 0 0 10px;
+      font-size: 21px;
+      font-weight: 800;
+      line-height: 1.42;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      word-break: keep-all;
+    }
+    .en-title {
+      margin: 0 0 16px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 12.5px;
+      line-height: 1.48;
+      color: var(--muted);
+    }
+    .summary-box {
+      margin: 0 0 18px;
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: #f5f9ff;
+      border: 1px solid #d6e7ff;
+    }
+    .summary-label {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--accent);
+      margin-bottom: 5px;
+    }
+    .summary-text {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 600;
+      line-height: 1.65;
+      color: var(--ink-2);
+      word-break: keep-all;
+    }
+    .body-sec {
+      border-top: 1px solid var(--border);
+      padding-top: 16px;
+    }
+    .body-sec p {
+      margin: 0 0 15px;
+      font-size: 15.5px;
+      line-height: 1.8;
+      color: var(--ink-2);
+      letter-spacing: -0.01em;
+      word-break: keep-all;
+    }
+    .body-sec p:last-child {
+      margin-bottom: 0;
+    }
+    .tip-box {
+      margin-top: 16px;
+      padding: 13px 14px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      font-size: 13px;
+      line-height: 1.6;
+      color: var(--muted);
+      word-break: keep-all;
+    }
+    .tip-box strong {
+      color: var(--ink-2);
+    }
+    .cta-row {
+      margin-top: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .cta-primary {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 14.5px;
+      font-weight: 700;
+      text-decoration: none;
+    }
+    .nav-row {
+      margin-top: 14px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 12px 13px;
+      border-radius: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      text-decoration: none;
+      color: var(--ink);
+    }
+    .nav-btn.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+    .nav-dir {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .nav-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.38;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .loading {
+      text-align: center;
+      padding: 48px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a class="top-btn back" href="./#briefing">← N100 브리핑</a>
+    <a id="topOrigBtn" class="top-btn orig" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">원문 기사 ↗</a>
+  </header>
+
+  <main class="wrap">
+    <article id="articleCard" class="card">
+      <div class="loading">한글 번역 기사를 불러오는 중…</div>
+    </article>
+    <nav id="articleNav" class="nav-row" style="display:none;"></nav>
+  </main>
+
+  <script>
+    (async function () {
+      const CAT_LABEL = {
+        macro: "금리·연준",
+        tech: "나스닥·AI",
+        fx: "환율·채권",
+        market: "증시·배당",
+      };
+      const esc = (s) =>
+        String(s ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+
+      const params = new URLSearchParams(window.location.search);
+      const reqIdx = Number(params.get("i"));
+      const reqUrl = params.get("u") || "";
+      const card = document.getElementById("articleCard");
+      const nav = document.getElementById("articleNav");
+      const topOrigBtn = document.getElementById("topOrigBtn");
+
+      try {
+        const res = await fetch(`./data/nasdaq100_scores.json?v=${Date.now()}`, { cache: "no-cache" });
+        if (!res.ok) throw new Error("데이터를 불러오지 못했습니다.");
+        const payload = await res.json();
+        const news = payload?.briefing?.news || [];
+        if (!news.length) throw new Error("표시할 브리핑 기사가 없습니다.");
+
+        let idx = -1;
+        if (reqUrl) {
+          idx = news.findIndex((a) => a.link === reqUrl);
+        }
+        if (idx < 0 && Number.isInteger(reqIdx) && reqIdx >= 0 && reqIdx < news.length) {
+          idx = reqIdx;
+        }
+        if (idx < 0) idx = 0;
+
+        const art = news[idx];
+        document.title = `${art.title} · N100 한글 브리핑`;
+
+        if (art.link && /^https?:\/\//i.test(art.link)) {
+          topOrigBtn.href = art.link;
+          topOrigBtn.style.display = "inline-flex";
+        }
+
+        const catLabel = CAT_LABEL[art.category] || "시황";
+        const bodyKo = Array.isArray(art.body_ko) ? art.body_ko.filter((p) => String(p || "").trim()) : [];
+        const summary = String(art.summary || "").trim();
+
+        // Avoid repeating the exact same first paragraph if summary already starts with it
+        const norm = (t) => String(t || "").replace(/[^0-9a-zA-Z가-힣]/g, "").slice(0, 28);
+        const filteredBody = bodyKo.filter((p, pIdx) => !(pIdx === 0 && summary && norm(p) === norm(summary) && p.length <= summary.length + 20));
+        const hasRichBody = filteredBody.length > 0;
+
+        const summaryHtml = summary
+          ? `<div class="summary-box">
+               <span class="summary-label">핵심 요약</span>
+               <p class="summary-text">${esc(summary)}</p>
+             </div>`
+          : "";
+
+        const bodyHtml = hasRichBody
+          ? `<div class="body-sec">
+               ${filteredBody.map((p) => `<p>${esc(p)}</p>`).join("")}
+             </div>`
+          : "";
+
+        const tipHtml = hasRichBody
+          ? `<div class="tip-box">
+               <strong>안내:</strong> 미국 주요 언론사의 핵심 본문을 자동 번역해 제공합니다. 차트·표·전체 원문은 아래 <strong>원문 기사 열기</strong>에서 확인하실 수 있습니다.
+             </div>`
+          : `<div class="tip-box">
+               <strong>안내:</strong> 유료 구독 매체(WSJ·Bloomberg·Barron's 등)이거나 전문 수집이 제한된 기사입니다. 아래 <strong>원문 기사 열기</strong>를 누른 뒤, Safari 주소창 왼쪽 <strong>페이지 메뉴(Aa) → 한국어로 번역</strong>을 선택하면 Safari 내장 번역으로 전체 페이지를 읽을 수 있습니다.
+             </div>`;
+
+        card.innerHTML = `
+          <div class="meta-row">
+            <span class="pill">${esc(catLabel)}</span>
+            <span class="pill ko">한글 번역</span>
+            <span class="source">${esc(art.source || "")}</span>
+            ${art.published ? `<span>· ${esc(art.published)} (KST)</span>` : ""}
+          </div>
+          <h1 class="headline">${esc(art.title || "")}</h1>
+          ${art.title_en ? `<div class="en-title">원제: ${esc(art.title_en)}</div>` : ""}
+          ${summaryHtml}
+          ${bodyHtml}
+          ${tipHtml}
+          ${
+            art.link && /^https?:\/\//i.test(art.link)
+              ? `<div class="cta-row">
+                   <a class="cta-primary" href="${esc(art.link)}" target="_blank" rel="noopener noreferrer">${esc(art.source || "언론사")} 원문 기사 열기 ↗</a>
+                 </div>`
+              : ""
+          }
+        `;
+
+        const prevArt = idx > 0 ? news[idx - 1] : null;
+        const nextArt = idx < news.length - 1 ? news[idx + 1] : null;
+        nav.style.display = "grid";
+        nav.innerHTML = `
+          <a class="nav-btn ${prevArt ? "" : "disabled"}" href="${prevArt ? `./article.html?i=${idx - 1}&u=${encodeURIComponent(prevArt.link || "")}` : "#"}">
+            <span class="nav-dir">← 이전 기사</span>
+            <span class="nav-title">${prevArt ? esc(prevArt.title) : "첫 번째 기사"}</span>
+          </a>
+          <a class="nav-btn ${nextArt ? "" : "disabled"}" href="${nextArt ? `./article.html?i=${idx + 1}&u=${encodeURIComponent(nextArt.link || "")}` : "#"}" style="text-align:right;">
+            <span class="nav-dir">다음 기사 →</span>
+            <span class="nav-title">${nextArt ? esc(nextArt.title) : "마지막 기사"}</span>
+          </a>
+        `;
+      } catch (err) {
+        card.innerHTML = `
+          <div class="loading">
+            <p style="margin:0 0 12px; color:#191f28; font-weight:700;">기사를 불러오지 못했습니다.</p>
+            <p style="margin:0 0 16px; font-size:13px;">${esc(err?.message || err)}</p>
+            <a class="top-btn orig" href="./">브리핑으로 돌아가기</a>
+          </div>
+        `;
+      }
+    })();
+  </script>
+</body>
+</html>
