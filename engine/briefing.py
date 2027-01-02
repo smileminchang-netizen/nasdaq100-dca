@@ -455,28 +455,109 @@ def _clean_complete_snippet(desc: str, max_len: int = 240) -> str:
     return cut.rstrip(" ,;:-") + "…"
 
 
-def _translate_en_to_ko_free(text: str, timeout: int = 10) -> str:
-    """Translate short English text to Korean using Google Translate's public endpoint (stdlib only)."""
+def _translate_google_gtx(text: str, timeout: int = 12) -> str:
+    url = (
+        "https://translate.googleapis.com/translate_a/single"
+        f"?client=gtx&sl=en&tl=ko&dt=t&q={urllib.parse.quote(text[:1800])}"
+    )
+    raw = _http_get_text(url, timeout=timeout)
+    data = json.loads(raw)
+    if isinstance(data, list) and data and isinstance(data[0], list):
+        out = "".join(
+            str(seg[0]) for seg in data[0] if isinstance(seg, list) and seg and seg[0]
+        ).strip()
+        if out and _has_korean(out):
+            return out
+    return ""
+
+
+def _translate_google_mobile(text: str, timeout: int = 12) -> str:
+    url = f"https://translate.google.com/m?sl=en&tl=ko&q={urllib.parse.quote(text[:1800])}"
+    page = _http_get_text(url, timeout=timeout)
+    m = re.search(r'<div[^>]*class="result-container"[^>]*>(.*?)</div>', page, re.DOTALL | re.IGNORECASE)
+    if m:
+        raw = html.unescape(m.group(1))
+        raw = re.sub(r"<br\s*/?>", "\n", raw, flags=re.IGNORECASE)
+        raw = re.sub(r"<[^>]+>", "", raw)
+        out = "\n".join(re.sub(r"[ \t]+", " ", ln).strip() for ln in raw.splitlines() if ln.strip()).strip()
+        if out and _has_korean(out):
+            return out
+    return ""
+
+
+def _translate_mymemory(text: str, timeout: int = 10) -> str:
+    url = (
+        "https://api.mymemory.translated.net/get"
+        f"?q={urllib.parse.quote(text[:480])}&langpair=en|ko"
+    )
+    raw = _http_get_text(url, timeout=timeout)
+    data = json.loads(raw)
+    out = str(((data.get("responseData") or {}).get("translatedText")) or "").strip()
+    if out and _has_korean(out) and "MYMEMORY WARNING" not in out.upper():
+        return out
+    return ""
+
+
+def _translate_en_to_ko_free(text: str) -> str:
+    """Translate English text to Korean using multi-provider fallback (Google Mobile -> Google GTX -> MyMemory)."""
     clean = re.sub(r"\s+", " ", (text or "")).strip()
     if not clean or _has_korean(clean):
         return clean
-    url = (
-        "https://translate.googleapis.com/translate_a/single"
-        f"?client=gtx&sl=en&tl=ko&dt=t&q={urllib.parse.quote(clean[:500])}"
-    )
-    try:
-        raw = _http_get_text(url, timeout=timeout)
-        data = json.loads(raw)
-        if isinstance(data, list) and data and isinstance(data[0], list):
-            translated = "".join(
-                str(seg[0]) for seg in data[0] if isinstance(seg, list) and seg and seg[0]
-            ).strip()
-            translated = re.sub(r"\s+", " ", translated).strip()
-            if translated and _has_korean(translated):
-                return translated
-    except Exception:
-        pass
+    for fn in (_translate_google_mobile, _translate_google_gtx, _translate_mymemory):
+        try:
+            res = fn(clean)
+            if res and _has_korean(res):
+                return re.sub(r"\s+", " ", res).strip()
+        except Exception:
+            continue
     return clean
+
+
+def _translate_batch_lines(lines: List[str]) -> List[str]:
+    """Translate a batch of English lines to Korean in minimal HTTP calls to avoid rate limits."""
+    if not lines:
+        return []
+    # Try batched newline-separated translation first (1-2 requests total for all 18 articles!)
+    sep = "\n"
+    chunks: List[Tuple[int, List[str]]] = []
+    cur: List[str] = []
+    cur_len = 0
+    start_idx = 0
+    for i, ln in enumerate(lines):
+        item = re.sub(r"\s+", " ", (ln or "")).strip()
+        if cur and cur_len + len(item) + 1 > 1200:
+            chunks.append((start_idx, cur))
+            cur = [item]
+            cur_len = len(item)
+            start_idx = i
+        else:
+            cur.append(item)
+            cur_len += len(item) + 1
+    if cur:
+        chunks.append((start_idx, cur))
+
+    results = list(lines)
+    for base_idx, chunk in chunks:
+        joined = sep.join(chunk)
+        translated_block = ""
+        for fn in (_translate_google_mobile, _translate_google_gtx):
+            try:
+                cand = fn(joined)
+                if cand and _has_korean(cand):
+                    parts = [p.strip() for p in cand.splitlines() if p.strip()]
+                    if len(parts) == len(chunk):
+                        translated_block = cand
+                        for offset, p in enumerate(parts):
+                            results[base_idx + offset] = p
+                        break
+            except Exception:
+                continue
+        if not translated_block:
+            # Per-line resilient fallback (Google Mobile -> GTX -> MyMemory)
+            for offset, item in enumerate(chunk):
+                if item and not _has_korean(item):
+                    results[base_idx + offset] = _translate_en_to_ko_free(item)
+    return results
 
 
 def _translate_articles_fallback_ko(articles: List[Dict]) -> None:
@@ -484,27 +565,32 @@ def _translate_articles_fallback_ko(articles: List[Dict]) -> None:
     if not articles:
         return
 
-    def _translate_one(a: Dict) -> None:
-        title_en = a.get("title_en") or a.get("title") or ""
-        if not _has_korean(a.get("title") or "") and title_en:
-            ko_title = _translate_en_to_ko_free(title_en)
-            if _has_korean(ko_title):
-                a["title"] = ko_title
+    need_title_idxs = [i for i, a in enumerate(articles) if not _has_korean(a.get("title") or "")]
+    if need_title_idxs:
+        src_titles = [articles[i].get("title_en") or articles[i].get("title") or "" for i in need_title_idxs]
+        ko_titles = _translate_batch_lines(src_titles)
+        for idx, ko_t in zip(need_title_idxs, ko_titles):
+            if _has_korean(ko_t):
+                articles[idx]["title"] = ko_t
 
-        raw_snip = a.get("snippet") or a.get("summary") or ""
-        if raw_snip and not _has_korean(a.get("summary") or ""):
-            ko_sum = _translate_en_to_ko_free(raw_snip)
-            if _has_korean(ko_sum):
-                # Drop redundant summary if it merely repeats the translated headline
-                norm_t = re.sub(r"[^0-9a-zA-Z가-힣]", "", a["title"])[:18]
-                norm_s = re.sub(r"[^0-9a-zA-Z가-힣]", "", ko_sum)[:18]
-                if norm_t and norm_s and norm_t == norm_s and len(ko_sum) <= len(a["title"]) + 15:
-                    a["summary"] = ""
+    need_sum_idxs = [
+        i for i, a in enumerate(articles)
+        if (a.get("snippet") or a.get("summary")) and not _has_korean(a.get("summary") or "")
+    ]
+    if need_sum_idxs:
+        src_sums = [articles[i].get("snippet") or articles[i].get("summary") or "" for i in need_sum_idxs]
+        ko_sums = _translate_batch_lines(src_sums)
+        for idx, ko_s in zip(need_sum_idxs, ko_sums):
+            if _has_korean(ko_s):
+                norm_t = re.sub(r"[^0-9a-zA-Z가-힣]", "", articles[idx]["title"])[:18]
+                norm_s = re.sub(r"[^0-9a-zA-Z가-힣]", "", ko_s)[:18]
+                if norm_t and norm_s and norm_t == norm_s and len(ko_s) <= len(articles[idx]["title"]) + 15:
+                    articles[idx]["summary"] = ""
                 else:
-                    a["summary"] = _clean_complete_snippet(ko_sum, 110)
+                    articles[idx]["summary"] = _clean_complete_snippet(ko_s, 115)
 
-    with ThreadPoolExecutor(max_workers=6) as pool:
-        list(pool.map(_translate_one, articles))
+    ko_cnt = sum(1 for a in articles if _has_korean(a.get("title") or ""))
+    print(f"      [Briefing] Translated {ko_cnt}/{len(articles)} US news headlines to Korean.")
 
 
 def _fetch_rss_items(
