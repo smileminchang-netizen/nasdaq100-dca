@@ -4,7 +4,7 @@
  */
 
 import { fmtKrwCompact, isDarkActive } from "./state.js";
-import { currentYm, addMonthsYm } from "./tracker.js?v=35";
+import { currentYm, addMonthsYm } from "./tracker.js?v=37";
 
 const monthlyCache = {};
 

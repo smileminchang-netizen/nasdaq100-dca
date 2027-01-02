@@ -132,6 +132,8 @@ export const state = {
     holdingsCagrPct: null,
   },
   assetHistory: [],         // [{ ym, date, actualKrw, costKrw, monthlyDivKrw, fx, auto }]
+  dailyAssetLog: [],        // [{ date: 'YYYY-MM-DD', actualKrw, costKrw, pnlKrw, fx, auto }]
+  assetTrendTf: "daily",    // "daily" | "weekly" | "monthly"
   goals: [],                // [{ id, name, role, badge, currentManwon, targetManwon, ... }]
   memos: {},
   trades: [],
@@ -200,6 +202,8 @@ const PERSIST_KEYS = [
   "assetPlan",
   "planHorizonYears",
   "assetHistory",
+  "dailyAssetLog",
+  "assetTrendTf",
   "goals",
   "memos",
   "trades",
@@ -295,6 +299,8 @@ export function applySavedObject(saved) {
     };
   }
   if (Array.isArray(saved.assetHistory)) state.assetHistory = saved.assetHistory;
+  if (Array.isArray(saved.dailyAssetLog)) state.dailyAssetLog = saved.dailyAssetLog;
+  if (["daily", "weekly", "monthly"].includes(saved.assetTrendTf)) state.assetTrendTf = saved.assetTrendTf;
   if (Array.isArray(saved.goals) && saved.goals.length) state.goals = saved.goals;
   if (saved.memos && typeof saved.memos === "object") state.memos = saved.memos;
   if (Array.isArray(saved.trades)) state.trades = saved.trades;

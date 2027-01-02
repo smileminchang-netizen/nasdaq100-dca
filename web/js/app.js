@@ -54,17 +54,17 @@ import {
   mountTradingViewChart,
 } from "./chart.js";
 
-import { runPortfolioBacktest, renderBacktestSvg, attachBacktestScrub } from "./backtest.js?v=35";
+import { runPortfolioBacktest, renderBacktestSvg, attachBacktestScrub } from "./backtest.js?v=37";
 
 import {
-  computeHoldingsWeighted5yCagr,
-  autoRecordMonthlySnapshot,
-  buildPlanVsActualSeries,
-  renderPlanVsActualSvg,
-  attachTrackerScrub,
-  upsertManualSnapshot,
-  deleteSnapshot,
-} from "./tracker.js?v=35";
+  todayLocalIso,
+  autoRecordDailySnapshot,
+  buildAssetTrendSeries,
+  renderAssetTrendSvg,
+  attachTrendScrub,
+  upsertManualDailySnapshot,
+  deleteDailySnapshot,
+} from "./tracker.js?v=37";
 
 import {
   encodeTransferCode,
@@ -1578,15 +1578,14 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
     assetDetailsEl.open = allItems.length === 0;
   }
 
-  // Auto-record current month's actual asset snapshot for Plan vs Actual tracking
-  autoRecordMonthlySnapshot({
+  // Auto-record today's actual asset snapshot (daily log for 일/주/월 trend tracking)
+  autoRecordDailySnapshot({
     totalValKrw,
     totalCostKrw,
     monthlyDivKrw: (totalAnnDivUsdNet * fx) / 12,
     fx,
   });
-  refreshHoldings5yCagrAsync(allItems, totalValKrw);
-  renderAssetTrajectory(totalValKrw);
+  renderAssetTrajectory(totalValKrw, totalCostKrw);
 
   // Growth / Dividend / Defensive Rebalancing Card
   const rebalEl = document.getElementById("rebalResultBox");
@@ -1842,147 +1841,88 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
 // Plan vs Actual Monthly Asset Trajectory Renderer
 // ---------------------------------------------------------------------------
 
-let lastHoldingsSig = "";
-let lastHoldingsCagrInfo = null;
+function renderAssetTrajectory(currentTotalValKrw, currentTotalCostKrw = 0) {
+  const tf = state.assetTrendTf || "daily";
+  const series = buildAssetTrendSeries(tf, currentTotalValKrw, currentTotalCostKrw);
+  const { summary, points } = series;
 
-function refreshHoldings5yCagrAsync(allItems, totalValKrw) {
-  if (!state.assetPlan) state.assetPlan = { mode: "holdings", expectedCagrPct: 10 };
-  if (!allItems || !allItems.length || totalValKrw <= 0) {
-    lastHoldingsSig = "";
-    lastHoldingsCagrInfo = null;
-    state.assetPlan.holdingsCagrPct = 10;
-    return;
-  }
-  const sig = allItems.map((x) => `${x.ticker}:${Math.round((x.valKrw / totalValKrw) * 1000)}`).join("|");
-  if (sig === lastHoldingsSig && lastHoldingsCagrInfo) return;
-  lastHoldingsSig = sig;
-
-  computeHoldingsWeighted5yCagr(allItems)
-    .then((info) => {
-      if (!info || sig !== lastHoldingsSig) return;
-      lastHoldingsCagrInfo = info;
-      state.assetPlan.holdingsCagrPct = info.portfolioCagrPct;
-      saveLocalState();
-      renderAssetTrajectory(totalValKrw);
-    })
-    .catch(() => {});
-}
-
-function renderAssetTrajectory(currentTotalValKrw) {
-  const series = buildPlanVsActualSeries(currentTotalValKrw);
-  const { plan, summary, recordedRows } = series;
-  const isHoldingsMode = (plan.mode || "holdings") !== "manual";
-
-  document.querySelectorAll("#planModeToggle button").forEach((b) => {
-    b.classList.toggle("active", (b.dataset.pmode === "holdings") === isHoldingsMode);
+  document.querySelectorAll("#trendTfToggle button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.ttf === tf);
   });
 
-  const cagrBox = document.getElementById("holdingsCagrSummaryBox");
-  if (cagrBox) {
-    cagrBox.style.display = isHoldingsMode ? "block" : "none";
-    if (isHoldingsMode) {
-      if (lastHoldingsCagrInfo && lastHoldingsCagrInfo.details?.length) {
-        const rate = lastHoldingsCagrInfo.portfolioCagrPct;
-        const rCls = rate >= 0 ? "text-green" : "text-red";
-        const details = lastHoldingsCagrInfo.details;
-        const shown = details.slice(0, 8);
-        const extraCnt = Math.max(0, details.length - shown.length);
-        const topLines =
-          shown
-            .map((d) => `${d.title} ${d.weightPct}% (<strong>${d.cagrPct >= 0 ? "+" : ""}${d.cagrPct}%</strong> · ${d.note})`)
-            .join(" · ") + (extraCnt > 0 ? ` 외 ${extraCnt}종목 포함` : "");
-        cagrBox.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
-            <strong style="color:var(--text-strong);">내 종목 5년 평균 (배당 포함)</strong>
-            <strong class="${rCls}" style="font-size:13.5px;">연 ${rate >= 0 ? "+" : ""}${rate}%</strong>
-          </div>
-          <div class="muted" style="font-size:11px; line-height:1.45;">${topLines}</div>
-        `;
-      } else {
-        cagrBox.innerHTML = `<span class="muted">종목을 추가하면 과거 5년 평균 수익률로 자동 계산돼요. (없으면 기본 연 10%)</span>`;
-      }
-    }
-  }
+  const tfLabelMap = { daily: "전일 대비", weekly: "전주 대비", monthly: "전월 대비" };
+  const colDateMap = { daily: "날짜", weekly: "주차", monthly: "월" };
 
   const badge = document.getElementById("trackerGapBadge");
   if (badge) {
-    const rVal = Number(series.activeRatePct ?? 10);
-    badge.textContent = `${summary.isSyncedToAssets ? "내 자산 기준" : "직접 기준"} · 연 ${rVal >= 0 ? "+" : ""}${rVal.toFixed(1)}%`;
-    badge.className = `badge ${summary.isSyncedToAssets ? "badge-15" : "badge-10"}`;
+    badge.textContent = summary.totalDailyCount > 0 ? `매일 자동 기록 · ${summary.totalDailyCount}일` : "매일 자동 기록";
+    badge.className = `badge ${summary.totalDailyCount > 0 ? "badge-15" : "badge-10"}`;
   }
 
-  const hLbl = document.getElementById("trackerHorizonLbl");
-  if (hLbl) hLbl.textContent = `${series.horizonYears}년 후 예상`;
+  const prevLbl = document.getElementById("trackerPrevLbl");
+  if (prevLbl) prevLbl.textContent = tfLabelMap[tf] || "직전 대비";
+  const colDateEl = document.getElementById("trackerColDate");
+  if (colDateEl) colDateEl.textContent = colDateMap[tf] || "날짜";
 
   document.getElementById("trackerActualNow").textContent = fmtKrwCompact(summary.actualNow);
-  document.getElementById("trackerExpectedNow").textContent = fmtKrwCompact(summary.horizonExpectedKrw);
-  const gapEl = document.getElementById("trackerGapNow");
-  const gapPctEl = document.getElementById("trackerGapPct");
-  const gVal = summary.horizonGainKrw ?? 0;
-  const gPct = summary.horizonGainPct ?? 0;
-  const gSign = gVal > 0 ? "+" : gVal < 0 ? "-" : "";
-  gapEl.textContent = `${gSign}${fmtKrwCompact(Math.abs(gVal))}`;
-  gapEl.className = `macro-val sensitive-num ${gVal > 0 ? "text-green" : gVal < 0 ? "text-red" : ""}`;
-  gapPctEl.textContent = `${gPct >= 0 ? "+" : ""}${gPct.toFixed(1)}%`;
+  const costSubEl = document.getElementById("trackerCostSub");
+  if (costSubEl) costSubEl.textContent = `원금 ${fmtKrwCompact(summary.costNow)}`;
 
-  // Sync horizon chips & 5-year projection note
-  document.querySelectorAll("#planHorizonRow .chip").forEach((b) => {
-    b.classList.toggle("active", Number(b.dataset.phYr) === (state.planHorizonYears || 5));
-  });
-  const endNote = document.getElementById("planHorizonEndNote");
-  if (endNote && summary.horizonExpectedKrw !== undefined) {
-    endNote.textContent = `${summary.horizonEndYm} 기준 · 누적 원금 ${fmtKrwCompact(summary.horizonPrincipalKrw)}`;
+  const prevEl = document.getElementById("trackerExpectedNow");
+  const prevPctEl = document.getElementById("trackerPrevPct");
+  if (summary.prevDeltaKrw === null) {
+    prevEl.textContent = "-";
+    prevEl.className = "macro-val sensitive-num muted";
+    if (prevPctEl) prevPctEl.textContent = "첫 기록";
+  } else {
+    const s = summary.prevDeltaKrw > 0 ? "+" : summary.prevDeltaKrw < 0 ? "-" : "";
+    prevEl.textContent = `${s}${fmtKrwCompact(Math.abs(summary.prevDeltaKrw))}`;
+    prevEl.className = `macro-val sensitive-num ${summary.prevDeltaKrw > 0 ? "text-green" : summary.prevDeltaKrw < 0 ? "text-red" : ""}`;
+    if (prevPctEl) prevPctEl.textContent = `${summary.prevDeltaPct >= 0 ? "+" : ""}${summary.prevDeltaPct.toFixed(1)}%`;
   }
 
-  // Sync plan input controls
-  const sYm = document.getElementById("planStartYmInput");
-  const sInit = document.getElementById("planInitialInput");
-  const sInitLbl = document.getElementById("planInitialLabel");
-  const syncInitBtn = document.getElementById("syncPlanInitialBtn");
-  const sAdd = document.getElementById("planMonthlyAddInput");
-  const sCagr = document.getElementById("planCagrInput");
-  const sCagrLbl = document.getElementById("planCagrLabel");
-  if (sYm && document.activeElement !== sYm) sYm.value = plan.startYm || series.startYm;
-  if (sInit && document.activeElement !== sInit) sInit.value = Math.round(plan.initialManwon ?? 0);
-  if (sInitLbl) sInitLbl.textContent = summary.isSyncedToAssets ? "기준 자산 (만원 · 내 자산 자동)" : "기준 자산 (만원 · 직접 입력)";
-  if (syncInitBtn) syncInitBtn.style.display = summary.isSyncedToAssets ? "none" : "inline";
-  if (sAdd && document.activeElement !== sAdd) sAdd.value = Math.round(plan.monthlyAddManwon ?? 100);
-  if (sCagr) {
-    sCagr.disabled = isHoldingsMode;
-    sCagr.style.opacity = isHoldingsMode ? "0.65" : "1";
-    if (sCagrLbl) sCagrLbl.textContent = isHoldingsMode ? "자동 산출 연 수익률 (%)" : "목표 연 수익률 (%)";
-    if (document.activeElement !== sCagr) {
-      sCagr.value = isHoldingsMode
-        ? Number(plan.holdingsCagrPct ?? 10)
-        : Number(plan.expectedCagrPct ?? 10);
-    }
+  const gapEl = document.getElementById("trackerGapNow");
+  const gapPctEl = document.getElementById("trackerGapPct");
+  if (summary.periodDeltaKrw === null) {
+    gapEl.textContent = "-";
+    gapEl.className = "macro-val sensitive-num muted";
+    gapPctEl.textContent = summary.firstLabel ? `${summary.firstLabel} 시작` : "기록 대기";
+  } else {
+    const s = summary.periodDeltaKrw > 0 ? "+" : summary.periodDeltaKrw < 0 ? "-" : "";
+    gapEl.textContent = `${s}${fmtKrwCompact(Math.abs(summary.periodDeltaKrw))}`;
+    gapEl.className = `macro-val sensitive-num ${summary.periodDeltaKrw > 0 ? "text-green" : summary.periodDeltaKrw < 0 ? "text-red" : ""}`;
+    gapPctEl.textContent = `${summary.periodDeltaPct >= 0 ? "+" : ""}${summary.periodDeltaPct.toFixed(1)}% (${summary.firstLabel}~)`;
   }
 
   const chartBox = document.getElementById("trackerChartContainer");
   if (chartBox) {
-    chartBox.innerHTML = renderPlanVsActualSvg(series);
-    attachTrackerScrub(chartBox, document.getElementById("trackerScrubHud"), series);
+    chartBox.innerHTML = renderAssetTrendSvg(series);
+    attachTrendScrub(chartBox, document.getElementById("trackerScrubHud"), series);
   }
 
   const tbody = document.getElementById("trackerHistoryTable");
   if (tbody) {
-    if (!recordedRows.length) {
-      tbody.innerHTML = `<tr><td colspan="5" class="muted" style="text-align:center; padding:12px;">자산을 등록하면 매달 자동으로 기록됩니다.</td></tr>`;
+    if (!points.length) {
+      tbody.innerHTML = `<tr><td colspan="5" class="muted" style="text-align:center; padding:12px;">자산을 등록하면 오늘부터 매일 자동으로 기록됩니다.</td></tr>`;
     } else {
-      tbody.innerHTML = [...recordedRows]
+      tbody.innerHTML = [...points]
         .reverse()
-        .slice(0, 18)
+        .slice(0, 30)
         .map((r) => {
-          const sign = r.diffKrw > 0 ? "+" : r.diffKrw < 0 ? "-" : "";
-          const cls = r.diffKrw > 0 ? "text-green" : r.diffKrw < 0 ? "text-red" : "muted";
+          const dHtml =
+            r.deltaKrw === null
+              ? `<span class="muted">-</span>`
+              : `<span class="${r.deltaKrw > 0 ? "text-green" : r.deltaKrw < 0 ? "text-red" : "muted"}" style="font-weight:700;">${r.deltaKrw > 0 ? "+" : r.deltaKrw < 0 ? "-" : ""}${fmtKrwCompact(Math.abs(r.deltaKrw))} <span style="font-size:10px;">(${r.deltaPct >= 0 ? "+" : ""}${r.deltaPct.toFixed(1)}%)</span></span>`;
+          const pCls = r.pnlKrw > 1 ? "text-green" : r.pnlKrw < -1 ? "text-red" : "muted";
+          const pSign = r.pnlKrw > 0 ? "+" : r.pnlKrw < 0 ? "-" : "";
           const tag = r.auto ? "" : `<span class="muted" style="font-size:9px;"> 수동</span>`;
           return `
             <tr>
-              <td><strong>${r.ym}</strong>${tag}</td>
-              <td class="muted sensitive-num">${fmtKrwCompact(r.expectedKrw)}</td>
+              <td><strong>${r.label}</strong>${tag}</td>
               <td class="sensitive-num"><strong>${fmtKrwCompact(r.actualKrw)}</strong></td>
-              <td class="${cls} sensitive-num" style="font-weight:700;">${sign}${fmtKrwCompact(Math.abs(r.diffKrw))} <span style="font-size:10px;">(${r.diffPct >= 0 ? "+" : ""}${r.diffPct.toFixed(1)}%)</span></td>
-              <td style="text-align:center;"><button data-del-snap="${r.ym}" style="background:none; border:none; color:#787b86; cursor:pointer; font-size:12px;" title="기록 삭제" type="button">✕</button></td>
+              <td class="sensitive-num">${dHtml}</td>
+              <td class="${pCls} sensitive-num" style="font-weight:700;">${pSign}${fmtKrwCompact(Math.abs(r.pnlKrw))}</td>
+              <td style="text-align:center;"><button data-del-snap="${r.date}" style="background:none; border:none; color:#787b86; cursor:pointer; font-size:12px;" title="기록 삭제" type="button">✕</button></td>
             </tr>
           `;
         })
@@ -2771,13 +2711,10 @@ function bindEvents() {
     btn.addEventListener("click", () => switchDividendSubTab(btn.dataset.dsub));
   });
 
-  // Plan Mode Toggle (Holdings 5Y Data vs Manual Target CAGR)
-  document.querySelectorAll("#planModeToggle button").forEach((btn) => {
+  // Daily / Weekly / Monthly Asset Trend Timeframe Toggle
+  document.querySelectorAll("#trendTfToggle button").forEach((btn) => {
     btn.addEventListener("click", () => {
-      state.assetPlan = {
-        ...(state.assetPlan || {}),
-        mode: btn.dataset.pmode === "manual" ? "manual" : "holdings",
-      };
+      state.assetTrendTf = ["daily", "weekly", "monthly"].includes(btn.dataset.ttf) ? btn.dataset.ttf : "daily";
       saveLocalState();
       renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
     });
@@ -2792,15 +2729,6 @@ function bindEvents() {
       const mv = document.getElementById("marketPulseMoversWrap");
       if (hm) hm.style.display = isMovers ? "none" : "block";
       if (mv) mv.style.display = isMovers ? "block" : "none";
-    });
-  });
-
-  // Plan Horizon (1Y / 3Y / 5Y / 10Y) selector in Asset Trajectory
-  document.querySelectorAll("#planHorizonRow .chip").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      state.planHorizonYears = Number(btn.dataset.phYr) || 5;
-      saveLocalState();
-      renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
     });
   });
 
@@ -3177,7 +3105,7 @@ function bindEvents() {
     }
   });
 
-  document.getElementById("snapshotNowBtn").addEventListener("click", () => {
+  document.getElementById("snapshotNowBtn")?.addEventListener("click", () => {
     const hasHoldings =
       Object.values(state.holdings || {}).some((h) => h && h.qty > 0) ||
       (state.customAssets || []).some((c) => c && c.valueKrw > 0);
@@ -3186,23 +3114,33 @@ function bindEvents() {
       return;
     }
     renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
-    showToast("이번 달 실제 총자산 스냅샷을 최신 값으로 기록했습니다");
+    showToast(`${todayLocalIso()} 오늘 실제 총자산을 기록했습니다`);
   });
 
-  document.getElementById("toggleManualSnapBtn").addEventListener("click", () => {
+  document.getElementById("toggleManualSnapBtn")?.addEventListener("click", () => {
     const dr = document.getElementById("manualSnapDrawer");
-    dr.style.display = dr.style.display === "none" ? "block" : "none";
+    if (!dr) return;
+    const willOpen = dr.style.display === "none";
+    dr.style.display = willOpen ? "block" : "none";
+    const dtIn = document.getElementById("manualSnapDate");
+    if (willOpen && dtIn && !dtIn.value) {
+      const yest = new Date();
+      yest.setDate(yest.getDate() - 1);
+      dtIn.value = todayLocalIso(yest);
+    }
   });
 
-  document.getElementById("saveManualSnapBtn").addEventListener("click", () => {
+  document.getElementById("saveManualSnapBtn")?.addEventListener("click", () => {
     try {
-      const ym = document.getElementById("manualSnapYm").value;
+      const dt = document.getElementById("manualSnapDate").value;
       const val = document.getElementById("manualSnapVal").value;
-      upsertManualSnapshot(ym, val);
+      const cost = document.getElementById("manualSnapCost")?.value ?? "";
+      upsertManualDailySnapshot(dt, val, cost);
       document.getElementById("manualSnapVal").value = "";
+      if (document.getElementById("manualSnapCost")) document.getElementById("manualSnapCost").value = "";
       document.getElementById("manualSnapDrawer").style.display = "none";
       renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
-      showToast(`${ym} 실제 자산 기록 저장 완료`);
+      showToast(`${dt} 실제 자산 기록 저장 완료`);
     } catch (err) {
       showToast(err.message || "입력값을 확인해 주세요");
     }
@@ -3443,7 +3381,7 @@ function bindEvents() {
     }
     const delSnap = e.target.closest("[data-del-snap]");
     if (delSnap) {
-      deleteSnapshot(delSnap.dataset.delSnap);
+      deleteDailySnapshot(delSnap.dataset.delSnap);
       renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
       showToast(`${delSnap.dataset.delSnap} 자산 기록을 삭제했습니다`);
       return;
