@@ -1,6 +1,6 @@
 {
   "schema_version": "2.1",
-  "generated_at": "2027-01-02T16:18:26Z",
+  "generated_at": "2027-01-02T16:22:17Z",
   "default_weights": {
     "quality": 35.0,
     "fear": 20.0,
@@ -11,7 +11,7 @@
     "vxn": 23.6,
     "cnn_fear_greed": 54.4,
     "qqq_ma200_gap": -0.0372,
-    "as_of": "2027-01-02T16:18:26Z"
+    "as_of": "2027-01-02T16:22:17Z"
   },
   "fx_band_5y": {
     "current": 1326.8,
@@ -142,7 +142,7 @@
     "valuation_zone": "역사적 고평가 (저배당 구간)",
     "div_cagr_5y_pct": 7.1,
     "next_ex_div_est": "2027-03-10",
-    "as_of": "2027-01-02T16:18:58Z"
+    "as_of": "2027-01-02T16:22:51Z"
   },
   "etfs": [
     {
@@ -226,7 +226,7 @@
         669.63,
         662.52
       ],
-      "score_delta": 3.8,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -311,7 +311,7 @@
         275.75,
         272.84
       ],
-      "score_delta": 3.8,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -396,9 +396,9 @@
         75.22,
         73.58
       ],
-      "score_delta": 13.9,
-      "prev_signal": "매수 추천",
-      "signal_changed": true
+      "score_delta": 0.0,
+      "prev_signal": "강력 매수 추천",
+      "signal_changed": false
     },
     {
       "ticker": "VOO",
@@ -480,7 +480,7 @@
         670.86,
         665.01
       ],
-      "score_delta": 3.3,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -564,7 +564,7 @@
         729.61,
         723.41
       ],
-      "score_delta": 3.1,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -648,7 +648,7 @@
         359.52,
         356.39
       ],
-      "score_delta": 2.9,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -734,7 +734,7 @@
         82.14,
         81.3
       ],
-      "score_delta": 3.9,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -819,7 +819,7 @@
         34.71,
         34.52
       ],
-      "score_delta": -1.4,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -903,7 +903,7 @@
         243.25,
         240.95
       ],
-      "score_delta": 1.0,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -987,7 +987,7 @@
         78.83,
         78.27
       ],
-      "score_delta": -0.1,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -1070,7 +1070,7 @@
         160.0,
         158.82
       ],
-      "score_delta": 3.1,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -1161,9 +1161,9 @@
         56.24,
         55.87
       ],
-      "score_delta": -4.7,
-      "prev_signal": "보통",
-      "signal_changed": true
+      "score_delta": 0.0,
+      "prev_signal": "관망",
+      "signal_changed": false
     },
     {
       "ticker": "JEPQ",
@@ -1252,9 +1252,9 @@
         54.42,
         54.04
       ],
-      "score_delta": -4.8,
-      "prev_signal": "매수 추천",
-      "signal_changed": true
+      "score_delta": 0.0,
+      "prev_signal": "보통",
+      "signal_changed": false
     },
     {
       "ticker": "SOXX",
@@ -1337,7 +1337,7 @@
         137.82,
         135.67
       ],
-      "score_delta": 1.5,
+      "score_delta": 0.0,
       "prev_signal": "강력 매수 추천",
       "signal_changed": false
     },
@@ -1419,7 +1419,7 @@
         437.14,
         431.04
       ],
-      "score_delta": 1.4,
+      "score_delta": 0.0,
       "prev_signal": "강력 매수 추천",
       "signal_changed": false
     },
@@ -1505,7 +1505,7 @@
         165.25,
         162.99
       ],
-      "score_delta": 3.6,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -1597,7 +1597,7 @@
         79.17,
         77.79
       ],
-      "score_delta": 0.9,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -1689,7 +1689,7 @@
         100.4,
         100.46
       ],
-      "score_delta": -0.7,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -1769,7 +1769,7 @@
         322.23,
         326.88
       ],
-      "score_delta": -1.7,
+      "score_delta": 0.0,
       "prev_signal": "강력 매수 추천",
       "signal_changed": false
     }
@@ -2509,7 +2509,7 @@
         2030244.0,
         2710914.0,
         2378425.0,
-        1730120.0,
+        1730121.0,
         1536904.0,
         1630080.0,
         1660844.0,
@@ -2786,7 +2786,7 @@
         "alpha_pct": -0.6,
         "avg_cost_diff_pct": 0.54
       },
-      "score_delta": -0.4,
+      "score_delta": 0.0,
       "prev_signal": "강력 매수 추천",
       "signal_changed": false
     },
@@ -2855,7 +2855,7 @@
         164.53,
         195.75,
         212.34,
-        219.92,
+        219.93,
         211.78,
         199.88,
         195.21,
@@ -2911,9 +2911,9 @@
         "alpha_pct": 0.2,
         "avg_cost_diff_pct": -0.26
       },
-      "score_delta": 2.1,
-      "prev_signal": "매수 추천",
-      "signal_changed": true
+      "score_delta": 0.0,
+      "prev_signal": "강력 매수 추천",
+      "signal_changed": false
     },
     {
       "ticker": "ASML",
@@ -3036,7 +3036,7 @@
         "alpha_pct": -0.4,
         "avg_cost_diff_pct": 0.4
       },
-      "score_delta": 3.2,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -3161,7 +3161,7 @@
         "alpha_pct": -0.4,
         "avg_cost_diff_pct": 0.53
       },
-      "score_delta": -1.1,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -3281,7 +3281,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": -0.3,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -3406,7 +3406,7 @@
         "alpha_pct": 0.6,
         "avg_cost_diff_pct": -0.54
       },
-      "score_delta": -0.6,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -3530,7 +3530,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.7,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -3650,7 +3650,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": -2.7,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -3769,7 +3769,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.4,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -3894,7 +3894,7 @@
         "alpha_pct": -0.9,
         "avg_cost_diff_pct": 1.13
       },
-      "score_delta": 0.6,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -4013,7 +4013,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": -1.5,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -4137,7 +4137,7 @@
         "alpha_pct": 0.4,
         "avg_cost_diff_pct": -0.42
       },
-      "score_delta": -0.8,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -4261,7 +4261,127 @@
         "alpha_pct": 0.4,
         "avg_cost_diff_pct": -0.42
       },
-      "score_delta": -0.8,
+      "score_delta": 0.0,
+      "prev_signal": "매수 추천",
+      "signal_changed": false
+    },
+    {
+      "ticker": "ADSK",
+      "name": "Autodesk, Inc.",
+      "sector": "Technology",
+      "price": 218.45,
+      "quality_100": 78.4,
+      "fear_100": 57.9,
+      "price_100": 77.9,
+      "popularity_100": 56.8,
+      "quality_pts": 27.44,
+      "fear_pts": 11.58,
+      "price_pts": 19.48,
+      "popularity_pts": 11.36,
+      "total_score": 69.9,
+      "red_flags": [],
+      "cap_reason": null,
+      "multiplier": 1.5,
+      "signal": "매수 추천",
+      "signal_emoji": "🟢",
+      "summary_reasons": [
+        "탄탄한 매출·이익 체력과 우수한 재투자 효율(ROIC)",
+        "고점 대비 유의미한 눌림목 및 밸류 매력 확보"
+      ],
+      "breakdown": {
+        "rev_growth_pts": 3.4,
+        "oi_growth_pts": 4.76,
+        "opm_pts": 3.14,
+        "fcf_margin_pts": 6.0,
+        "reinvestment_pts": 3.45,
+        "roic_pts": 6.67,
+        "vxn_pts": 4.64,
+        "fear_greed_pts": 3.19,
+        "qqq_ma200_pts": 3.74,
+        "drawdown_pts": 8.79,
+        "pe_band_pts": 10.0,
+        "peg_pts": 0.69,
+        "base_popularity_pts": 3.0,
+        "rsi_pts": 4.42,
+        "trends_pts": 3.46,
+        "sentiment_pts": 0.49
+      },
+      "day_change_pct": 1.05,
+      "high_52w": 296.01,
+      "low_52w": 187.72,
+      "market_cap_b": 45.4,
+      "target_upside_pct": 40.5,
+      "dividend_yield_pct": 0.0,
+      "annual_dividend_per_share": 0.0,
+      "dividend_pay_months": [],
+      "ex_dividend_date": "2005-03-22",
+      "earnings_date": "2027-02-25",
+      "sparkline_1y": [
+        262.26,
+        252.87,
+        231.22,
+        246.94,
+        249.78,
+        235.68,
+        228.59,
+        234.85,
+        234.87,
+        237.0,
+        221.28,
+        189.73,
+        208.45,
+        209.75,
+        249.08,
+        253.83,
+        217.9,
+        218.85,
+        221.56,
+        240.7,
+        257.91,
+        265.53,
+        247.66,
+        216.88,
+        216.19,
+        218.45
+      ],
+      "raw_metrics": {
+        "rev_growth_pct": 16.6,
+        "oi_growth_pct": 31.0,
+        "opm_pct": 28.0,
+        "fcf_margin_pct": 44.1,
+        "reinvestment_pct": 23.9,
+        "roic_pct": 23.5,
+        "drawdown_52w_pct": -26.2,
+        "forward_pe": 24.8,
+        "pe_3y_median": 59.1,
+        "peg_ratio": 3.04,
+        "rsi_14": 40.5,
+        "analyst_buy_pct": 86.0
+      },
+      "short_pct_float": 4.85,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +16.6%)",
+        "높은 자본 효율·재투자 성과 (ROIC 23.5%)",
+        "우수한 현금창출력 (FCF 마진 44.1%)"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -9.5,
+        "smart_dca_return_pct": -9.5,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
+      },
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -4386,127 +4506,7 @@
         "alpha_pct": 0.2,
         "avg_cost_diff_pct": -0.21
       },
-      "score_delta": 0.4,
-      "prev_signal": "매수 추천",
-      "signal_changed": false
-    },
-    {
-      "ticker": "ADSK",
-      "name": "Autodesk, Inc.",
-      "sector": "Technology",
-      "price": 218.45,
-      "quality_100": 78.4,
-      "fear_100": 57.9,
-      "price_100": 77.9,
-      "popularity_100": 56.8,
-      "quality_pts": 27.44,
-      "fear_pts": 11.58,
-      "price_pts": 19.48,
-      "popularity_pts": 11.36,
-      "total_score": 69.9,
-      "red_flags": [],
-      "cap_reason": null,
-      "multiplier": 1.5,
-      "signal": "매수 추천",
-      "signal_emoji": "🟢",
-      "summary_reasons": [
-        "탄탄한 매출·이익 체력과 우수한 재투자 효율(ROIC)",
-        "고점 대비 유의미한 눌림목 및 밸류 매력 확보"
-      ],
-      "breakdown": {
-        "rev_growth_pts": 3.4,
-        "oi_growth_pts": 4.76,
-        "opm_pts": 3.14,
-        "fcf_margin_pts": 6.0,
-        "reinvestment_pts": 3.45,
-        "roic_pts": 6.67,
-        "vxn_pts": 4.64,
-        "fear_greed_pts": 3.19,
-        "qqq_ma200_pts": 3.74,
-        "drawdown_pts": 8.79,
-        "pe_band_pts": 10.0,
-        "peg_pts": 0.69,
-        "base_popularity_pts": 3.0,
-        "rsi_pts": 4.42,
-        "trends_pts": 3.46,
-        "sentiment_pts": 0.49
-      },
-      "day_change_pct": 1.05,
-      "high_52w": 296.01,
-      "low_52w": 187.72,
-      "market_cap_b": 45.4,
-      "target_upside_pct": 40.5,
-      "dividend_yield_pct": 0.0,
-      "annual_dividend_per_share": 0.0,
-      "dividend_pay_months": [],
-      "ex_dividend_date": "2005-03-22",
-      "earnings_date": "2027-02-25",
-      "sparkline_1y": [
-        262.26,
-        252.87,
-        231.22,
-        246.94,
-        249.78,
-        235.68,
-        228.59,
-        234.85,
-        234.87,
-        237.0,
-        221.28,
-        189.73,
-        208.45,
-        209.75,
-        249.08,
-        253.83,
-        217.9,
-        218.85,
-        221.56,
-        240.7,
-        257.91,
-        265.53,
-        247.66,
-        216.88,
-        216.19,
-        218.45
-      ],
-      "raw_metrics": {
-        "rev_growth_pct": 16.6,
-        "oi_growth_pct": 31.0,
-        "opm_pct": 28.0,
-        "fcf_margin_pct": 44.1,
-        "reinvestment_pct": 23.9,
-        "roic_pct": 23.5,
-        "drawdown_52w_pct": -26.2,
-        "forward_pe": 24.8,
-        "pe_3y_median": 59.1,
-        "peg_ratio": 3.04,
-        "rsi_14": 40.5,
-        "analyst_buy_pct": 86.0
-      },
-      "short_pct_float": 4.85,
-      "insider_buys_6m": 0,
-      "insider_sells_6m": 0,
-      "insider_signal": "중립",
-      "bull_points": [
-        "강한 외형 성장세 (매출 YoY +16.6%)",
-        "높은 자본 효율·재투자 성과 (ROIC 23.5%)",
-        "우수한 현금창출력 (FCF 마진 44.1%)"
-      ],
-      "bear_points": [
-        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
-      ],
-      "persona_verdicts": {
-        "buffett": "매수 찬성",
-        "growth": "매수 찬성",
-        "contrarian": "기회 포착"
-      },
-      "backtest_1y": {
-        "fixed_dca_return_pct": -9.5,
-        "smart_dca_return_pct": -9.5,
-        "alpha_pct": 0.0,
-        "avg_cost_diff_pct": 0.0
-      },
-      "score_delta": -0.1,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -4631,7 +4631,7 @@
         "alpha_pct": 0.8,
         "avg_cost_diff_pct": -0.76
       },
-      "score_delta": 1.2,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -4755,7 +4755,7 @@
         "alpha_pct": -0.7,
         "avg_cost_diff_pct": 1.01
       },
-      "score_delta": -0.3,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -4874,7 +4874,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.3,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -4993,7 +4993,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": -1.5,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -5117,7 +5117,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.8,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -5235,7 +5235,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.7,
+      "score_delta": 0.0,
       "prev_signal": "매수 추천",
       "signal_changed": false
     },
@@ -5358,9 +5358,9 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.8,
-      "prev_signal": "보통",
-      "signal_changed": true
+      "score_delta": 0.0,
+      "prev_signal": "매수 추천",
+      "signal_changed": false
     },
     {
       "ticker": "TTD",
@@ -5478,9 +5478,9 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.5,
-      "prev_signal": "보통",
-      "signal_changed": true
+      "score_delta": 0.0,
+      "prev_signal": "매수 추천",
+      "signal_changed": false
     },
     {
       "ticker": "MRVL",
@@ -5602,9 +5602,9 @@
         "alpha_pct": -4.0,
         "avg_cost_diff_pct": 3.77
       },
-      "score_delta": -1.1,
-      "prev_signal": "매수 추천",
-      "signal_changed": true
+      "score_delta": 0.0,
+      "prev_signal": "보통",
+      "signal_changed": false
     },
     {
       "ticker": "ODFL",
@@ -5725,7 +5725,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.6,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -5850,7 +5850,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.8,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -5974,7 +5974,7 @@
         "alpha_pct": 0.4,
         "avg_cost_diff_pct": -0.45
       },
-      "score_delta": -1.1,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -6092,7 +6092,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 2.5,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -6211,7 +6211,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.7,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -6326,7 +6326,7 @@
         "alpha_pct": 0.5,
         "avg_cost_diff_pct": -0.41
       },
-      "score_delta": 0.7,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -6450,7 +6450,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.8,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -6568,7 +6568,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": -0.7,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -6691,7 +6691,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 2.4,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -6815,7 +6815,7 @@
         "alpha_pct": 1.0,
         "avg_cost_diff_pct": -0.83
       },
-      "score_delta": -0.5,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -6933,7 +6933,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": -0.02
       },
-      "score_delta": -0.7,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -7054,7 +7054,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 7.6,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -7175,7 +7175,7 @@
         "alpha_pct": 0.5,
         "avg_cost_diff_pct": -0.4
       },
-      "score_delta": 1.1,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -7294,7 +7294,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.5,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -7417,7 +7417,7 @@
         "alpha_pct": -0.2,
         "avg_cost_diff_pct": 0.17
       },
-      "score_delta": 1.5,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -7537,7 +7537,7 @@
         "alpha_pct": 0.4,
         "avg_cost_diff_pct": -0.4
       },
-      "score_delta": 1.9,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -7660,7 +7660,7 @@
         "alpha_pct": -0.3,
         "avg_cost_diff_pct": 0.29
       },
-      "score_delta": 0.5,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -7781,7 +7781,7 @@
         "alpha_pct": -1.5,
         "avg_cost_diff_pct": 1.8
       },
-      "score_delta": 2.4,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -7902,7 +7902,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.1,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -8020,7 +8020,7 @@
         "alpha_pct": 0.6,
         "avg_cost_diff_pct": -0.72
       },
-      "score_delta": 0.7,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -8144,7 +8144,7 @@
         "alpha_pct": 0.3,
         "avg_cost_diff_pct": -0.28
       },
-      "score_delta": 1.2,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -8260,7 +8260,7 @@
         "alpha_pct": 0.8,
         "avg_cost_diff_pct": -0.94
       },
-      "score_delta": 0.7,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -8375,7 +8375,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.9,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -8493,7 +8493,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.1,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -8615,7 +8615,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 2.5,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -8735,7 +8735,7 @@
         "alpha_pct": 0.3,
         "avg_cost_diff_pct": -0.3
       },
-      "score_delta": 5.1,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -8852,7 +8852,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.4,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -8973,7 +8973,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.7,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -9093,7 +9093,7 @@
         "alpha_pct": 0.3,
         "avg_cost_diff_pct": -0.23
       },
-      "score_delta": 2.6,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -9212,7 +9212,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.4,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -9332,7 +9332,7 @@
         "alpha_pct": -0.1,
         "avg_cost_diff_pct": -0.99
       },
-      "score_delta": 1.7,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -9449,7 +9449,7 @@
         "alpha_pct": -0.5,
         "avg_cost_diff_pct": 0.44
       },
-      "score_delta": 0.9,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -9565,7 +9565,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.3,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -9686,7 +9686,7 @@
         "alpha_pct": 0.3,
         "avg_cost_diff_pct": -0.23
       },
-      "score_delta": -0.7,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -9804,7 +9804,7 @@
         "alpha_pct": 0.4,
         "avg_cost_diff_pct": -0.33
       },
-      "score_delta": 0.6,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -9926,7 +9926,7 @@
         "alpha_pct": 0.5,
         "avg_cost_diff_pct": -0.39
       },
-      "score_delta": 1.1,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -10046,7 +10046,7 @@
         "alpha_pct": -0.3,
         "avg_cost_diff_pct": -0.39
       },
-      "score_delta": 2.2,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -10169,7 +10169,7 @@
         "alpha_pct": 0.3,
         "avg_cost_diff_pct": -1.0
       },
-      "score_delta": 2.6,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -10289,7 +10289,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": -0.9,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -10407,7 +10407,7 @@
         "alpha_pct": -0.7,
         "avg_cost_diff_pct": 0.38
       },
-      "score_delta": 1.2,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -10525,7 +10525,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.0,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -10644,7 +10644,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.8,
+      "score_delta": 0.0,
       "prev_signal": "보통",
       "signal_changed": false
     },
@@ -10764,9 +10764,9 @@
         "alpha_pct": 1.3,
         "avg_cost_diff_pct": -0.71
       },
-      "score_delta": 2.7,
-      "prev_signal": "관망",
-      "signal_changed": true
+      "score_delta": 0.0,
+      "prev_signal": "보통",
+      "signal_changed": false
     },
     {
       "ticker": "TEAM",
@@ -10888,7 +10888,7 @@
         "alpha_pct": 1.1,
         "avg_cost_diff_pct": -0.96
       },
-      "score_delta": 2.5,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -11014,7 +11014,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 4.8,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -11133,7 +11133,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.4,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -11253,7 +11253,7 @@
         "alpha_pct": 0.6,
         "avg_cost_diff_pct": -0.54
       },
-      "score_delta": 4.6,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -11382,7 +11382,7 @@
         "alpha_pct": -0.2,
         "avg_cost_diff_pct": 0.18
       },
-      "score_delta": 2.5,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -11501,7 +11501,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.6,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -11625,7 +11625,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.1,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -11750,9 +11750,9 @@
         "alpha_pct": -0.0,
         "avg_cost_diff_pct": 0.01
       },
-      "score_delta": -1.5,
-      "prev_signal": "보통",
-      "signal_changed": true
+      "score_delta": 0.0,
+      "prev_signal": "관망",
+      "signal_changed": false
     },
     {
       "ticker": "TTWO",
@@ -11873,7 +11873,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.7,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -12001,7 +12001,7 @@
         "alpha_pct": 0.2,
         "avg_cost_diff_pct": -0.16
       },
-      "score_delta": -0.2,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -12124,7 +12124,7 @@
         "alpha_pct": -0.0,
         "avg_cost_diff_pct": 0.03
       },
-      "score_delta": 0.7,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -12249,7 +12249,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.7,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -12374,7 +12374,7 @@
         "alpha_pct": 0.4,
         "avg_cost_diff_pct": -0.44
       },
-      "score_delta": 2.7,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -12497,7 +12497,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": -1.2,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -12619,9 +12619,9 @@
         "alpha_pct": -1.2,
         "avg_cost_diff_pct": -0.2
       },
-      "score_delta": -0.3,
-      "prev_signal": "보통",
-      "signal_changed": true
+      "score_delta": 0.0,
+      "prev_signal": "관망",
+      "signal_changed": false
     },
     {
       "ticker": "CSCO",
@@ -12744,7 +12744,7 @@
         "alpha_pct": -2.6,
         "avg_cost_diff_pct": 1.92
       },
-      "score_delta": 1.6,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -12868,7 +12868,7 @@
         "alpha_pct": -0.6,
         "avg_cost_diff_pct": -1.51
       },
-      "score_delta": 2.0,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -12990,7 +12990,7 @@
         "alpha_pct": -0.9,
         "avg_cost_diff_pct": 0.47
       },
-      "score_delta": 1.4,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -13113,7 +13113,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 0.8,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -13240,7 +13240,7 @@
         "alpha_pct": 0.5,
         "avg_cost_diff_pct": -0.47
       },
-      "score_delta": 1.6,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -13361,7 +13361,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 1.4,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -13489,7 +13489,7 @@
         "alpha_pct": 0.6,
         "avg_cost_diff_pct": -0.56
       },
-      "score_delta": 1.5,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -13610,7 +13610,7 @@
         "alpha_pct": 0.7,
         "avg_cost_diff_pct": -2.5
       },
-      "score_delta": 3.3,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -13737,7 +13737,7 @@
         "alpha_pct": 0.1,
         "avg_cost_diff_pct": -0.22
       },
-      "score_delta": 1.0,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -13860,7 +13860,7 @@
         "alpha_pct": -0.9,
         "avg_cost_diff_pct": -0.5
       },
-      "score_delta": 1.9,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -13984,7 +13984,7 @@
         "alpha_pct": 0.3,
         "avg_cost_diff_pct": -0.29
       },
-      "score_delta": 0.4,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -14106,7 +14106,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": -0.3,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -14229,7 +14229,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": -1.5,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -14348,7 +14348,7 @@
         "alpha_pct": -1.2,
         "avg_cost_diff_pct": -0.57
       },
-      "score_delta": 1.1,
+      "score_delta": 0.0,
       "prev_signal": "관망",
       "signal_changed": false
     },
@@ -14472,7 +14472,7 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": -3.3,
+      "score_delta": 0.0,
       "prev_signal": "매수 보류",
       "signal_changed": false
     },
@@ -14597,13 +14597,13 @@
         "alpha_pct": 0.0,
         "avg_cost_diff_pct": 0.0
       },
-      "score_delta": 3.5,
+      "score_delta": 0.0,
       "prev_signal": "매수 보류",
       "signal_changed": false
     }
   ],
   "briefing": {
-    "updated_at": "2027-01-02T16:19:06Z",
+    "updated_at": "2027-01-02T16:22:59Z",
     "guardrails": [
       {
         "id": "qld",
@@ -14710,33 +14710,6 @@
     ],
     "news": [
       {
-        "category": "market",
-        "title": "‘The house feels hostile as we age’: We spent $35,000 making our ‘forever’ home safe for our retirement",
-        "title_en": "",
-        "summary": "Our home of 30 years isn’t meant for aging in place, but we can’t afford to leave it.",
-        "source": "MarketWatch",
-        "published": "01/03 01:16",
-        "link": "https://www.marketwatch.com/story/the-house-feels-hostile-as-we-age-we-spent-35-000-making-our-forever-home-safe-for-our-retirement-dc9fb13f?mod=mw_rss_topstories"
-      },
-      {
-        "category": "market",
-        "title": "Internet access is an ‘essential tool for life’ — but the cost is keeping older people offline and putting them at risk",
-        "title_en": "",
-        "summary": "One in three older adults lack internet access as affordability becomes the biggest obstacle to getting connected — at a",
-        "source": "MarketWatch",
-        "published": "01/03 00:15",
-        "link": "https://www.marketwatch.com/story/internet-access-is-an-essential-tool-for-life-but-the-cost-is-keeping-older-people-offline-and-putting-them-at-risk-a2c3bf86?mod=mw_rss_topstories"
-      },
-      {
-        "category": "market",
-        "title": "Stocks got cheaper in 2026 without falling. But don’t get too excited yet.",
-        "title_en": "",
-        "summary": "Surprisingly, the stock market became more overvalued this year despite posting a decent gain",
-        "source": "MarketWatch",
-        "published": "01/03 00:15",
-        "link": "https://www.marketwatch.com/story/stocks-got-cheaper-in-2026-without-falling-but-dont-get-too-excited-yet-40709084?mod=mw_rss_topstories"
-      },
-      {
         "category": "tech",
         "title": "How companies decide which decisions to hand to AI",
         "title_en": "",
@@ -14755,42 +14728,6 @@
         "link": "https://www.cnbc.com/2027/01/02/tesla-tsla-q4-2026-vehicle-deliveries.html"
       },
       {
-        "category": "market",
-        "title": "Social Security’s future, Dolly Parton’s estate and college kids moving into retirement communities: These were the most popular retirement stories of 2026",
-        "title_en": "",
-        "summary": "Readers wanted to know about filing taxes and the issues bubbling with Medicare Advantage and Social Security",
-        "source": "MarketWatch",
-        "published": "01/02 23:32",
-        "link": "https://www.marketwatch.com/story/social-securitys-future-dolly-partons-estate-and-college-kids-moving-into-retirement-communities-here-are-the-most-popular-retirement-stories-of-2026-f25492fd?mod=mw_rss_topstories"
-      },
-      {
-        "category": "market",
-        "title": "My late brother left 70% of his estate to his favorite charities. How can I undo this?",
-        "title_en": "",
-        "summary": "“Both of my brothers have struggled with mental illness throughout their lives.”",
-        "source": "MarketWatch",
-        "published": "01/02 23:15",
-        "link": "https://www.marketwatch.com/story/my-brother-left-70-of-his-estate-to-charities-can-i-challenge-these-beneficiary-designations-3130aff3?mod=mw_rss_topstories"
-      },
-      {
-        "category": "market",
-        "title": "My husband, 62, wants to retire and take a trip to Japan. Is it wrong to ask him to wait?",
-        "title_en": "",
-        "summary": "“I don’t like the idea of him being retired while I’m still working.”",
-        "source": "MarketWatch",
-        "published": "01/02 22:15",
-        "link": "https://www.marketwatch.com/story/i-found-him-researching-a-trip-to-japan-my-husband-62-wants-to-retire-is-it-selfish-to-ask-him-to-wait-b707e43a?mod=mw_rss_topstories"
-      },
-      {
-        "category": "tech",
-        "title": "Domain experts: How industry experience can help you land your dream AI job",
-        "title_en": "",
-        "summary": "AI startups are hiring for industry know-how, not just engineering skills.",
-        "source": "CNBC",
-        "published": "01/02 14:01",
-        "link": "https://www.cnbc.com/2027/01/02/ai-jobs-industry-experience-domain-experts.html"
-      },
-      {
         "category": "tech",
         "title": "AI Companies Face Backlash Over Mishandling of User Data",
         "title_en": "",
@@ -14800,13 +14737,31 @@
         "link": "https://www.wsj.com/tech/ai/ai-companies-face-backlash-over-mishandling-of-user-data-e7187356?mod=rss_Technology"
       },
       {
-        "category": "macro",
-        "title": "Hometown Banks Across America Are Hard-Pressed to Find Their Next CEO",
+        "category": "tech",
+        "title": "Thinking AI Is a Person Isn’t Just Weird—It’s Risky",
         "title_en": "",
-        "summary": "Once coveted for its celebrity-like status, the top job at many regional and community banks is losing candidates to mor",
+        "summary": "Concern is growing around the idea that artificial intelligence deserves humanlike rights.",
         "source": "WSJ",
-        "published": "01/01 19:30",
-        "link": "https://www.wsj.com/finance/banking/hometown-banks-across-america-are-hard-pressed-to-find-their-next-ceo-b4fd1aa2?mod=rss_markets_main"
+        "published": "01/02 10:00",
+        "link": "https://www.wsj.com/tech/ai/ai-personhood-philosophy-concerns-e6494a12?mod=rss_Technology"
+      },
+      {
+        "category": "tech",
+        "title": "Law Firms Feared an AI Bust. Instead They Got a Boom.",
+        "title_en": "",
+        "summary": "From copyright disputes to new data centers, one lawyer described AI work as an “all-you-can-eat buffet,” even as some w",
+        "source": "WSJ",
+        "published": "01/02 05:08",
+        "link": "https://www.wsj.com/tech/ai/law-firms-feared-an-ai-bust-instead-they-got-a-boom-1e6cd1cb?mod=rss_Technology"
+      },
+      {
+        "category": "tech",
+        "title": "Wikipedia Edits and Prada Photos Follow Millennial Governors to Their New Gigs",
+        "title_en": "",
+        "summary": "Three newly elected state executives enter governors’ mansions with the baggage of a generation: online history from a m",
+        "source": "WSJ",
+        "published": "01/02 02:34",
+        "link": "https://www.wsj.com/politics/wikipedia-edits-and-prada-photos-follow-millennial-governors-to-their-new-gigs-1672a16a?mod=rss_Technology"
       },
       {
         "category": "macro",
@@ -14816,6 +14771,15 @@
         "source": "NYT",
         "published": "01/01 19:02",
         "link": "https://www.nytimes.com/2027/01/01/business/economy/somalia-trump-remittances-ban.html"
+      },
+      {
+        "category": "market",
+        "title": "S&P 500 advances for 2026 despite losses in final four months",
+        "title_en": "",
+        "summary": "",
+        "source": "Reuters",
+        "published": "01/01 08:47",
+        "link": "https://news.google.com/rss/articles/CBMinwFBVV95cUxNU3ZyTDhjSXQ3UmVoR01JcjA0SXBLdVNrd0FrSWtTQUpCUU1qWHpBV05vT1ZpZlpjQUM3aDNkYUdfVUl2Q0lOcldSVU5PLXdHeVpWVFA5NWh6bWUtQl9mUUxwUGJKN1R5eE5DbUQ3M1A1NE4wa0ctQTNDcjRWUUxYX1dOTEV6Ml92TUUxaWdXb2lGN2ZXSHpiYS1rUDVudzQ?oc=5"
       },
       {
         "category": "macro",
@@ -14845,6 +14809,15 @@
         "link": "https://news.google.com/rss/articles/CBMiggFBVV95cUxNcG5OdUM2SDdjVGp1M3lCMzVLN014TmFYQ3U1TmJaeTZlVjVTQmFwbXV6bzlrZlZWSURSbEIyTjBnVERfSURjRzZhR0NuX3I4ak5FaHNHQnVTbkpfSGkyd3l0cDRNNVNUNU02YzhFTktfNnFGUm1mQmhVVjdlVTlNS013?oc=5"
       },
       {
+        "category": "macro",
+        "title": "Fed injects $20.5 billion in repo facility ahead of year-end",
+        "title_en": "",
+        "summary": "",
+        "source": "Reuters",
+        "published": "01/01 05:06",
+        "link": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPVjBjLVhrX25acHhxdU0wRlNNNzIzNXh0elhtemFzZjVLQUIwaUw2NDVBZGo2YmVpQ1NINW13OWE0SnVfc1BKNzJWUWJkSmlSc1o2cnc2UVp5bk82Yk1nOTlMRlNIY3R3Y1NMNG1MQ0QyT01lN2RVTnNCZEFMYlVFdGpzVXAya1BFbWdtTTI4dTY5REVRRExJcnRQTWR2WnpZYTRN?oc=5"
+      },
+      {
         "category": "fx",
         "title": "The US Benchmark Yield Is Set to End the Year at 25-Year Peak",
         "title_en": "",
@@ -14863,6 +14836,15 @@
         "link": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxOX1VibmJxLXhCQ1pSdXh0TFFCVDRSUXpoc0tnaThGREFQRDdKVmdmRXNfd1hoZ1pOeWt1N2pLNlVqWHliVkF5QkhWQW1YbVVNT0hRRlAwVEVyLTFUMUZsNUJPejBSZVpzRHBhLWxJRHBMVTNBeVdtbnRHOHdCMWgwaGQ3RXROLUZoUm03eXpuVUJQcmp3WExsSDVlU1hkbjh4ZU5DWUtibGtlTUZrYmhLeldUd0NEaW00MnFQU1NkaEc?oc=5"
       },
       {
+        "category": "market",
+        "title": "Stock Market Oil Prices Treasury Yields | December 31 Barron’s Daily",
+        "title_en": "",
+        "summary": "",
+        "source": "Barron's",
+        "published": "01/01 00:34",
+        "link": "https://news.google.com/rss/articles/CBMigAFBVV95cUxPWHpSOGpVeThqSVRMTWpCd29VNHo4Y2pyYkw4MFR6djFCbElaUDdhaFpTclYzLVprX2hYX2RkNmsxWFZKbE9GaUl4SVZlSHlsa2F5NFRIdmxxLTBsQjVzWW1DZVg1M0ZUMS1TMGJNQ1RXd3Z6cWdldkJRQWdNM2ZFTw?oc=5"
+      },
+      {
         "category": "fx",
         "title": "10-year Treasury yield jumps to 5.2% to end 2026 as oil rallies on Iran report",
         "title_en": "",
@@ -14870,6 +14852,24 @@
         "source": "CNBC",
         "published": "12/31 17:51",
         "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE13S21aQjdUSnRfQm9pVlBicER6QVBJX0N0TEJhZll5aERlMS04ZkdVUmJ2NzlBM0w2eHZhaVp1YVo3cVdCc3ZRSThTLUU0MVdXNkVxRVVfbWxmT2hUbzJqc2tHWWZjMnNFYVZDbW530gFzQVVfeXFMT3Jhd0Z0UElWM2pPTFo0OUwzQlZBaVpCZzBfOHA4bDZrQnlOQ3lSaWhsazZCT1dBMGNvOWtHczdKRENKUDM3eWw3dzZPV2lBenllcnY5ekRiTjF2UFNuVzVDSzlGbFZRekhheUdMSjFoZ1FKTQ?oc=5"
+      },
+      {
+        "category": "market",
+        "title": "This tiny Asian country is set to be the first to fly tourists in air taxis",
+        "title_en": "",
+        "summary": "Chinese air taxi company Ehang on Wednesday received an air operator certificate from Sri Lanka, the first outside of Ch",
+        "source": "CNBC",
+        "published": "12/31 08:13",
+        "link": "https://www.cnbc.com/2026/12/31/sri-lanka-tourism-air-taxis-ehang-china.html"
+      },
+      {
+        "category": "market",
+        "title": "Bank of America's Subramanian kept her head while many around her lost theirs calling the S&P 500 in 2026",
+        "title_en": "",
+        "summary": "",
+        "source": "CNBC",
+        "published": "12/31 04:51",
+        "link": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPTTVsRDM1dmVXdUZTNFlEZy1QYWpEeVBIcUZpM2FINzRUejZVWUJ1SzRmQ1NVZjJ3dlA5T3ZuYm9TVS1ZdEJIYy16STE2emNQREtYY0N2WnpmV1lsNTBWUFh2UERjNjdSTU96bUc3aEFCemp2RWVzSHR4bXRoQnJ4bUFOakFBejl2bExnQWtOcVg2Y3poQ2Zj?oc=5"
       }
     ],
     "calendar_ics_url": "https://smileminchang-netizen.github.io/nasdaq100-dca/data/calendar.ics"
