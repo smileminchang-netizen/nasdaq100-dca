@@ -1,6 +1,6 @@
 {
   "schema_version": "2.1",
-  "generated_at": "2027-01-02T17:14:40Z",
+  "generated_at": "2027-01-02T17:18:59Z",
   "default_weights": {
     "quality": 35.0,
     "fear": 20.0,
@@ -11,7 +11,7 @@
     "vxn": 23.6,
     "cnn_fear_greed": 54.4,
     "qqq_ma200_gap": -0.0372,
-    "as_of": "2027-01-02T17:14:40Z"
+    "as_of": "2027-01-02T17:18:59Z"
   },
   "fx_band_5y": {
     "current": 1326.8,
@@ -142,7 +142,7 @@
     "valuation_zone": "역사적 고평가 (저배당 구간)",
     "div_cagr_5y_pct": 7.1,
     "next_ex_div_est": "2027-03-10",
-    "as_of": "2027-01-02T17:15:06Z"
+    "as_of": "2027-01-02T17:19:44Z"
   },
   "etfs": [
     {
@@ -2503,13 +2503,13 @@
         819807.0,
         914928.0,
         868838.0,
-        1143415.0,
-        1569988.0,
+        1143414.0,
+        1569989.0,
         1711199.0,
         2030244.0,
         2710914.0,
         2378425.0,
-        1730121.0,
+        1730120.0,
         1536904.0,
         1630080.0,
         1660844.0,
@@ -2798,12 +2798,12 @@
       "quality_100": 88.0,
       "fear_100": 57.9,
       "price_100": 100.0,
-      "popularity_100": 79.6,
+      "popularity_100": 72.1,
       "quality_pts": 30.8,
       "fear_pts": 11.58,
       "price_pts": 25.0,
-      "popularity_pts": 15.92,
-      "total_score": 83.3,
+      "popularity_pts": 14.42,
+      "total_score": 81.8,
       "red_flags": [],
       "cap_reason": null,
       "multiplier": 2.0,
@@ -2830,7 +2830,7 @@
         "base_popularity_pts": 4.36,
         "rsi_pts": 4.11,
         "trends_pts": 3.45,
-        "sentiment_pts": 4.0
+        "sentiment_pts": 2.5
       },
       "day_change_pct": -1.33,
       "high_52w": 238.86,
@@ -2912,7 +2912,7 @@
         "alpha_pct": 0.2,
         "avg_cost_diff_pct": -0.26
       },
-      "score_delta": 0.0,
+      "score_delta": -1.5,
       "prev_signal": "강력 매수 추천",
       "signal_changed": false
     },
@@ -5954,14 +5954,15 @@
       },
       "short_pct_float": 4.22,
       "insider_buys_6m": 0,
-      "insider_sells_6m": 0,
-      "insider_signal": "중립",
+      "insider_sells_6m": 14,
+      "insider_signal": "내부자 매도 집중",
       "bull_points": [
         "우수한 현금창출력 (FCF 마진 21.1%)",
         "52주 고점 대비 -36.0% 눌림목 진입"
       ],
       "bear_points": [
-        "매출 성장 둔화 (YoY -8.4%)"
+        "매출 성장 둔화 (YoY -8.4%)",
+        "최근 6개월 내부자 매도 집중 (14건)"
       ],
       "persona_verdicts": {
         "buffett": "매수 찬성",
@@ -11852,8 +11853,8 @@
       },
       "short_pct_float": 5.55,
       "insider_buys_6m": 0,
-      "insider_sells_6m": 0,
-      "insider_signal": "중립",
+      "insider_sells_6m": 12,
+      "insider_signal": "내부자 매도 집중",
       "bull_points": [
         "52주 고점 대비 -20.7% 눌림목 진입"
       ],
@@ -13964,8 +13965,8 @@
       },
       "short_pct_float": 3.12,
       "insider_buys_6m": 0,
-      "insider_sells_6m": 0,
-      "insider_signal": "중립",
+      "insider_sells_6m": 2,
+      "insider_signal": "일부 차익 실현",
       "bull_points": [
         "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
       ],
@@ -14603,7 +14604,7 @@
     }
   ],
   "briefing": {
-    "updated_at": "2027-01-02T17:16:12Z",
+    "updated_at": "2027-01-02T17:20:47Z",
     "guardrails": [
       {
         "id": "qld",
@@ -14704,172 +14705,172 @@
     },
     "ai_powered": false,
     "digest_3lines": [
-      "QLD 레버리지 가드 주의 (QQQ 200MA -3.7% · VXN 23.6)",
-      "시장 스트레스 · 신용 안정 (VIX/3M 0.89 · HYG/IEF +0.2%)",
-      "원/달러 환율 위치 평균권 (₩1,327 (5년 32% 위치))"
+      "[나스닥·AI] CNBC — 기업이 AI에 맡길 결정을 선택하는 방법",
+      "[증시] Reuters — S&P 500 지수는 마지막 4개월 동안의 하락에도 불구하고 2026년에는 상승할 것으로 전망됩니다.",
+      "[금리·연준] WSJ — 캐나다 정부가 비상금 현금 비축을 권고했습니다. 이후 은행으로의 사상 최대의 인파가 몰렸습니다."
     ],
     "news": [
       {
         "category": "tech",
-        "title": "How companies decide which decisions to hand to AI",
-        "title_en": "",
-        "summary": "Routine, reversible decisions are moving towards AI, but companies are still leaving high-stakes decisions to…",
+        "title": "기업이 AI에 맡길 결정을 선택하는 방법",
+        "title_en": "How companies decide which decisions to hand to AI",
+        "summary": "일상적이고 되돌릴 수 있는 결정은 AI로 전환되고 있지만, 여전히 기업들은 중요한 결정은 인간의 판단과 검증에 맡기고 있습니다.",
         "source": "CNBC",
         "published": "01/03 00:00",
         "link": "https://www.cnbc.com/2027/01/02/ai-decision-making-human-oversight.html"
       },
       {
         "category": "tech",
-        "title": "Tesla reports deliveries of 511,000 for fourth quarter and 1.84 million for 2026",
-        "title_en": "",
-        "summary": "Tesla's stock is coming off its first annual drop since 2022 as EV competition continues to intensify…",
+        "title": "테슬라, 4분기 차량 인도 대수 511,000대, 2026년 184만 대 기록",
+        "title_en": "Tesla reports deliveries of 511,000 for fourth quarter and 1.84 million for 2026",
+        "summary": "테슬라의 주가는 특히 중국에서 전기차 경쟁이 계속 격화됨에 따라 2022년 이후 첫 연간 하락세를 보이고 있습니다.",
         "source": "CNBC",
         "published": "01/02 23:44",
         "link": "https://www.cnbc.com/2027/01/02/tesla-tsla-q4-2026-vehicle-deliveries.html"
       },
       {
         "category": "tech",
-        "title": "AI Companies Face Backlash Over Mishandling of User Data",
-        "title_en": "",
-        "summary": "Privacy failures at Anthropic and OpenAI are prompting some developers to re-examine how cloud-based AI tools…",
+        "title": "사용자 데이터 오남용으로 역풍을 맞은 AI 기업들",
+        "title_en": "AI Companies Face Backlash Over Mishandling of User Data",
+        "summary": "Anthropic과 OpenAI의 개인 정보 보호 실패로 인해 일부 개발자들은 클라우드 기반 AI 도구가 사용자 데이터를 수집하고 공유하는 방식을 다시 검토하고 있습니다.",
         "source": "WSJ",
         "published": "01/02 13:22",
         "link": "https://www.wsj.com/tech/ai/ai-companies-face-backlash-over-mishandling-of-user-data-e7187356?mod=rss_Technology"
       },
       {
         "category": "tech",
-        "title": "Law Firms Feared an AI Bust. Instead They Got a Boom.",
-        "title_en": "",
-        "summary": "From copyright disputes to new data centers, one lawyer described AI work as an “all-you-can-eat buffet,”…",
+        "title": "로펌들은 AI 거품 붕괴를 우려했습니다. 대신 AI 붐을 맞이했습니다.",
+        "title_en": "Law Firms Feared an AI Bust. Instead They Got a Boom.",
+        "summary": "저작권 분쟁부터 새로운 데이터 센터에 이르기까지, 한 변호사는 일부 경고 신호가 여전히 깜박이고 있음에도 불구하고 AI 업무를 \"무제한 뷔페\"라고 표현했습니다.",
         "source": "WSJ",
         "published": "01/02 05:08",
         "link": "https://www.wsj.com/tech/ai/law-firms-feared-an-ai-bust-instead-they-got-a-boom-1e6cd1cb?mod=rss_Technology"
       },
       {
         "category": "tech",
-        "title": "OpenAI, Anthropic, Google, Meta and other AI companies will be regulated under New York's RAISE Act, which goes into effect Jan. 1",
-        "title_en": "",
-        "summary": "The RAISE Act, an AI safety law passed in 2025, went into effect on Friday.",
+        "title": "OpenAI, Anthropic, Google, Meta 및 기타 AI 기업은 1월 1일부터 시행되는 뉴욕주 RAISE 법에 따라 규제를 받게 됩니다.",
+        "title_en": "OpenAI, Anthropic, Google, Meta and other AI companies will be regulated under New York's RAISE Act, which goes into effect Jan. 1",
+        "summary": "2025년에 제정된 AI 안전법인 RAISE 법이 금요일에 시행되었습니다. 6대 주요 AI 연구소는 안전 사고 보고 요건이 더욱 엄격해집니다.",
         "source": "CNBC",
         "published": "01/02 02:22",
         "link": "https://www.cnbc.com/2027/01/01/new-york-raise-act-ai-safety-incident-reporting.html"
       },
       {
+        "category": "market",
+        "title": "S&P 500 지수는 마지막 4개월 동안의 하락에도 불구하고 2026년에는 상승할 것으로 전망됩니다.",
+        "title_en": "S&P 500 advances for 2026 despite losses in final four months",
+        "summary": "",
+        "source": "Reuters",
+        "published": "01/01 08:47",
+        "link": "https://news.google.com/rss/articles/CBMinwFBVV95cUxNU3ZyTDhjSXQ3UmVoR01JcjA0SXBLdVNrd0FrSWtTQUpCUU1qWHpBV05vT1ZpZlpjQUM3aDNkYUdfVUl2Q0lOcldSVU5PLXdHeVpWVFA5NWh6bWUtQl9mUUxwUGJKN1R5eE5DbUQ3M1A1NE4wa0ctQTNDcjRWUUxYX1dOTEV6Ml92TUUxaWdXb2lGN2ZXSHpiYS1rUDVudzQ?oc=5"
+      },
+      {
         "category": "tech",
-        "title": "Meta, Google, TikTok Lose Bid to Block California’s Child Social-Media Law",
-        "title_en": "",
-        "summary": "A federal judge declined requests from the three companies to block portions of the law that would block…",
+        "title": "Meta, Google, TikTok, 캘리포니아주 아동 소셜 미디어 법안 차단 시도 실패",
+        "title_en": "Meta, Google, TikTok Lose Bid to Block California’s Child Social-Media Law",
+        "summary": "연방 판사는 16세 미만 사용자에게 '중독성 기능'을 표시하는 것을 소셜 미디어 플랫폼에 금지하는 법률의 일부 조항을 차단해 달라는 세 기업의 요청을 거부했습니다.",
         "source": "WSJ",
         "published": "01/01 08:34",
         "link": "https://www.wsj.com/tech/meta-google-tiktok-lose-bid-to-block-californias-child-social-media-law-4b373edd?mod=rss_Technology"
       },
       {
         "category": "macro",
-        "title": "Canada Advised Stashing Emergency Cash. Then Came a Record Dash to the Bank.",
-        "title_en": "",
-        "summary": "Dollars in circulation surged after Ottawa advised keeping cash in case of AI-assisted cyberattacks on…",
+        "title": "캐나다 정부가 비상금 현금 비축을 권고했습니다. 이후 은행으로의 사상 최대의 인파가 몰렸습니다.",
+        "title_en": "Canada Advised Stashing Emergency Cash. Then Came a Record Dash to the Bank.",
+        "summary": "오타와가 금융 회사에 대한 AI 지원 사이버 공격에 대비해 현금을 보유할 것을 권고한 후 유통 중인 달러가 급증했습니다.",
         "source": "WSJ",
         "published": "01/01 07:14",
         "link": "https://www.wsj.com/finance/banking/canada-advised-stashing-emergency-cash-then-came-a-record-dash-to-the-bank-38d04fc8?mod=rss_markets_main"
       },
       {
         "category": "macro",
-        "title": "Markets Cap a Tumultuous Year With a New Bout of Uncertainty",
-        "title_en": "",
-        "summary": "Oil’s global benchmark price ends up 48% for the year, as Nasdaq closes more than 11% lower than its October…",
+        "title": "불확실성의 새로운 국면으로 격동의 한 해를 마무리하는 시장",
+        "title_en": "Markets Cap a Tumultuous Year With a New Bout of Uncertainty",
+        "summary": "나스닥이 10월 고점 대비 11% 이상 하락한 채 마감하면서, 석유의 글로벌 기준 가격은 연말에 48% 상승했습니다.",
         "source": "WSJ",
         "published": "01/01 07:04",
         "link": "https://www.wsj.com/finance/commodities-futures/markets-cap-a-tumultuous-year-with-a-new-bout-of-uncertainty-c137be26?mod=rss_markets_main"
       },
       {
-        "category": "tech",
-        "title": "FAA Inks Deal for Stake in AI Technology Contractor",
-        "title_en": "",
-        "summary": "The agreement allows the U.S. government to own up to 10% of startup Air Space Intelligence, the provider of…",
+        "category": "fx",
+        "title": "미국 10년 만기 국채 수익률, 연말 5% 이상으로 마감",
+        "title_en": "U.S. 10-Year Treasury Yield Ends Year Above 5%",
+        "summary": "",
         "source": "WSJ",
-        "published": "01/01 04:00",
-        "link": "https://www.wsj.com/business/airlines/faa-inks-deal-for-stake-in-ai-technology-contractor-cae73411?mod=rss_Technology"
-      },
-      {
-        "category": "tech",
-        "title": "What to know before giving personal AI agents access to your data or money",
-        "title_en": "",
-        "summary": "Personal AI agents are making consumers' and workers' lives easier — even as AI experts raise red flags over…",
-        "source": "CNBC",
-        "published": "01/01 02:00",
-        "link": "https://www.cnbc.com/2026/12/31/personal-ai-agents-privacy-financial-risks.html"
+        "published": "01/01 05:19",
+        "link": "https://news.google.com/rss/articles/CBMiggFBVV95cUxNcG5OdUM2SDdjVGp1M3lCMzVLN014TmFYQ3U1TmJaeTZlVjVTQmFwbXV6bzlrZlZWSURSbEIyTjBnVERfSURjRzZhR0NuX3I4ak5FaHNHQnVTbkpfSGkyd3l0cDRNNVNUNU02YzhFTktfNnFGUm1mQmhVVjdlVTlNS013?oc=5"
       },
       {
         "category": "macro",
-        "title": "U.S. Airlines Ask Trump Not to Impose Tariffs on Brazilian Jets",
-        "title_en": "",
-        "summary": "Several airlines and industry groups said the proposed 10 percent tariff on aircraft from Brazil could…",
-        "source": "NYT",
-        "published": "12/31 21:00",
-        "link": "https://www.nytimes.com/2026/12/31/us/tariffs-airplanes-brazil-trump.html"
+        "title": "연준, 연말을 앞두고 레포(repo) 창구에 205억 달러 투입",
+        "title_en": "Fed injects $20.5 billion in repo facility ahead of year-end",
+        "summary": "",
+        "source": "Reuters",
+        "published": "01/01 05:06",
+        "link": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPVjBjLVhrX25acHhxdU0wRlNNNzIzNXh0elhtemFzZjVLQUIwaUw2NDVBZGo2YmVpQ1NINW13OWE0SnVfc1BKNzJWUWJkSmlSc1o2cnc2UVp5bk82Yk1nOTlMRlNIY3R3Y1NMNG1MQ0QyT01lN2RVTnNCZEFMYlVFdGpzVXAya1BFbWdtTTI4dTY5REVRRExJcnRQTWR2WnpZYTRN?oc=5"
+      },
+      {
+        "category": "fx",
+        "title": "미국 기준 채권 수익률, 연말 25년 만에 최고치 기록 전망",
+        "title_en": "The US Benchmark Yield Is Set to End the Year at 25-Year Peak",
+        "summary": "",
+        "source": "Bloomberg",
+        "published": "01/01 04:43",
+        "link": "https://news.google.com/rss/articles/CBMisgFBVV95cUxNMll0QzRTRlA5VWt6ZWJ4VDBxNU55d2YyTVZhYlg0dmpsYVg0MWI1Ti1fX1J6ZXNFZ3VEWXRqMFVWcHBwZUp4dTdGMU1ESDYySk85bVRXckZsczE2VHJOTFVDZ2JpVWtxWGtland3TC14ME94Yi1jV0NqSjlXOHI5N0RtT2RNRlprSFlncHJJWkZyMElyOUFIOXVfbGNPUEVUaVR1RTFrODhzRE5lc2JnaWxR?oc=5"
       },
       {
         "category": "macro",
-        "title": "Fed Officials Said Progress on Taming Inflation Had ‘Stalled’",
-        "title_en": "",
-        "summary": "Minutes from the Federal Reserve’s December meeting showed that some policymakers supported a half-point rate…",
-        "source": "NYT",
-        "published": "12/31 12:30",
-        "link": "https://www.nytimes.com/2026/12/30/business/economy/inflation-fed-rates.html"
+        "title": "인플레이션 위험이 높아짐에 따라 트레이더들은 6월까지 연준의 금리 인상이 3차례 있을 것으로 예상하고 있습니다.",
+        "title_en": "Traders expect three Fed rate hikes by June as inflation risks rise",
+        "summary": "",
+        "source": "Reuters",
+        "published": "01/01 04:20",
+        "link": "https://news.google.com/rss/articles/CBMirgFBVV95cUxPTFRvOTJDZmJIemJfN0M3OHNkaWNsZmExUklvWUxuRGN2RmNnNmpTVzVjQUVORE54UnNkN0tsZHRoejhkYjdGWnJjT2ZvRFlJZDJ3Z1Y1S1lNS3F1OElTX3Qzc0pmcmttMmF5NHhkand4MHFlR1UxOWwwcXdtbzRqV0ljMVctYlRES2Q2ZEttMnVpdmVWTXBqd2JwalFtN2RuY1JnbXd4cUhZWGpYVFE?oc=5"
       },
       {
-        "category": "macro",
-        "title": "Turbulence in the AI Trade Has Barely Dented Wall Street’s Optimistic Outlook",
-        "title_en": "",
-        "summary": "Investors and analysts are banking on double-digit stock gains in 2027, even after a bruising quarter for the…",
-        "source": "WSJ",
-        "published": "12/31 11:00",
-        "link": "https://www.wsj.com/finance/stocks/turbulence-in-the-ai-trade-has-barely-dented-wall-streets-optimistic-outlook-f6f4d108?mod=rss_markets_main"
-      },
-      {
-        "category": "tech",
-        "title": "What Happens When Executives Say What They Really Think About Their Customers",
-        "title_en": "",
-        "summary": "Gaffes at Gucci and Meta highlight the perils of speaking unfiltered about consumers—and humankind in general.",
-        "source": "WSJ",
-        "published": "12/31 10:42",
-        "link": "https://www.wsj.com/business/what-happens-when-executives-say-what-they-really-think-about-their-customers-0e48e664?mod=rss_Technology"
+        "category": "fx",
+        "title": "채권 시장은 2027년 이전에 주식과 경제에 대해 5%의 경고를 보내고 있습니다.",
+        "title_en": "The bond market is flashing a 5% warning for stocks and the economy ahead of 2027",
+        "summary": "",
+        "source": "MarketWatch",
+        "published": "01/01 03:43",
+        "link": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxOX1VibmJxLXhCQ1pSdXh0TFFCVDRSUXpoc0tnaThGREFQRDdKVmdmRXNfd1hoZ1pOeWt1N2pLNlVqWHliVkF5QkhWQW1YbVVNT0hRRlAwVEVyLTFUMUZsNUJPejBSZVpzRHBhLWxJRHBMVTNBeVdtbnRHOHdCMWgwaGQ3RXROLUZoUm03eXpuVUJQcmp3WExsSDVlU1hkbjh4ZU5DWUtibGtlTUZrYmhLeldUd0NEaW00MnFQU1NkaEc?oc=5"
       },
       {
         "category": "market",
-        "title": "Prediction market traders are split on rate outlook for 2027",
-        "title_en": "",
-        "summary": "Traders see similar odds that the bank raises rates by exactly 25, 50 or 75 basis points next year.",
-        "source": "CNBC",
-        "published": "12/31 04:47",
-        "link": "https://www.cnbc.com/2026/12/30/prediction-market-traders-are-split-on-rate-outlook-for-2027.html"
+        "title": "2027년을 맞아 주식 시장이 어떻게 변화했는지",
+        "title_en": "How the stock market has been transformed heading into 2027",
+        "summary": "",
+        "source": "MarketWatch",
+        "published": "01/01 03:16",
+        "link": "https://news.google.com/rss/articles/CBMipAFBVV95cUxQakUxaXpCVWZiU29QUjNoZjBlWHZZMFYyanMyLVlJd0c1NXpCQkxkWU5nVGVRZndkX1FJTGUzY3VkUnRDTXk0c3lLRklkUUg5Zkl1a3RmNngzOGxrMkpVT3hrSk5vN1R6UHFxNHZfNG9YOWxlWjJYdFdnS0M4MzhmMjFSc09lM3lDNm1oOUVFeDBoUFFWVTZ5czVMOGdBdFY3SHRSMg?oc=5"
       },
       {
         "category": "market",
-        "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
-        "title_en": "",
-        "summary": "The Federal Reserve on Wednesday released minutes from its Dec. 8-9 meeting.",
+        "title": "주식 시장 유가 국채 수익률 | 12월 31일 배런스 데일리",
+        "title_en": "Stock Market Oil Prices Treasury Yields | December 31 Barron’s Daily",
+        "summary": "",
+        "source": "Barron's",
+        "published": "01/01 00:34",
+        "link": "https://news.google.com/rss/articles/CBMigAFBVV95cUxPWHpSOGpVeThqSVRMTWpCd29VNHo4Y2pyYkw4MFR6djFCbElaUDdhaFpTclYzLVprX2hYX2RkNmsxWFZKbE9GaUl4SVZlSHlsa2F5NFRIdmxxLTBsQjVzWW1DZVg1M0ZUMS1TMGJNQ1RXd3Z6cWdldkJRQWdNM2ZFTw?oc=5"
+      },
+      {
+        "category": "fx",
+        "title": "이란 관련 보도로 유가가 상승하면서 2026년 말 10년 만기 국채 수익률이 5.2%로 급등",
+        "title_en": "10-year Treasury yield jumps to 5.2% to end 2026 as oil rallies on Iran report",
+        "summary": "",
         "source": "CNBC",
-        "published": "12/31 04:43",
-        "link": "https://www.cnbc.com/2026/12/30/fed-officials-see-more-rate-hikes-ahead-with-some-open-to-bigger-moves-minutes-show.html"
+        "published": "12/31 17:51",
+        "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE13S21aQjdUSnRfQm9pVlBicER6QVBJX0N0TEJhZll5aERlMS04ZkdVUmJ2NzlBM0w2eHZhaVp1YVo3cVdCc3ZRSThTLUU0MVdXNkVxRVVfbWxmT2hUbzJqc2tHWWZjMnNFYVZDbW530gFzQVVfeXFMT3Jhd0Z0UElWM2pPTFo0OUwzQlZBaVpCZzBfOHA4bDZrQnlOQ3lSaWhsazZCT1dBMGNvOWtHczdKRENKUDM3eWw3dzZPV2lBenllcnY5ekRiTjF2UFNuVzVDSzlGbFZRekhheUdMSjFoZ1FKTQ?oc=5"
       },
       {
         "category": "market",
-        "title": "2026 was a pivotal year for prediction markets. What awaits them in 2027",
-        "title_en": "",
-        "summary": "Sports helped drive prediction market growth in 2026. Here’s what courts and Congress may do next.",
-        "source": "CNBC",
-        "published": "12/29 23:51",
-        "link": "https://www.cnbc.com/2026/12/29/what-2027-has-in-store-for-prediction-markets.html"
-      },
-      {
-        "category": "market",
-        "title": "From AI bets to oil shocks: Turbulent 2026 in six charts",
-        "title_en": "",
-        "summary": "A record-breaking stock rally, tumultuous AI trade, oil disruptions and a reversal in monetary policy shaped…",
-        "source": "CNBC",
-        "published": "12/29 02:31",
-        "link": "https://www.cnbc.com/2026/12/28/2026-markets-in-six-charts-sp-500-nvidia-oil-and-the-fed.html"
+        "title": "S&P 500의 '데스 크로스'가 허위 정보인 이유",
+        "title_en": "Why the S&P 500’s ‘Death Cross’ Is a Red Herring",
+        "summary": "",
+        "source": "Barron's",
+        "published": "12/31 05:05",
+        "link": "https://news.google.com/rss/articles/CBMifkFVX3lxTE9UdHBaQ01yTWpQR29BTURWaXBfNHA3c0UzLUNOZE51clRrUTE2aHo4bEdvcVZMc1pTVDBQNzdlM2tHazBKVlVkQlh3akVvREhfMGM2US1QUFVpWnF2c0UzY3FGS2g3eUVHOWhaODRkaUxSOHlWLW05Y0V0RWJhQQ?oc=5"
       }
     ],
     "calendar_ics_url": "https://smileminchang-netizen.github.io/nasdaq100-dca/data/calendar.ics"
