@@ -566,7 +566,7 @@ export function attachSheetSwipeDismiss(modalEl, onClose) {
     "touchstart",
     (e) => {
       if (!modalEl.classList.contains("open") || !e.touches || e.touches.length !== 1) return;
-      if (e.target.closest("#tvCanvas, .tv-canvas-stage, input[type='range']")) {
+      if (e.target.closest("#tvCanvas, .tv-canvas-stage, #tvRsiCanvas, .tv-rsi-panel, input[type='range']")) {
         tracking = false;
         return;
       }

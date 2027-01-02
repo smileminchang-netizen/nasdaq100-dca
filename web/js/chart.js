@@ -13,6 +13,7 @@ import {
 } from "./state.js";
 
 let activeTvChart = null;
+let activeTvRsiChart = null;
 let activeTvResizeObserver = null;
 const chartCache = {};
 let livePollTimer = null;
@@ -24,6 +25,7 @@ export const tvPrefs = {
   ma1On: true,
   ma2On: true,
   ma3On: true,
+  rsiOn: true,
   expanded: false,
   tool: "crosshair", // crosshair | hline | prange | drange | vline | box
 };
@@ -32,6 +34,10 @@ export function destroyActiveChart() {
   if (activeTvResizeObserver) {
     try { activeTvResizeObserver.disconnect(); } catch (_) {}
     activeTvResizeObserver = null;
+  }
+  if (activeTvRsiChart) {
+    try { activeTvRsiChart.remove(); } catch (_) {}
+    activeTvRsiChart = null;
   }
   if (activeTvChart) {
     try { activeTvChart.remove(); } catch (_) {}
@@ -49,6 +55,38 @@ function computeSmaByTime(bars, period) {
     if (i >= p - 1) {
       out[bars[i].t] = Math.round((sum / p) * 100) / 100;
     }
+  }
+  return out;
+}
+
+/**
+ * Wilder's RSI(14) over full OHLC bars keyed by bar timestamp `t`.
+ */
+function computeRsiByTime(bars, period = 14) {
+  const out = {};
+  const p = Math.max(2, Math.round(Number(period) || 14));
+  if (!bars || bars.length <= p) return out;
+
+  let avgGain = 0;
+  let avgLoss = 0;
+  for (let i = 1; i <= p; i++) {
+    const diff = bars[i].c - bars[i - 1].c;
+    if (diff >= 0) avgGain += diff;
+    else avgLoss -= diff;
+  }
+  avgGain /= p;
+  avgLoss /= p;
+
+  const toRsi = (g, l) => (l === 0 ? (g === 0 ? 50 : 100) : 100 - 100 / (1 + g / l));
+  out[bars[p].t] = Number(toRsi(avgGain, avgLoss).toFixed(2));
+
+  for (let i = p + 1; i < bars.length; i++) {
+    const diff = bars[i].c - bars[i - 1].c;
+    const gain = diff > 0 ? diff : 0;
+    const loss = diff < 0 ? -diff : 0;
+    avgGain = (avgGain * (p - 1) + gain) / p;
+    avgLoss = (avgLoss * (p - 1) + loss) / p;
+    out[bars[i].t] = Number(toRsi(avgGain, avgLoss).toFixed(2));
   }
   return out;
 }
@@ -77,10 +115,11 @@ export function tvChartShellHtml(subHint) {
           <button class="tv-btn ${tvPrefs.tf === "w" ? "active" : ""}" data-tf="w" type="button">주</button>
           <button class="tv-btn ${tvPrefs.tf === "m" ? "active" : ""}" data-tf="m" type="button">월</button>
         </div>
-        <div class="tv-btn-group">
+        <div class="tv-btn-group" style="flex-wrap:wrap;">
           <button class="tv-ma-chip ${tvPrefs.ma1On ? "active-20" : ""}" id="tvToggleMa1" type="button">MA${p1}</button>
           <button class="tv-ma-chip ${tvPrefs.ma2On ? "active-50" : ""}" id="tvToggleMa2" type="button">MA${p2}</button>
           <button class="tv-ma-chip ${tvPrefs.ma3On ? "active-200" : ""}" id="tvToggleMa3" type="button">MA${p3}</button>
+          <button class="tv-ma-chip ${tvPrefs.rsiOn ? "active-rsi" : ""}" id="tvToggleRsi" type="button" title="RSI(14) 보조지표">RSI</button>
           <button class="tv-ma-chip" id="tvEditMaBtn" type="button" title="이평선 기간 수정">편집</button>
         </div>
       </div>
@@ -153,6 +192,14 @@ export function tvChartShellHtml(subHint) {
         <div id="tvCanvas" class="tv-canvas ${tvPrefs.expanded ? "expanded" : ""}"></div>
         <svg id="tvOverlaySvg" class="tv-overlay-svg"></svg>
         <div id="tvDrawCapture" class="tv-draw-capture ${tvPrefs.tool !== "crosshair" ? "active" : ""}"></div>
+      </div>
+
+      <div id="tvRsiPanel" class="tv-rsi-panel" style="display:${tvPrefs.rsiOn ? "block" : "none"};">
+        <div class="tv-rsi-head">
+          <span id="tvRsiReadout">RSI(14) <strong>-</strong></span>
+          <span class="muted" style="font-size:10px;">70 과매수 · 30 과매도</span>
+        </div>
+        <div id="tvRsiCanvas" class="tv-rsi-canvas ${tvPrefs.expanded ? "expanded" : ""}"></div>
       </div>
     </div>
   `;
@@ -492,9 +539,16 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
     const ma1Map = computeSmaByTime(rawBars, p1p);
     const ma2Map = computeSmaByTime(rawBars, p2p);
     const ma3Map = computeSmaByTime(rawBars, p3p);
+    const rsiMap = computeRsiByTime(rawBars, 14);
 
     const sliced = sliceBarsForTfAndRange(rawBars, tvPrefs.tf, tvPrefs.range);
     if (!sliced.length) return;
+
+    const rsiData = sliced.map((b) =>
+      rsiMap[b.t] !== undefined ? { time: b.t, value: rsiMap[b.t] } : { time: b.t }
+    );
+    const rsiValidCount = rsiData.reduce((acc, pt) => acc + (pt.value !== undefined ? 1 : 0), 0);
+    const showRsi = !!(tvPrefs.rsiOn && rsiValidCount >= 2);
 
     const barByTime = Object.fromEntries(sliced.map((b, i) => [b.t, { ...b, _idx: i }]));
     const first = sliced[0];
@@ -521,11 +575,31 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       ddByTime[b.t] = Number(ddPct.toFixed(2));
     });
 
+    const dark = isDarkActive();
+    const rsiLineColor = dark ? "#22d3ee" : "#0891b2";
+
     const updateHudForBar = (b, isDefault = false) => {
       const dateEl = document.getElementById("tvDateLabel");
       const ohlcEl = document.getElementById("tvOhlcLabel");
       const maEl = document.getElementById("tvMaReadout");
+      const rsiReadoutEl = document.getElementById("tvRsiReadout");
       if (!dateEl || !ohlcEl || !maEl) return;
+
+      const rsiVal = rsiMap[b.t];
+      if (rsiReadoutEl) {
+        if (rsiVal !== undefined) {
+          const rsiStatus = rsiVal >= 70 ? "과매수" : rsiVal <= 30 ? "과매도" : "중립";
+          const rsiCls = rsiVal >= 70 ? "text-red" : rsiVal <= 30 ? "text-green" : "";
+          const rsiStyle = rsiCls ? "" : ` style="color:${rsiLineColor};"`;
+          rsiReadoutEl.innerHTML =
+            `RSI(14) <strong class="${rsiCls}"${rsiStyle}>${rsiVal.toFixed(1)}</strong> ` +
+            `<span class="tv-rsi-tag ${rsiVal >= 70 ? "overbought" : rsiVal <= 30 ? "oversold" : "neutral"}">${rsiStatus}</span>`;
+        } else if (rsiValidCount < 2) {
+          rsiReadoutEl.innerHTML = `RSI(14) <span class="muted">데이터 부족 (15봉 이상 필요)</span>`;
+        } else {
+          rsiReadoutEl.innerHTML = `RSI(14) <strong class="muted">-</strong>`;
+        }
+      }
 
       const dayChgCls = b.p >= 0 ? "text-green" : "text-red";
       const dayChgStr = `${b.p >= 0 ? "+" : ""}${b.p.toFixed(2)}%`;
@@ -553,6 +627,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       if (tvPrefs.ma1On && ma1Map[b.t]) maParts.push(`<span style="color:#b45309;">MA${p1p} ${fmtMaVal(ma1Map[b.t])}</span>`);
       if (tvPrefs.ma2On && ma2Map[b.t]) maParts.push(`<span style="color:#2563eb;">MA${p2p} ${fmtMaVal(ma2Map[b.t])}</span>`);
       if (tvPrefs.ma3On && ma3Map[b.t]) maParts.push(`<span style="color:#7c3aed;">MA${p3p} ${fmtMaVal(ma3Map[b.t])}</span>`);
+      if (tvPrefs.rsiOn && rsiVal !== undefined) maParts.push(`<span style="color:${rsiLineColor};">RSI ${rsiVal.toFixed(1)}</span>`);
       if (b.v) maParts.push(`<span class="muted">Vol ${(b.v / 1e6).toFixed(2)}M</span>`);
       maEl.innerHTML = maParts.join("");
     };
@@ -588,7 +663,6 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
     canvasEl.classList.toggle("expanded", tvPrefs.expanded);
     const chartW = Math.max(260, canvasEl.clientWidth || window.innerWidth - 60);
 
-    const dark = isDarkActive();
     const chartBg = dark ? "#161b22" : "#ffffff";
     const chartGrid = dark ? "#212834" : "#f1f5f9";
     const chartBorder = dark ? "#2d3744" : "#e5e8eb";
@@ -604,9 +678,10 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       },
       rightPriceScale: {
         borderColor: chartBorder,
+        minimumWidth: 64,
         scaleMargins: tvPrefs.type === "drawdown" ? { top: 0.08, bottom: 0.08 } : { top: 0.08, bottom: 0.22 },
       },
-      timeScale: { borderColor: chartBorder, timeVisible: false, minBarSpacing: 0.12 },
+      timeScale: { borderColor: chartBorder, visible: !showRsi, timeVisible: false, minBarSpacing: 0.12 },
       crosshair: { mode: window.LightweightCharts.CrosshairMode.Normal },
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
       handleScale: { pinch: true, mouseWheel: true, axisPressedMouseMove: true },
@@ -898,32 +973,178 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
     };
     redrawRef = redrawOverlay;
 
-    chart.timeScale().subscribeVisibleLogicalRangeChange(redrawOverlay);
+    const timeKeyOf = (t) =>
+      typeof t === "string"
+        ? t
+        : `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}`;
+
+    let rsiChart = null;
+    let rsiSeries = null;
+    const rsiPanelEl = document.getElementById("tvRsiPanel");
+    const rsiCanvasEl = document.getElementById("tvRsiCanvas");
+    if (rsiPanelEl) {
+      rsiPanelEl.style.display = tvPrefs.rsiOn ? "block" : "none";
+    }
+    if (rsiCanvasEl) {
+      rsiCanvasEl.innerHTML = "";
+      rsiCanvasEl.classList.toggle("expanded", tvPrefs.expanded);
+      rsiCanvasEl.style.display = showRsi ? "block" : "none";
+    }
+
+    if (showRsi && rsiCanvasEl) {
+      const rsiH = tvPrefs.expanded ? 115 : 92;
+      rsiChart = window.LightweightCharts.createChart(rsiCanvasEl, {
+        width: chartW,
+        height: rsiH,
+        layout: { background: { type: "solid", color: chartBg }, textColor: chartText, fontSize: 10.5, attributionLogo: false },
+        grid: {
+          vertLines: { color: chartGrid },
+          horzLines: { color: chartGrid },
+        },
+        rightPriceScale: {
+          borderColor: chartBorder,
+          minimumWidth: 64,
+          scaleMargins: { top: 0.12, bottom: 0.12 },
+        },
+        timeScale: { borderColor: chartBorder, visible: true, timeVisible: false, minBarSpacing: 0.12 },
+        crosshair: { mode: window.LightweightCharts.CrosshairMode.Normal },
+        handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+        handleScale: { pinch: true, mouseWheel: true, axisPressedMouseMove: false },
+      });
+      activeTvRsiChart = rsiChart;
+
+      rsiSeries = rsiChart.addLineSeries({
+        color: rsiLineColor,
+        lineWidth: 1.8,
+        priceLineVisible: false,
+        lastValueVisible: true,
+        crosshairMarkerVisible: true,
+        priceFormat: { type: "custom", formatter: (v) => String(Math.round(v)) },
+        autoscaleInfoProvider: () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
+      });
+      rsiSeries.setData(rsiData);
+
+      if (typeof rsiSeries.createPriceLine === "function") {
+        rsiSeries.createPriceLine({
+          price: 70,
+          color: "rgba(220, 38, 38, 0.72)",
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: "",
+        });
+        rsiSeries.createPriceLine({
+          price: 50,
+          color: dark ? "rgba(148, 163, 184, 0.35)" : "rgba(107, 118, 132, 0.35)",
+          lineWidth: 1,
+          lineStyle: 3,
+          axisLabelVisible: false,
+          title: "",
+        });
+        rsiSeries.createPriceLine({
+          price: 30,
+          color: "rgba(5, 150, 105, 0.72)",
+          lineWidth: 1,
+          lineStyle: 2,
+          axisLabelVisible: true,
+          title: "",
+        });
+      }
+
+      rsiChart.timeScale().fitContent();
+      if (sliced.length > 2) {
+        rsiChart.timeScale().setVisibleLogicalRange({ from: 0, to: sliced.length - 1 });
+      }
+    }
+
+    let isSyncingRange = false;
+    chart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+      redrawOverlay();
+      if (isSyncingRange || !range || !rsiChart) return;
+      isSyncingRange = true;
+      try {
+        rsiChart.timeScale().setVisibleLogicalRange(range);
+      } catch (_) {}
+      isSyncingRange = false;
+    });
+
+    if (rsiChart) {
+      rsiChart.timeScale().subscribeVisibleLogicalRangeChange((range) => {
+        if (isSyncingRange || !range) return;
+        isSyncingRange = true;
+        try {
+          chart.timeScale().setVisibleLogicalRange(range);
+          redrawOverlay();
+        } catch (_) {}
+        isSyncingRange = false;
+      });
+    }
 
     if (typeof ResizeObserver !== "undefined") {
       activeTvResizeObserver = new ResizeObserver(() => {
-        if (activeTvChart && canvasEl.clientWidth > 50) {
-          activeTvChart.applyOptions({ width: canvasEl.clientWidth });
+        const nextW = canvasEl.clientWidth;
+        if (activeTvChart && nextW > 50) {
+          activeTvChart.applyOptions({ width: nextW });
+          if (activeTvRsiChart) activeTvRsiChart.applyOptions({ width: nextW });
           redrawOverlay();
         }
       });
       activeTvResizeObserver.observe(canvasEl);
     }
 
-    const timeKeyOf = (t) =>
-      typeof t === "string"
-        ? t
-        : `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}`;
-
+    let isSyncingCrosshair = false;
     chart.subscribeCrosshairMove((param) => {
       if (tvPrefs.tool !== "crosshair") return;
       if (!param || !param.time) {
         updateHudForBar(last, true);
+        if (rsiChart && !isSyncingCrosshair && typeof rsiChart.clearCrosshairPosition === "function") {
+          isSyncingCrosshair = true;
+          try { rsiChart.clearCrosshairPosition(); } catch (_) {}
+          isSyncingCrosshair = false;
+        }
         return;
       }
-      const bar = barByTime[timeKeyOf(param.time)];
+      const key = timeKeyOf(param.time);
+      const bar = barByTime[key];
       if (bar) updateHudForBar(bar, false);
+      if (rsiChart && rsiSeries && !isSyncingCrosshair && typeof rsiChart.setCrosshairPosition === "function") {
+        isSyncingCrosshair = true;
+        try {
+          const rVal = rsiMap[key];
+          if (rVal !== undefined) rsiChart.setCrosshairPosition(rVal, param.time, rsiSeries);
+          else if (typeof rsiChart.clearCrosshairPosition === "function") rsiChart.clearCrosshairPosition();
+        } catch (_) {}
+        isSyncingCrosshair = false;
+      }
     });
+
+    if (rsiChart) {
+      rsiChart.subscribeCrosshairMove((param) => {
+        if (tvPrefs.tool !== "crosshair") return;
+        if (!param || !param.time) {
+          updateHudForBar(last, true);
+          if (!isSyncingCrosshair && typeof chart.clearCrosshairPosition === "function") {
+            isSyncingCrosshair = true;
+            try { chart.clearCrosshairPosition(); } catch (_) {}
+            isSyncingCrosshair = false;
+          }
+          return;
+        }
+        const key = timeKeyOf(param.time);
+        const bar = barByTime[key];
+        if (bar) {
+          updateHudForBar(bar, false);
+          if (mainSeries && !isSyncingCrosshair && typeof chart.setCrosshairPosition === "function") {
+            isSyncingCrosshair = true;
+            try {
+              const targetVal = tvPrefs.type === "drawdown" ? (ddByTime[key] ?? 0) : bar.c;
+              chart.setCrosshairPosition(targetVal, param.time, mainSeries);
+            } catch (_) {}
+            isSyncingCrosshair = false;
+          }
+        }
+      });
+    }
 
     if (captureEl) {
       let interaction = null;
@@ -1165,6 +1386,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
   bindMaBtn("tvToggleMa1", "ma1On", "active-20");
   bindMaBtn("tvToggleMa2", "ma2On", "active-50");
   bindMaBtn("tvToggleMa3", "ma3On", "active-200");
+  bindMaBtn("tvToggleRsi", "rsiOn", "active-rsi");
 
   const editMaBtn = document.getElementById("tvEditMaBtn");
   const maEditor = document.getElementById("tvMaEditor");
