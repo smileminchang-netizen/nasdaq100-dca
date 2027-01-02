@@ -1,6 +1,6 @@
 {
   "schema_version": "2.1",
-  "generated_at": "2027-01-02T16:22:17Z",
+  "generated_at": "2027-01-02T17:10:31Z",
   "default_weights": {
     "quality": 35.0,
     "fear": 20.0,
@@ -11,7 +11,7 @@
     "vxn": 23.6,
     "cnn_fear_greed": 54.4,
     "qqq_ma200_gap": -0.0372,
-    "as_of": "2027-01-02T16:22:17Z"
+    "as_of": "2027-01-02T17:10:31Z"
   },
   "fx_band_5y": {
     "current": 1326.8,
@@ -142,7 +142,7 @@
     "valuation_zone": "역사적 고평가 (저배당 구간)",
     "div_cagr_5y_pct": 7.1,
     "next_ex_div_est": "2027-03-10",
-    "as_of": "2027-01-02T16:22:51Z"
+    "as_of": "2027-01-02T17:10:57Z"
   },
   "etfs": [
     {
@@ -2798,12 +2798,12 @@
       "quality_100": 88.0,
       "fear_100": 57.9,
       "price_100": 100.0,
-      "popularity_100": 68.8,
+      "popularity_100": 79.6,
       "quality_pts": 30.8,
       "fear_pts": 11.58,
       "price_pts": 25.0,
-      "popularity_pts": 13.76,
-      "total_score": 81.1,
+      "popularity_pts": 15.92,
+      "total_score": 83.3,
       "red_flags": [],
       "cap_reason": null,
       "multiplier": 2.0,
@@ -2811,7 +2811,8 @@
       "signal_emoji": "🔥",
       "summary_reasons": [
         "탄탄한 매출·이익 체력과 우수한 재투자 효율(ROIC)",
-        "고점 대비 유의미한 눌림목 및 밸류 매력 확보"
+        "고점 대비 유의미한 눌림목 및 밸류 매력 확보",
+        "단기 과열 해소 및 과매도/소외 기회"
       ],
       "breakdown": {
         "rev_growth_pts": 5.88,
@@ -2829,7 +2830,7 @@
         "base_popularity_pts": 4.36,
         "rsi_pts": 4.11,
         "trends_pts": 3.45,
-        "sentiment_pts": 1.85
+        "sentiment_pts": 4.0
       },
       "day_change_pct": -1.33,
       "high_52w": 238.86,
@@ -2911,7 +2912,7 @@
         "alpha_pct": 0.2,
         "avg_cost_diff_pct": -0.26
       },
-      "score_delta": 0.0,
+      "score_delta": 2.2,
       "prev_signal": "강력 매수 추천",
       "signal_changed": false
     },
@@ -4266,126 +4267,6 @@
       "signal_changed": false
     },
     {
-      "ticker": "ADSK",
-      "name": "Autodesk, Inc.",
-      "sector": "Technology",
-      "price": 218.45,
-      "quality_100": 78.4,
-      "fear_100": 57.9,
-      "price_100": 77.9,
-      "popularity_100": 56.8,
-      "quality_pts": 27.44,
-      "fear_pts": 11.58,
-      "price_pts": 19.48,
-      "popularity_pts": 11.36,
-      "total_score": 69.9,
-      "red_flags": [],
-      "cap_reason": null,
-      "multiplier": 1.5,
-      "signal": "매수 추천",
-      "signal_emoji": "🟢",
-      "summary_reasons": [
-        "탄탄한 매출·이익 체력과 우수한 재투자 효율(ROIC)",
-        "고점 대비 유의미한 눌림목 및 밸류 매력 확보"
-      ],
-      "breakdown": {
-        "rev_growth_pts": 3.4,
-        "oi_growth_pts": 4.76,
-        "opm_pts": 3.14,
-        "fcf_margin_pts": 6.0,
-        "reinvestment_pts": 3.45,
-        "roic_pts": 6.67,
-        "vxn_pts": 4.64,
-        "fear_greed_pts": 3.19,
-        "qqq_ma200_pts": 3.74,
-        "drawdown_pts": 8.79,
-        "pe_band_pts": 10.0,
-        "peg_pts": 0.69,
-        "base_popularity_pts": 3.0,
-        "rsi_pts": 4.42,
-        "trends_pts": 3.46,
-        "sentiment_pts": 0.49
-      },
-      "day_change_pct": 1.05,
-      "high_52w": 296.01,
-      "low_52w": 187.72,
-      "market_cap_b": 45.4,
-      "target_upside_pct": 40.5,
-      "dividend_yield_pct": 0.0,
-      "annual_dividend_per_share": 0.0,
-      "dividend_pay_months": [],
-      "ex_dividend_date": "2005-03-22",
-      "earnings_date": "2027-02-25",
-      "sparkline_1y": [
-        262.26,
-        252.87,
-        231.22,
-        246.94,
-        249.78,
-        235.68,
-        228.59,
-        234.85,
-        234.87,
-        237.0,
-        221.28,
-        189.73,
-        208.45,
-        209.75,
-        249.08,
-        253.83,
-        217.9,
-        218.85,
-        221.56,
-        240.7,
-        257.91,
-        265.53,
-        247.66,
-        216.88,
-        216.19,
-        218.45
-      ],
-      "raw_metrics": {
-        "rev_growth_pct": 16.6,
-        "oi_growth_pct": 31.0,
-        "opm_pct": 28.0,
-        "fcf_margin_pct": 44.1,
-        "reinvestment_pct": 23.9,
-        "roic_pct": 23.5,
-        "drawdown_52w_pct": -26.2,
-        "forward_pe": 24.8,
-        "pe_3y_median": 59.1,
-        "peg_ratio": 3.04,
-        "rsi_14": 40.5,
-        "analyst_buy_pct": 86.0
-      },
-      "short_pct_float": 4.85,
-      "insider_buys_6m": 0,
-      "insider_sells_6m": 0,
-      "insider_signal": "중립",
-      "bull_points": [
-        "강한 외형 성장세 (매출 YoY +16.6%)",
-        "높은 자본 효율·재투자 성과 (ROIC 23.5%)",
-        "우수한 현금창출력 (FCF 마진 44.1%)"
-      ],
-      "bear_points": [
-        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
-      ],
-      "persona_verdicts": {
-        "buffett": "매수 찬성",
-        "growth": "매수 찬성",
-        "contrarian": "기회 포착"
-      },
-      "backtest_1y": {
-        "fixed_dca_return_pct": -9.5,
-        "smart_dca_return_pct": -9.5,
-        "alpha_pct": 0.0,
-        "avg_cost_diff_pct": 0.0
-      },
-      "score_delta": 0.0,
-      "prev_signal": "매수 추천",
-      "signal_changed": false
-    },
-    {
       "ticker": "ADI",
       "name": "Analog Devices, Inc.",
       "sector": "Semiconductors",
@@ -4505,6 +4386,126 @@
         "smart_dca_return_pct": -0.7,
         "alpha_pct": 0.2,
         "avg_cost_diff_pct": -0.21
+      },
+      "score_delta": 0.0,
+      "prev_signal": "매수 추천",
+      "signal_changed": false
+    },
+    {
+      "ticker": "ADSK",
+      "name": "Autodesk, Inc.",
+      "sector": "Technology",
+      "price": 218.45,
+      "quality_100": 78.4,
+      "fear_100": 57.9,
+      "price_100": 77.9,
+      "popularity_100": 56.8,
+      "quality_pts": 27.44,
+      "fear_pts": 11.58,
+      "price_pts": 19.48,
+      "popularity_pts": 11.36,
+      "total_score": 69.9,
+      "red_flags": [],
+      "cap_reason": null,
+      "multiplier": 1.5,
+      "signal": "매수 추천",
+      "signal_emoji": "🟢",
+      "summary_reasons": [
+        "탄탄한 매출·이익 체력과 우수한 재투자 효율(ROIC)",
+        "고점 대비 유의미한 눌림목 및 밸류 매력 확보"
+      ],
+      "breakdown": {
+        "rev_growth_pts": 3.4,
+        "oi_growth_pts": 4.76,
+        "opm_pts": 3.14,
+        "fcf_margin_pts": 6.0,
+        "reinvestment_pts": 3.45,
+        "roic_pts": 6.67,
+        "vxn_pts": 4.64,
+        "fear_greed_pts": 3.19,
+        "qqq_ma200_pts": 3.74,
+        "drawdown_pts": 8.79,
+        "pe_band_pts": 10.0,
+        "peg_pts": 0.69,
+        "base_popularity_pts": 3.0,
+        "rsi_pts": 4.42,
+        "trends_pts": 3.46,
+        "sentiment_pts": 0.49
+      },
+      "day_change_pct": 1.05,
+      "high_52w": 296.01,
+      "low_52w": 187.72,
+      "market_cap_b": 45.4,
+      "target_upside_pct": 40.5,
+      "dividend_yield_pct": 0.0,
+      "annual_dividend_per_share": 0.0,
+      "dividend_pay_months": [],
+      "ex_dividend_date": "2005-03-22",
+      "earnings_date": "2027-02-25",
+      "sparkline_1y": [
+        262.26,
+        252.87,
+        231.22,
+        246.94,
+        249.78,
+        235.68,
+        228.59,
+        234.85,
+        234.87,
+        237.0,
+        221.28,
+        189.73,
+        208.45,
+        209.75,
+        249.08,
+        253.83,
+        217.9,
+        218.85,
+        221.56,
+        240.7,
+        257.91,
+        265.53,
+        247.66,
+        216.88,
+        216.19,
+        218.45
+      ],
+      "raw_metrics": {
+        "rev_growth_pct": 16.6,
+        "oi_growth_pct": 31.0,
+        "opm_pct": 28.0,
+        "fcf_margin_pct": 44.1,
+        "reinvestment_pct": 23.9,
+        "roic_pct": 23.5,
+        "drawdown_52w_pct": -26.2,
+        "forward_pe": 24.8,
+        "pe_3y_median": 59.1,
+        "peg_ratio": 3.04,
+        "rsi_14": 40.5,
+        "analyst_buy_pct": 86.0
+      },
+      "short_pct_float": 4.85,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +16.6%)",
+        "높은 자본 효율·재투자 성과 (ROIC 23.5%)",
+        "우수한 현금창출력 (FCF 마진 44.1%)"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -9.5,
+        "smart_dca_return_pct": -9.5,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
       },
       "score_delta": 0.0,
       "prev_signal": "매수 추천",
@@ -5953,15 +5954,14 @@
       },
       "short_pct_float": 4.22,
       "insider_buys_6m": 0,
-      "insider_sells_6m": 14,
-      "insider_signal": "내부자 매도 집중",
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
       "bull_points": [
         "우수한 현금창출력 (FCF 마진 21.1%)",
         "52주 고점 대비 -36.0% 눌림목 진입"
       ],
       "bear_points": [
-        "매출 성장 둔화 (YoY -8.4%)",
-        "최근 6개월 내부자 매도 집중 (14건)"
+        "매출 성장 둔화 (YoY -8.4%)"
       ],
       "persona_verdicts": {
         "buffett": "매수 찬성",
@@ -11852,8 +11852,8 @@
       },
       "short_pct_float": 5.55,
       "insider_buys_6m": 0,
-      "insider_sells_6m": 12,
-      "insider_signal": "내부자 매도 집중",
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
       "bull_points": [
         "52주 고점 대비 -20.7% 눌림목 진입"
       ],
@@ -13964,8 +13964,8 @@
       },
       "short_pct_float": 3.12,
       "insider_buys_6m": 0,
-      "insider_sells_6m": 2,
-      "insider_signal": "일부 차익 실현",
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
       "bull_points": [
         "나스닥 100 핵심 대형주로 기본 유동성·시장 지위 보유"
       ],
@@ -14603,7 +14603,7 @@
     }
   ],
   "briefing": {
-    "updated_at": "2027-01-02T16:22:59Z",
+    "updated_at": "2027-01-02T17:11:06Z",
     "guardrails": [
       {
         "id": "qld",
@@ -14713,7 +14713,7 @@
         "category": "tech",
         "title": "How companies decide which decisions to hand to AI",
         "title_en": "",
-        "summary": "Routine, reversible decisions are moving towards AI, but companies are still leaving high-stakes decisions to human judg",
+        "summary": "Routine, reversible decisions are moving towards AI, but companies are still leaving high-stakes decisions to…",
         "source": "CNBC",
         "published": "01/03 00:00",
         "link": "https://www.cnbc.com/2027/01/02/ai-decision-making-human-oversight.html"
@@ -14722,7 +14722,7 @@
         "category": "tech",
         "title": "Tesla reports deliveries of 511,000 for fourth quarter and 1.84 million for 2026",
         "title_en": "",
-        "summary": "Tesla's stock is coming off its first annual drop since 2022 as EV competition continues to intensify, particularly in C",
+        "summary": "Tesla's stock is coming off its first annual drop since 2022 as EV competition continues to intensify…",
         "source": "CNBC",
         "published": "01/02 23:44",
         "link": "https://www.cnbc.com/2027/01/02/tesla-tsla-q4-2026-vehicle-deliveries.html"
@@ -14731,46 +14731,28 @@
         "category": "tech",
         "title": "AI Companies Face Backlash Over Mishandling of User Data",
         "title_en": "",
-        "summary": "Privacy failures at Anthropic and OpenAI are prompting some developers to re-examine how cloud-based AI tools collect an",
+        "summary": "Privacy failures at Anthropic and OpenAI are prompting some developers to re-examine how cloud-based AI tools…",
         "source": "WSJ",
         "published": "01/02 13:22",
         "link": "https://www.wsj.com/tech/ai/ai-companies-face-backlash-over-mishandling-of-user-data-e7187356?mod=rss_Technology"
       },
       {
         "category": "tech",
-        "title": "Thinking AI Is a Person Isn’t Just Weird—It’s Risky",
-        "title_en": "",
-        "summary": "Concern is growing around the idea that artificial intelligence deserves humanlike rights.",
-        "source": "WSJ",
-        "published": "01/02 10:00",
-        "link": "https://www.wsj.com/tech/ai/ai-personhood-philosophy-concerns-e6494a12?mod=rss_Technology"
-      },
-      {
-        "category": "tech",
         "title": "Law Firms Feared an AI Bust. Instead They Got a Boom.",
         "title_en": "",
-        "summary": "From copyright disputes to new data centers, one lawyer described AI work as an “all-you-can-eat buffet,” even as some w",
+        "summary": "From copyright disputes to new data centers, one lawyer described AI work as an “all-you-can-eat buffet,”…",
         "source": "WSJ",
         "published": "01/02 05:08",
         "link": "https://www.wsj.com/tech/ai/law-firms-feared-an-ai-bust-instead-they-got-a-boom-1e6cd1cb?mod=rss_Technology"
       },
       {
         "category": "tech",
-        "title": "Wikipedia Edits and Prada Photos Follow Millennial Governors to Their New Gigs",
+        "title": "OpenAI, Anthropic, Google, Meta and other AI companies will be regulated under New York's RAISE Act, which goes into effect Jan. 1",
         "title_en": "",
-        "summary": "Three newly elected state executives enter governors’ mansions with the baggage of a generation: online history from a m",
-        "source": "WSJ",
-        "published": "01/02 02:34",
-        "link": "https://www.wsj.com/politics/wikipedia-edits-and-prada-photos-follow-millennial-governors-to-their-new-gigs-1672a16a?mod=rss_Technology"
-      },
-      {
-        "category": "macro",
-        "title": "Trump’s Ban on Payments to Somalia May Backfire",
-        "title_en": "",
-        "summary": "Squelching legal channels only drives money transfers underground, potentially strengthening terrorist groups rather tha",
-        "source": "NYT",
-        "published": "01/01 19:02",
-        "link": "https://www.nytimes.com/2027/01/01/business/economy/somalia-trump-remittances-ban.html"
+        "summary": "The RAISE Act, an AI safety law passed in 2025, went into effect on Friday.",
+        "source": "CNBC",
+        "published": "01/02 02:22",
+        "link": "https://www.cnbc.com/2027/01/01/new-york-raise-act-ai-safety-incident-reporting.html"
       },
       {
         "category": "market",
@@ -14782,10 +14764,19 @@
         "link": "https://news.google.com/rss/articles/CBMinwFBVV95cUxNU3ZyTDhjSXQ3UmVoR01JcjA0SXBLdVNrd0FrSWtTQUpCUU1qWHpBV05vT1ZpZlpjQUM3aDNkYUdfVUl2Q0lOcldSVU5PLXdHeVpWVFA5NWh6bWUtQl9mUUxwUGJKN1R5eE5DbUQ3M1A1NE4wa0ctQTNDcjRWUUxYX1dOTEV6Ml92TUUxaWdXb2lGN2ZXSHpiYS1rUDVudzQ?oc=5"
       },
       {
+        "category": "tech",
+        "title": "Meta, Google, TikTok Lose Bid to Block California’s Child Social-Media Law",
+        "title_en": "",
+        "summary": "A federal judge declined requests from the three companies to block portions of the law that would block…",
+        "source": "WSJ",
+        "published": "01/01 08:34",
+        "link": "https://www.wsj.com/tech/meta-google-tiktok-lose-bid-to-block-californias-child-social-media-law-4b373edd?mod=rss_Technology"
+      },
+      {
         "category": "macro",
         "title": "Canada Advised Stashing Emergency Cash. Then Came a Record Dash to the Bank.",
         "title_en": "",
-        "summary": "Dollars in circulation surged after Ottawa advised keeping cash in case of AI-assisted cyberattacks on financial firms.",
+        "summary": "Dollars in circulation surged after Ottawa advised keeping cash in case of AI-assisted cyberattacks on…",
         "source": "WSJ",
         "published": "01/01 07:14",
         "link": "https://www.wsj.com/finance/banking/canada-advised-stashing-emergency-cash-then-came-a-record-dash-to-the-bank-38d04fc8?mod=rss_markets_main"
@@ -14794,10 +14785,19 @@
         "category": "macro",
         "title": "Markets Cap a Tumultuous Year With a New Bout of Uncertainty",
         "title_en": "",
-        "summary": "Oil’s global benchmark price ends up 48% for the year, as Nasdaq closes more than 11% lower than its October high.",
+        "summary": "Oil’s global benchmark price ends up 48% for the year, as Nasdaq closes more than 11% lower than its October…",
         "source": "WSJ",
         "published": "01/01 07:04",
         "link": "https://www.wsj.com/finance/commodities-futures/markets-cap-a-tumultuous-year-with-a-new-bout-of-uncertainty-c137be26?mod=rss_markets_main"
+      },
+      {
+        "category": "market",
+        "title": "Spread-Your-Bets Investing Again Trails Stocks in Volatile Year",
+        "title_en": "",
+        "summary": "",
+        "source": "Bloomberg",
+        "published": "01/01 06:44",
+        "link": "https://news.google.com/rss/articles/CBMitAFBVV95cUxOdDk4bGR1X01QaXVfc2NSbS1JVHB1TGFwSzAyZGN3c0ZjUzlwZGVZSC1ZYlJqbmd4dkVXSzctNGFXeU1ndzY0VFZ6UWFybEVSLTkwYWVxdVJmM2p5a2g1emFPdFJsLUZHcXFZcmd6ZmhraEM1Zko2ODVvd3daM08zQ3k0bGVTMEUxUXl6ckpIdk1sMjJnb0Vua2RidnBtMVZsaVZLYld3RmJSMHJCYWptZGRDOHg?oc=5"
       },
       {
         "category": "fx",
@@ -14827,6 +14827,15 @@
         "link": "https://news.google.com/rss/articles/CBMisgFBVV95cUxNMll0QzRTRlA5VWt6ZWJ4VDBxNU55d2YyTVZhYlg0dmpsYVg0MWI1Ti1fX1J6ZXNFZ3VEWXRqMFVWcHBwZUp4dTdGMU1ESDYySk85bVRXckZsczE2VHJOTFVDZ2JpVWtxWGtland3TC14ME94Yi1jV0NqSjlXOHI5N0RtT2RNRlprSFlncHJJWkZyMElyOUFIOXVfbGNPUEVUaVR1RTFrODhzRE5lc2JnaWxR?oc=5"
       },
       {
+        "category": "macro",
+        "title": "Traders expect three Fed rate hikes by June as inflation risks rise",
+        "title_en": "",
+        "summary": "",
+        "source": "Reuters",
+        "published": "01/01 04:20",
+        "link": "https://news.google.com/rss/articles/CBMirgFBVV95cUxPTFRvOTJDZmJIemJfN0M3OHNkaWNsZmExUklvWUxuRGN2RmNnNmpTVzVjQUVORE54UnNkN0tsZHRoejhkYjdGWnJjT2ZvRFlJZDJ3Z1Y1S1lNS3F1OElTX3Qzc0pmcmttMmF5NHhkand4MHFlR1UxOWwwcXdtbzRqV0ljMVctYlRES2Q2ZEttMnVpdmVWTXBqd2JwalFtN2RuY1JnbXd4cUhZWGpYVFE?oc=5"
+      },
+      {
         "category": "fx",
         "title": "The bond market is flashing a 5% warning for stocks and the economy ahead of 2027",
         "title_en": "",
@@ -14834,6 +14843,15 @@
         "source": "MarketWatch",
         "published": "01/01 03:43",
         "link": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxOX1VibmJxLXhCQ1pSdXh0TFFCVDRSUXpoc0tnaThGREFQRDdKVmdmRXNfd1hoZ1pOeWt1N2pLNlVqWHliVkF5QkhWQW1YbVVNT0hRRlAwVEVyLTFUMUZsNUJPejBSZVpzRHBhLWxJRHBMVTNBeVdtbnRHOHdCMWgwaGQ3RXROLUZoUm03eXpuVUJQcmp3WExsSDVlU1hkbjh4ZU5DWUtibGtlTUZrYmhLeldUd0NEaW00MnFQU1NkaEc?oc=5"
+      },
+      {
+        "category": "market",
+        "title": "How the stock market has been transformed heading into 2027",
+        "title_en": "",
+        "summary": "",
+        "source": "MarketWatch",
+        "published": "01/01 03:16",
+        "link": "https://news.google.com/rss/articles/CBMipAFBVV95cUxQakUxaXpCVWZiU29QUjNoZjBlWHZZMFYyanMyLVlJd0c1NXpCQkxkWU5nVGVRZndkX1FJTGUzY3VkUnRDTXk0c3lLRklkUUg5Zkl1a3RmNngzOGxrMkpVT3hrSk5vN1R6UHFxNHZfNG9YOWxlWjJYdFdnS0M4MzhmMjFSc09lM3lDNm1oOUVFeDBoUFFWVTZ5czVMOGdBdFY3SHRSMg?oc=5"
       },
       {
         "category": "market",
@@ -14852,24 +14870,6 @@
         "source": "CNBC",
         "published": "12/31 17:51",
         "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE13S21aQjdUSnRfQm9pVlBicER6QVBJX0N0TEJhZll5aERlMS04ZkdVUmJ2NzlBM0w2eHZhaVp1YVo3cVdCc3ZRSThTLUU0MVdXNkVxRVVfbWxmT2hUbzJqc2tHWWZjMnNFYVZDbW530gFzQVVfeXFMT3Jhd0Z0UElWM2pPTFo0OUwzQlZBaVpCZzBfOHA4bDZrQnlOQ3lSaWhsazZCT1dBMGNvOWtHczdKRENKUDM3eWw3dzZPV2lBenllcnY5ekRiTjF2UFNuVzVDSzlGbFZRekhheUdMSjFoZ1FKTQ?oc=5"
-      },
-      {
-        "category": "market",
-        "title": "This tiny Asian country is set to be the first to fly tourists in air taxis",
-        "title_en": "",
-        "summary": "Chinese air taxi company Ehang on Wednesday received an air operator certificate from Sri Lanka, the first outside of Ch",
-        "source": "CNBC",
-        "published": "12/31 08:13",
-        "link": "https://www.cnbc.com/2026/12/31/sri-lanka-tourism-air-taxis-ehang-china.html"
-      },
-      {
-        "category": "market",
-        "title": "Bank of America's Subramanian kept her head while many around her lost theirs calling the S&P 500 in 2026",
-        "title_en": "",
-        "summary": "",
-        "source": "CNBC",
-        "published": "12/31 04:51",
-        "link": "https://news.google.com/rss/articles/CBMilwFBVV95cUxPTTVsRDM1dmVXdUZTNFlEZy1QYWpEeVBIcUZpM2FINzRUejZVWUJ1SzRmQ1NVZjJ3dlA5T3ZuYm9TVS1ZdEJIYy16STE2emNQREtYY0N2WnpmV1lsNTBWUFh2UERjNjdSTU96bUc3aEFCemp2RWVzSHR4bXRoQnJ4bUFOakFBejl2bExnQWtOcVg2Y3poQ2Zj?oc=5"
       }
     ],
     "calendar_ics_url": "https://smileminchang-netizen.github.io/nasdaq100-dca/data/calendar.ics"
