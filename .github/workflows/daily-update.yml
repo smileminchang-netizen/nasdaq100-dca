@@ -35,15 +35,29 @@ jobs:
           restore-keys: |
             charts-v2-
 
+      - name: Check for missing chart JSONs on push
+        id: check_charts
+        if: github.event_name == 'push'
+        run: |
+          if python3 engine/sync_missing_charts.py --check-only; then
+            echo "missing=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "missing=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Set up Python
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || steps.check_charts.outputs.missing == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Install dependencies
-        if: github.event_name != 'push'
+        if: github.event_name != 'push' || steps.check_charts.outputs.missing == 'true'
         run: pip install -r engine/requirements.txt
+
+      - name: Backfill missing chart JSONs on push
+        if: github.event_name == 'push' && steps.check_charts.outputs.missing == 'true'
+        run: python engine/sync_missing_charts.py
 
       - name: Fetch Nasdaq-100 scores, ETFs, Macro Guardrails, Gemini News & Calendar ICS
         if: github.event_name != 'push'

@@ -15,13 +15,14 @@ import {
 let activeTvChart = null;
 let activeTvRsiChart = null;
 let activeTvResizeObserver = null;
+let activeMountSeq = 0;
 const chartCache = {};
 let livePollTimer = null;
 
 export const tvPrefs = {
   tf: "d",           // d (일) | w (주) | m (달)
   range: "5Y",       // 1M | 3M | 6M | 1Y | 3Y | 5Y | ALL
-  type: "candle",    // candle | line
+  type: "candle",    // candle | line | drawdown
   ma1On: true,
   ma2On: true,
   ma3On: true,
@@ -89,6 +90,94 @@ function computeRsiByTime(bars, period = 14) {
     out[bars[i].t] = Number(toRsi(avgGain, avgLoss).toFixed(2));
   }
   return out;
+}
+
+function normalizeOhlcvBars(raw) {
+  if (!Array.isArray(raw) || !raw.length) return [];
+  const byTime = new Map();
+  for (const b of raw) {
+    if (!b || !b.t) continue;
+    const c = Number(b.c);
+    if (!Number.isFinite(c) || c <= 0) continue;
+    const o = Number.isFinite(Number(b.o)) && Number(b.o) > 0 ? Number(b.o) : c;
+    const h = Number.isFinite(Number(b.h)) && Number(b.h) > 0 ? Math.max(Number(b.h), o, c) : Math.max(o, c);
+    const l = Number.isFinite(Number(b.l)) && Number(b.l) > 0 ? Math.min(Number(b.l), o, c) : Math.min(o, c);
+    const v = Number.isFinite(Number(b.v)) ? Math.max(0, Number(b.v)) : 0;
+    const p = Number.isFinite(Number(b.p)) ? Number(b.p) : 0;
+    byTime.set(String(b.t).slice(0, 10), { t: String(b.t).slice(0, 10), o, h, l, c, v, p });
+  }
+  const sorted = Array.from(byTime.values()).sort((a, b) => a.t.localeCompare(b.t));
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0 && sorted[i].p === 0 && sorted[i - 1].c > 0 && sorted[i].c !== sorted[i - 1].c) {
+      sorted[i].p = Number((((sorted[i].c - sorted[i - 1].c) / sorted[i - 1].c) * 100).toFixed(2));
+    }
+  }
+  return sorted;
+}
+
+function resampleBars(dailyBars, mode) {
+  if (!Array.isArray(dailyBars) || !dailyBars.length) return [];
+  const buckets = new Map();
+  for (const b of dailyBars) {
+    let key = b.t.slice(0, 7); // YYYY-MM
+    if (mode === "w") {
+      const dt = new Date(`${b.t}T00:00:00Z`);
+      if (isNaN(dt.getTime())) continue;
+      // Align bucket key to ISO week's Friday (YYYY-MM-DD)
+      const day = dt.getUTCDay(); // 0=Sun..6=Sat
+      const diffToFri = day === 0 ? -2 : 5 - day;
+      dt.setUTCDate(dt.getUTCDate() + diffToFri);
+      key = dt.toISOString().slice(0, 10);
+    }
+    const cur = buckets.get(key);
+    if (!cur) {
+      buckets.set(key, { t: b.t, o: b.o, h: b.h, l: b.l, c: b.c, v: b.v || 0 });
+    } else {
+      cur.t = b.t;
+      if (b.h > cur.h) cur.h = b.h;
+      if (b.l < cur.l) cur.l = b.l;
+      cur.c = b.c;
+      cur.v += b.v || 0;
+    }
+  }
+  const out = Array.from(buckets.values()).sort((a, b) => a.t.localeCompare(b.t));
+  return out.map((b, i) => {
+    const prev = i > 0 ? out[i - 1].c : b.o;
+    const p = prev > 0 ? Number((((b.c - prev) / prev) * 100).toFixed(2)) : 0;
+    return { ...b, p };
+  });
+}
+
+function buildFallbackBundle(fallbackPoints) {
+  const pts = (Array.isArray(fallbackPoints) ? fallbackPoints : [])
+    .map((v) => Number(v))
+    .filter((v) => Number.isFinite(v) && v > 0);
+  if (pts.length < 2) return null;
+
+  const endRef = state.payload && state.payload.generated_at ? Date.parse(state.payload.generated_at) : Date.now();
+  const endMs = Number.isFinite(endRef) ? endRef : Date.now();
+  const spanDays = Math.min(365, Math.max(pts.length * 7, 360));
+  const stepMs = (spanDays * 86400000) / Math.max(1, pts.length - 1);
+
+  const raw = pts.map((c, idx) => {
+    const dt = new Date(endMs - (pts.length - 1 - idx) * stepMs);
+    const t = dt.toISOString().slice(0, 10);
+    const o = idx > 0 ? pts[idx - 1] : c;
+    const h = Math.max(o, c);
+    const l = Math.min(o, c);
+    const p = o > 0 ? Number((((c - o) / o) * 100).toFixed(2)) : 0;
+    return { t, o, h, l, c, v: 0, p };
+  });
+  const d = normalizeOhlcvBars(raw);
+  if (d.length < 2) return null;
+  const w = resampleBars(d, "w");
+  const m = resampleBars(d, "m");
+  return {
+    d,
+    w: w.length >= 2 ? w : d,
+    m: m.length >= 2 ? m : d,
+    isFallback: true,
+  };
 }
 
 export function tvChartShellHtml(subHint) {
@@ -184,6 +273,23 @@ export function tvChartShellHtml(subHint) {
         </div>
       </div>
 
+      <div class="tv-zoom-bar" id="tvZoomBar">
+        <div class="tv-zoom-group">
+          <span class="tv-zoom-lbl">가로축</span>
+          <button class="tv-zoom-btn" id="tvZoomXOut" type="button" title="시간축(X) 축소">−</button>
+          <button class="tv-zoom-btn" id="tvZoomXIn" type="button" title="시간축(X) 확대">+</button>
+        </div>
+        <div class="tv-zoom-group">
+          <span class="tv-zoom-lbl">가격축</span>
+          <button class="tv-zoom-btn" id="tvZoomYOut" type="button" title="가격축(Y) 축소">−</button>
+          <button class="tv-zoom-btn" id="tvZoomYIn" type="button" title="가격축(Y) 확대">+</button>
+        </div>
+        <div class="tv-zoom-group">
+          <span class="tv-zoom-scale" id="tvZoomStatus">자동</span>
+          <button class="tv-zoom-btn tv-zoom-reset" id="tvZoomReset" type="button" title="가로·가격 축 자동맞춤 초기화">초기화</button>
+        </div>
+      </div>
+
       <div id="tvMeasureBanner" class="tv-measure-banner">
         <span id="tvMeasureText">차트를 터치·드래그해서 측정하세요</span>
       </div>
@@ -191,6 +297,7 @@ export function tvChartShellHtml(subHint) {
       <div class="tv-canvas-stage">
         <div id="tvCanvas" class="tv-canvas ${tvPrefs.expanded ? "expanded" : ""}"></div>
         <svg id="tvOverlaySvg" class="tv-overlay-svg"></svg>
+        <div id="tvPriceAxisDrag" class="tv-price-axis-drag" title="위아래 드래그로 가격축 확대·축소 (더블탭 초기화)"></div>
         <div id="tvDrawCapture" class="tv-draw-capture ${tvPrefs.tool !== "crosshair" ? "active" : ""}"></div>
       </div>
 
@@ -206,14 +313,23 @@ export function tvChartShellHtml(subHint) {
 }
 
 export async function fetchTickerChartData(ticker) {
-  if (chartCache[ticker]) return chartCache[ticker];
-  const res = await fetch(`./data/charts/${encodeURIComponent(ticker)}.json?v=5y`);
+  if (chartCache[ticker] && chartCache[ticker].d && chartCache[ticker].d.length) {
+    return chartCache[ticker];
+  }
+  const ver = encodeURIComponent((state.payload && state.payload.generated_at) || "v40");
+  const res = await fetch(`./data/charts/${encodeURIComponent(ticker)}.json?v=${ver}`);
   if (!res.ok) throw new Error(`Chart HTTP ${res.status}`);
   const data = await res.json();
+  const d = normalizeOhlcvBars(data.d || data.bars || []);
+  if (!d.length) throw new Error("Empty chart series");
+  const rawW = normalizeOhlcvBars(data.w || []);
+  const rawM = normalizeOhlcvBars(data.m || []);
+  const w = rawW.length >= 2 ? rawW : resampleBars(d, "w");
+  const m = rawM.length >= 2 ? rawM : resampleBars(d, "m");
   chartCache[ticker] = {
-    d: data.d || data.bars || [],
-    w: data.w || [],
-    m: data.m || [],
+    d,
+    w: w.length ? w : d,
+    m: m.length ? m : d,
   };
   return chartCache[ticker];
 }
@@ -439,10 +555,12 @@ export function restartLivePolling(onRender) {
 
 export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = {}) {
   const { onRender, onSyncSettings, isKrwNative = false, onStatsReady = null, heldAvgPrice = 0 } = callbacks;
+  const mySeq = ++activeMountSeq;
   destroyActiveChart();
   const canvasEl = document.getElementById("tvCanvas");
   const overlaySvg = document.getElementById("tvOverlaySvg");
   const captureEl = document.getElementById("tvDrawCapture");
+  const priceAxisDragEl = document.getElementById("tvPriceAxisDrag");
   if (!canvasEl) return;
 
   const fmtChartPx = (val) =>
@@ -458,15 +576,29 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
     tfBundle = null;
   }
 
+  // Cancel if user closed modal or switched to another ticker while fetching
+  if (mySeq !== activeMountSeq || !document.body.contains(canvasEl)) return;
+
+  if (!tfBundle || !tfBundle.d || !tfBundle.d.length) {
+    tfBundle = buildFallbackBundle(fallbackPoints);
+  }
+
   if (!tfBundle || !tfBundle.d.length || typeof window.LightweightCharts === "undefined") {
     canvasEl.style.height = "auto";
     canvasEl.innerHTML = renderSvgSparkline(fallbackPoints || [], 320, 110);
     const dl = document.getElementById("tvDateLabel");
     if (dl) dl.textContent = "간편 추이 차트 (차트 데이터 대기)";
+    const rsiPanelEl = document.getElementById("tvRsiPanel");
+    if (rsiPanelEl) rsiPanelEl.style.display = "none";
     return;
   }
 
-  if (onStatsReady) {
+  if (tfBundle.isFallback) {
+    const subEl = document.getElementById("tvLiveSub");
+    if (subEl) subEl.textContent = "1년 요약 데이터 · 전체 5년 차트 동기화 대기";
+  }
+
+  if (onStatsReady && !tfBundle.isFallback) {
     try {
       const stats = computeMultiYearTickerStats(tfBundle);
       if (stats) onStatsReady(stats);
@@ -475,7 +607,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
 
   if (!isKrwNative && state.finnhubKey && state.finnhubKey.trim()) {
     fetchFinnhubLivePrice(ticker).then((live) => {
-      if (!live) return;
+      if (!live || mySeq !== activeMountSeq) return;
       const subEl = document.getElementById("tvLiveSub");
       const cls = live.pct >= 0 ? "text-green" : "text-red";
       if (subEl) {
@@ -493,6 +625,8 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
   let pendingStart = null;
   let activeGuidePt = null;
   let redrawRef = null;
+  let yZoom = 1;
+  let zoomActions = { zoomX: null, zoomY: null, resetZoom: null };
 
   const setBanner = (msg, show = true) => {
     const b = document.getElementById("tvMeasureBanner");
@@ -503,7 +637,9 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
   };
 
   const syncCaptureLayer = () => {
-    if (captureEl) captureEl.classList.toggle("active", tvPrefs.tool !== "crosshair");
+    const isDrawing = tvPrefs.tool !== "crosshair";
+    if (captureEl) captureEl.classList.toggle("active", isDrawing);
+    if (priceAxisDragEl) priceAxisDragEl.classList.toggle("disabled", isDrawing);
   };
 
   const formatDrawingBanner = (d) => {
@@ -528,11 +664,21 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
 
   const renderChartView = () => {
     destroyActiveChart();
+    canvasEl.style.height = "";
     canvasEl.innerHTML = "";
     if (overlaySvg) overlaySvg.innerHTML = "";
     pendingStart = null;
     activeGuidePt = null;
     syncCaptureLayer();
+
+    document.querySelectorAll("#tvTfBtns button").forEach((b) => b.classList.toggle("active", b.dataset.tf === tvPrefs.tf));
+    document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b.dataset.range === tvPrefs.range));
+    const bCandle = document.getElementById("tvTypeCandle");
+    const bLine = document.getElementById("tvTypeLine");
+    const bDd = document.getElementById("tvTypeDrawdown");
+    if (bCandle) bCandle.classList.toggle("active", tvPrefs.type === "candle");
+    if (bLine) bLine.classList.toggle("active", tvPrefs.type === "line");
+    if (bDd) bDd.classList.toggle("active", tvPrefs.type === "drawdown");
 
     const rawBars = tfBundle[tvPrefs.tf] && tfBundle[tvPrefs.tf].length ? tfBundle[tvPrefs.tf] : tfBundle.d;
     const [p1p, p2p, p3p] = state.maPeriods;
@@ -684,11 +830,17 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       timeScale: { borderColor: chartBorder, visible: !showRsi, timeVisible: false, minBarSpacing: 0.12 },
       crosshair: { mode: window.LightweightCharts.CrosshairMode.Normal },
       handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-      handleScale: { pinch: true, mouseWheel: true, axisPressedMouseMove: true },
+      handleScale: {
+        pinch: true,
+        mouseWheel: true,
+        axisPressedMouseMove: { time: true, price: true },
+        axisDoubleClickReset: { time: true, price: true },
+      },
     });
     activeTvChart = chart;
 
     let mainSeries = null;
+    const maLines = [];
     if (tvPrefs.type === "drawdown") {
       // Underwater Drawdown (%) Area Chart (0% at top, negative drawdown below)
       mainSeries = chart.addBaselineSeries
@@ -767,6 +919,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
           crosshairMarkerVisible: false,
         });
         line.setData(pts);
+        maLines.push(line);
       };
       addMaSeries(ma1Map, "#d97706", tvPrefs.ma1On);
       addMaSeries(ma2Map, "#2563eb", tvPrefs.ma2On);
@@ -1300,6 +1453,185 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       };
     }
 
+    const updateZoomStatus = () => {
+      const el = document.getElementById("tvZoomStatus");
+      if (!el) return;
+      const lr = chart.timeScale().getVisibleLogicalRange();
+      const totalSpan = Math.max(1, sliced.length - 1);
+      const curSpan = lr ? Math.max(1, lr.to - lr.from) : totalSpan;
+      const isXChanged = Math.abs(curSpan - totalSpan) / totalSpan > 0.08;
+      const isYChanged = Math.abs(yZoom - 1) >= 0.04;
+      if (isYChanged && isXChanged) {
+        el.textContent = `X·Y ${yZoom.toFixed(1)}x`;
+        el.classList.add("active");
+      } else if (isYChanged) {
+        el.textContent = `Y ${yZoom.toFixed(1)}x`;
+        el.classList.add("active");
+      } else if (isXChanged) {
+        const xMult = totalSpan / curSpan;
+        el.textContent = xMult >= 1 ? `X ${xMult.toFixed(1)}x` : `X 축소`;
+        el.classList.add("active");
+      } else {
+        el.textContent = "자동";
+        el.classList.remove("active");
+      }
+    };
+
+    const applyYZoom = () => {
+      const isCustom = Math.abs(yZoom - 1) >= 0.02;
+      if (mainSeries) {
+        mainSeries.applyOptions({
+          autoscaleInfoProvider: isCustom
+            ? (original) => {
+                const res = typeof original === "function" ? original() : null;
+                if (!res || !res.priceRange) return res;
+                const minV = res.priceRange.minValue;
+                const maxV = res.priceRange.maxValue;
+                const mid = (minV + maxV) / 2;
+                const baseHalf = Math.max((maxV - minV) / 2, Math.abs(mid) * 0.005, 1e-6);
+                const half = baseHalf / yZoom;
+                return {
+                  ...res,
+                  priceRange: { minValue: mid - half, maxValue: mid + half },
+                };
+              }
+            : undefined,
+        });
+      }
+      maLines.forEach((line) => {
+        line.applyOptions({
+          autoscaleInfoProvider: isCustom ? () => null : undefined,
+        });
+      });
+      chart.priceScale("right").applyOptions({ autoScale: true });
+      // Trigger immediate price-scale repaint in v4.2.3 by re-applying logical range
+      const lr = chart.timeScale().getVisibleLogicalRange();
+      if (lr) {
+        try {
+          chart.timeScale().setVisibleLogicalRange({ from: lr.from, to: lr.to });
+        } catch (_) {}
+      }
+      updateZoomStatus();
+      redrawOverlay();
+    };
+
+    const zoomX = (factor) => {
+      const lr = chart.timeScale().getVisibleLogicalRange();
+      if (!lr) return;
+      const curSpan = Math.max(4, lr.to - lr.from);
+      const minSpan = Math.min(8, Math.max(3, sliced.length - 1));
+      const maxSpan = Math.max(sliced.length + 6, 12);
+      const nextSpan = Math.max(minSpan, Math.min(maxSpan, curSpan * factor));
+      const anchoredRight = lr.to >= sliced.length - 3;
+      let nextTo = anchoredRight ? lr.to : (lr.from + lr.to) / 2 + nextSpan / 2;
+      let nextFrom = nextTo - nextSpan;
+      if (nextTo > sliced.length + 3) {
+        nextTo = sliced.length + 3;
+        nextFrom = nextTo - nextSpan;
+      }
+      if (nextFrom < -3) {
+        nextFrom = -3;
+        nextTo = Math.min(sliced.length + 3, nextFrom + nextSpan);
+      }
+      chart.timeScale().setVisibleLogicalRange({ from: nextFrom, to: nextTo });
+      updateZoomStatus();
+      redrawOverlay();
+    };
+
+    const zoomY = (factor) => {
+      yZoom = Math.max(0.35, Math.min(6.0, Number((yZoom * factor).toFixed(2))));
+      if (Math.abs(yZoom - 1) < 0.05) yZoom = 1;
+      applyYZoom();
+    };
+
+    const resetZoom = () => {
+      yZoom = 1;
+      applyYZoom();
+      chart.timeScale().fitContent();
+      if (sliced.length > 2) {
+        chart.timeScale().setVisibleLogicalRange({ from: 0, to: sliced.length - 1 });
+      }
+      if (rsiChart) {
+        rsiChart.timeScale().fitContent();
+        if (sliced.length > 2) {
+          rsiChart.timeScale().setVisibleLogicalRange({ from: 0, to: sliced.length - 1 });
+        }
+      }
+      updateZoomStatus();
+      redrawOverlay();
+    };
+
+    zoomActions = { zoomX, zoomY, resetZoom };
+    chart.timeScale().subscribeVisibleLogicalRangeChange(() => updateZoomStatus());
+
+    if (priceAxisDragEl) {
+      let axisDrag = null;
+      let lastTapTs = 0;
+
+      const startAxisDrag = (clientY, ev) => {
+        if (tvPrefs.tool !== "crosshair") return;
+        if (ev && ev.cancelable) ev.preventDefault();
+        axisDrag = { startY: clientY, startZoom: yZoom, moved: false };
+      };
+      const moveAxisDrag = (clientY, ev) => {
+        if (!axisDrag) return;
+        if (ev && ev.cancelable) ev.preventDefault();
+        const dy = axisDrag.startY - clientY; // drag UP -> zoom IN (larger yZoom)
+        if (Math.abs(dy) > 3) axisDrag.moved = true;
+        const scale = Math.pow(1.012, dy);
+        yZoom = Math.max(0.35, Math.min(6.0, Number((axisDrag.startZoom * scale).toFixed(2))));
+        applyYZoom();
+      };
+      const endAxisDrag = () => {
+        if (!axisDrag) return;
+        const wasTap = !axisDrag.moved;
+        axisDrag = null;
+        if (wasTap) {
+          const now = Date.now();
+          if (now - lastTapTs < 320) {
+            yZoom = 1;
+            applyYZoom();
+            lastTapTs = 0;
+          } else {
+            lastTapTs = now;
+          }
+        }
+      };
+
+      priceAxisDragEl.ontouchstart = (ev) => {
+        if (!ev.touches || ev.touches.length !== 1) return;
+        startAxisDrag(ev.touches[0].clientY, ev);
+      };
+      priceAxisDragEl.ontouchmove = (ev) => {
+        if (!ev.touches || ev.touches.length !== 1) return;
+        moveAxisDrag(ev.touches[0].clientY, ev);
+      };
+      priceAxisDragEl.ontouchend = endAxisDrag;
+      priceAxisDragEl.ontouchcancel = () => { axisDrag = null; };
+      priceAxisDragEl.onmousedown = (ev) => {
+        if (ev.button !== 0) return;
+        startAxisDrag(ev.clientY, ev);
+        const onWinMove = (me) => moveAxisDrag(me.clientY, me);
+        const onWinUp = () => {
+          endAxisDrag();
+          window.removeEventListener("mousemove", onWinMove);
+          window.removeEventListener("mouseup", onWinUp);
+        };
+        window.addEventListener("mousemove", onWinMove);
+        window.addEventListener("mouseup", onWinUp);
+      };
+      priceAxisDragEl.ondblclick = () => {
+        yZoom = 1;
+        applyYZoom();
+      };
+    }
+
+    if (Math.abs(yZoom - 1) >= 0.02) {
+      applyYZoom();
+    } else {
+      updateZoomStatus();
+    }
+
     redrawOverlay();
   };
 
@@ -1309,6 +1641,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       if (tvPrefs.tf === "m" && (tvPrefs.range === "1M" || tvPrefs.range === "6M")) tvPrefs.range = "5Y";
       document.querySelectorAll("#tvTfBtns button").forEach((b) => b.classList.toggle("active", b === btn));
       document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b.dataset.range === tvPrefs.range));
+      yZoom = 1;
       drawings = [];
       pendingStart = null;
       setBanner("", false);
@@ -1320,6 +1653,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
     btn.onclick = () => {
       tvPrefs.range = btn.dataset.range;
       document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b === btn));
+      yZoom = 1;
       drawings = [];
       pendingStart = null;
       renderChartView();
@@ -1360,11 +1694,23 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
     };
   }
 
+  const zoomXInBtn = document.getElementById("tvZoomXIn");
+  const zoomXOutBtn = document.getElementById("tvZoomXOut");
+  const zoomYInBtn = document.getElementById("tvZoomYIn");
+  const zoomYOutBtn = document.getElementById("tvZoomYOut");
+  const zoomResetBtn = document.getElementById("tvZoomReset");
+  if (zoomXInBtn) zoomXInBtn.onclick = () => zoomActions.zoomX && zoomActions.zoomX(0.68);
+  if (zoomXOutBtn) zoomXOutBtn.onclick = () => zoomActions.zoomX && zoomActions.zoomX(1.45);
+  if (zoomYInBtn) zoomYInBtn.onclick = () => zoomActions.zoomY && zoomActions.zoomY(1.32);
+  if (zoomYOutBtn) zoomYOutBtn.onclick = () => zoomActions.zoomY && zoomActions.zoomY(0.75);
+  if (zoomResetBtn) zoomResetBtn.onclick = () => zoomActions.resetZoom && zoomActions.resetZoom();
+
   const btnCandle = document.getElementById("tvTypeCandle");
   const btnLine = document.getElementById("tvTypeLine");
   const btnDd = document.getElementById("tvTypeDrawdown");
   const syncTypeBtns = (t) => {
     tvPrefs.type = t;
+    yZoom = 1;
     if (btnCandle) btnCandle.classList.toggle("active", t === "candle");
     if (btnLine) btnLine.classList.toggle("active", t === "line");
     if (btnDd) btnDd.classList.toggle("active", t === "drawdown");

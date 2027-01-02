@@ -992,7 +992,7 @@ html, body {
   width: 100%;
   height: 255px;
   position: relative;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .tv-canvas.expanded {
@@ -1002,6 +1002,91 @@ html, body {
 .tv-canvas-stage {
   position: relative;
   width: 100%;
+}
+
+.tv-price-axis-drag {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 64px;
+  z-index: 7;
+  touch-action: none;
+  cursor: ns-resize;
+  background: transparent;
+}
+
+.tv-price-axis-drag.disabled {
+  pointer-events: none;
+}
+
+.tv-zoom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 4px 7px;
+  margin-bottom: 6px;
+}
+
+.tv-zoom-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.tv-zoom-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.tv-zoom-btn {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-strong);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  font-family: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.tv-zoom-btn:active {
+  background: var(--blue-soft);
+  border-color: var(--blue);
+  color: var(--blue);
+}
+
+.tv-zoom-reset {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 0 7px;
+}
+
+.tv-zoom-scale {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--muted);
+  white-space: nowrap;
+  padding: 0 2px;
+}
+
+.tv-zoom-scale.active {
+  color: var(--blue);
 }
 
 .tv-rsi-panel {
@@ -1050,7 +1135,7 @@ html, body {
   width: 100%;
   height: 92px;
   position: relative;
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 
 .tv-rsi-canvas.expanded {
@@ -1085,23 +1170,24 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 4px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 4px 6px;
-  margin-bottom: 8px;
+  padding: 4px 5px;
+  margin-bottom: 6px;
 }
 
 .tv-draw-tools {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .tv-tool-btn {
-  width: 32px;
-  height: 30px;
+  width: 27px;
+  height: 28px;
   border-radius: 6px;
   border: 1px solid transparent;
   background: transparent;
@@ -1114,8 +1200,8 @@ html, body {
 }
 
 .tv-tool-btn svg {
-  width: 17px;
-  height: 17px;
+  width: 16px;
+  height: 16px;
   stroke: currentColor;
   fill: none;
   stroke-width: 1.8;
@@ -1133,11 +1219,13 @@ html, body {
   border: 1px solid var(--border);
   color: #4e5968;
   border-radius: 6px;
-  padding: 4px 9px;
+  padding: 4px 7px;
   font-size: 11px;
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .tv-tool-clear:active {
