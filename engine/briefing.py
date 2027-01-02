@@ -643,55 +643,80 @@ def _extract_article_paragraphs_en(url: str, timeout: int = 8) -> List[str]:
             ctype = (resp.headers.get("Content-Type") or "").lower()
             if "html" not in ctype and "xml" not in ctype:
                 return []
-            page = resp.read(350_000).decode("utf-8", errors="replace")
+            page = resp.read(1_200_000).decode("utf-8", errors="replace")
     except Exception:
         return []
 
     raw_paras: List[str] = []
 
-    # 1) Try JSON-LD articleBody (often full clean prose on CNBC, AP, MarketWatch, etc.)
-    for m in re.finditer(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', page, re.DOTALL | re.IGNORECASE):
-        try:
-            blob = json.loads(m.group(1).strip())
-        except Exception:
-            continue
-        nodes = blob if isinstance(blob, list) else [blob]
-        for node in nodes:
-            if not isinstance(node, dict):
-                continue
-            graph = node.get("@graph") if isinstance(node.get("@graph"), list) else [node]
-            for item in graph:
-                if not isinstance(item, dict):
+    # 0) CNBC-specific Key Points + ArticleBody groups (high-value open US finance articles)
+    if "cnbc.com" in host:
+        kp_m = re.search(r'class="[^"]*RenderKeyPoints-list[^"]*"[^>]*>(.*?)</ul>', page, re.DOTALL | re.IGNORECASE)
+        if kp_m:
+            for lm in re.finditer(r"<li\b[^>]*>(.*?)</li>", kp_m.group(1), re.DOTALL | re.IGNORECASE):
+                txt = _strip_html(lm.group(1))
+                if 25 <= len(txt) <= 360 and not _BODY_NOISE_RE.search(txt):
+                    raw_paras.append(f"• {txt}")
+        ab_idx = page.find("ArticleBody-articleBody")
+        if ab_idx > 0:
+            ab_slice = page[ab_idx : ab_idx + 120_000]
+            # Stop before footer/related/sidebar sections if present
+            for stop_marker in ("RelatedContent-", "PageFooter-", "Outbrain-", "Taboola-"):
+                s_idx = ab_slice.find(stop_marker)
+                if s_idx > 300:
+                    ab_slice = ab_slice[:s_idx]
+            ab_slice = re.sub(r"<(script|style|nav|footer|aside|figcaption|noscript)\b[^>]*>.*?</\1>", " ", ab_slice, flags=re.DOTALL | re.IGNORECASE)
+            for pm in re.finditer(r"<p\b[^>]*>(.*?)</p>", ab_slice, re.DOTALL | re.IGNORECASE):
+                txt = _strip_html(pm.group(1))
+                if len(txt) < 50 or len(txt) > 1200 or _BODY_NOISE_RE.search(txt):
                     continue
-                body = item.get("articleBody")
-                if isinstance(body, str) and len(body.strip()) > 120:
-                    for part in re.split(r"\n{2,}|\r\n\r\n", body.strip()):
-                        cleaned = _strip_html(part)
-                        if len(cleaned) >= 45 and not _BODY_NOISE_RE.search(cleaned):
-                            raw_paras.extend(_split_long_paragraph_en(cleaned, 380))
-                    if len(raw_paras) >= 3:
-                        break
+                raw_paras.extend(_split_long_paragraph_en(txt, 380))
+                if len(raw_paras) >= 7:
+                    break
+
+    # 1) Try JSON-LD articleBody (often full clean prose on AP, MarketWatch, etc.)
+    if len(raw_paras) < 3:
+        for m in re.finditer(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', page, re.DOTALL | re.IGNORECASE):
+            try:
+                blob = json.loads(m.group(1).strip())
+            except Exception:
+                continue
+            nodes = blob if isinstance(blob, list) else [blob]
+            for node in nodes:
+                if not isinstance(node, dict):
+                    continue
+                graph = node.get("@graph") if isinstance(node.get("@graph"), list) else [node]
+                for item in graph:
+                    if not isinstance(item, dict):
+                        continue
+                    body = item.get("articleBody")
+                    if isinstance(body, str) and len(body.strip()) > 120:
+                        for part in re.split(r"\n{2,}|\r\n\r\n", body.strip()):
+                            cleaned = _strip_html(part)
+                            if len(cleaned) >= 45 and not _BODY_NOISE_RE.search(cleaned):
+                                raw_paras.extend(_split_long_paragraph_en(cleaned, 380))
+                        if len(raw_paras) >= 3:
+                            break
+                if len(raw_paras) >= 3:
+                    break
             if len(raw_paras) >= 3:
                 break
-        if len(raw_paras) >= 3:
-            break
 
-    # 2) Fallback: extract <p> tags inside <article> or CNBC ArticleBody or main body
+    # 2) Fallback: extract <p> tags inside <article> or <main>
     if len(raw_paras) < 2:
         scope = page
         for pat in (
-            r'<div[^>]+class="[^"]*ArticleBody-articleBody[^"]*"[^>]*>(.*?)</div>\s*</div>',
-            r"<article\b[^>]*>(.*?)</article>",
+            r"<article\b[^>]*>(.*)</article>",
+            r"<main\b[^>]*>(.*)</main>",
         ):
             m = re.search(pat, page, re.DOTALL | re.IGNORECASE)
             if m and len(m.group(1)) > 200:
-                scope = m.group(1)
+                scope = m.group(1)[:150_000]
                 break
-        # Strip scripts/styles/nav/aside/footer inside scope
-        scope = re.sub(r"<(script|style|nav|footer|aside|figcaption|noscript)\b[^>]*>.*?</\1>", " ", scope, flags=re.DOTALL | re.IGNORECASE)
+        scope = re.sub(r"<(script|style|nav|footer|aside|header|figcaption|noscript)\b[^>]*>.*?</\1>", " ", scope, flags=re.DOTALL | re.IGNORECASE)
         for pm in re.finditer(r"<p\b[^>]*>(.*?)</p>", scope, re.DOTALL | re.IGNORECASE):
             txt = _strip_html(pm.group(1))
-            if len(txt) < 50 or len(txt) > 1200:
+            if len(txt) < 55 or len(txt) > 1200:
                 continue
             if _BODY_NOISE_RE.search(txt):
                 continue
@@ -713,7 +738,7 @@ def _extract_article_paragraphs_en(url: str, timeout: int = 8) -> List[str]:
                     raw_paras.append(_clean_complete_snippet(txt, 380))
                     break
 
-    # Deduplicate paragraphs while preserving order, cap at 6 paragraphs
+    # Deduplicate paragraphs while preserving order, cap at 7 paragraphs
     dedup: List[str] = []
     seen = set()
     for p in raw_paras:
@@ -722,7 +747,7 @@ def _extract_article_paragraphs_en(url: str, timeout: int = 8) -> List[str]:
             continue
         seen.add(key)
         dedup.append(p)
-        if len(dedup) >= 6:
+        if len(dedup) >= 7:
             break
     return dedup
 

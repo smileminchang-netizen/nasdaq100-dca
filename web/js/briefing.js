@@ -265,7 +265,7 @@ export function renderBriefing(ctx = null) {
     ? filteredNews
         .map(({ a, origIdx }) => {
           const { href, extra } = toSafariLinkAttrs(a, origIdx);
-          const hasFullKo = Array.isArray(a.body_ko) && a.body_ko.length > 0;
+          const hasFullKo = Array.isArray(a.body_ko) && a.body_ko.length >= 2;
           return `
           <a class="news-row" href="${esc(href)}" ${extra} data-raw-link="${esc(a.link)}">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:3px;">
