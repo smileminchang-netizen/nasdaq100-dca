@@ -47,11 +47,77 @@ FOMC_DATES_BY_YEAR = {
     ],
 }
 
-NEWS_FEEDS = [
-    ("macro", "https://news.google.com/rss/search?q=%EB%AF%B8%EA%B5%AD+%EA%B8%88%EB%A6%AC+OR+%EC%97%B0%EC%A4%80+OR+FOMC+OR+CPI&hl=ko&gl=KR&ceid=KR:ko"),
-    ("tech", "https://news.google.com/rss/search?q=%EB%82%98%EC%8A%A4%EB%8B%A5+OR+%EC%97%94%EB%B9%84%EB%94%94%EC%95%84+OR+%EB%AF%B8%EA%B5%AD%EC%A6%9D%EC%8B%9C+OR+QQQ&hl=ko&gl=KR&ceid=KR:ko"),
-    ("fx", "https://news.google.com/rss/search?q=%EC%9B%90%EB%8B%AC%EB%9F%AC+%ED%99%98%EC%9C%A8+OR+%EB%AF%B8%EA%B5%AD+%EA%B5%AD%EC%B1%84+%EA%B8%88%EB%A6%AC&hl=ko&gl=KR&ceid=KR:ko"),
-    ("market", "https://news.google.com/rss/search?q=%EB%AF%B8%EA%B5%AD+%EB%B0%B0%EB%8B%B9+ETF+OR+S%26P500+OR+%EB%B0%98%EB%8F%84%EC%B2%B4+%EA%B4%80%EC%84%B8&hl=ko&gl=KR&ceid=KR:ko"),
+# Strictly curated reputable US financial & major news outlets (domain -> clean display label)
+TRUSTED_US_DOMAINS: Dict[str, str] = {
+    "reuters.com": "Reuters",
+    "bloomberg.com": "Bloomberg",
+    "wsj.com": "WSJ",
+    "cnbc.com": "CNBC",
+    "barrons.com": "Barron's",
+    "marketwatch.com": "MarketWatch",
+    "apnews.com": "AP News",
+    "ft.com": "Financial Times",
+    "nytimes.com": "NYT",
+    "washingtonpost.com": "Washington Post",
+    "finance.yahoo.com": "Yahoo Finance",
+    "investors.com": "IBD",
+    "fortune.com": "Fortune",
+    "forbes.com": "Forbes",
+    "morningstar.com": "Morningstar",
+    "cnn.com": "CNN Business",
+    "axios.com": "Axios",
+    "techcrunch.com": "TechCrunch",
+}
+
+TRUSTED_US_SOURCE_ALIASES: Dict[str, str] = {
+    "reuters": "Reuters",
+    "bloomberg": "Bloomberg",
+    "bloomberg.com": "Bloomberg",
+    "bloomberg news": "Bloomberg",
+    "the wall street journal": "WSJ",
+    "wall street journal": "WSJ",
+    "wsj": "WSJ",
+    "cnbc": "CNBC",
+    "barron's": "Barron's",
+    "barrons": "Barron's",
+    "marketwatch": "MarketWatch",
+    "associated press": "AP News",
+    "ap news": "AP News",
+    "the associated press": "AP News",
+    "financial times": "Financial Times",
+    "the new york times": "NYT",
+    "new york times": "NYT",
+    "the washington post": "Washington Post",
+    "washington post": "Washington Post",
+    "yahoo finance": "Yahoo Finance",
+    "investor's business daily": "IBD",
+    "fortune": "Fortune",
+    "forbes": "Forbes",
+    "morningstar": "Morningstar",
+    "cnn": "CNN Business",
+    "cnn business": "CNN Business",
+    "axios": "Axios",
+    "techcrunch": "TechCrunch",
+}
+
+_GNEWS_SITES_CORE = "site:reuters.com+OR+site:bloomberg.com+OR+site:wsj.com+OR+site:cnbc.com+OR+site:barrons.com+OR+site:marketwatch.com+OR+site:apnews.com+OR+site:ft.com+OR+site:nytimes.com"
+
+# Direct official US publisher RSS feeds (clean direct URLs) + US Google News site-filtered feeds
+NEWS_FEEDS: List[Tuple[str, str, Optional[str]]] = [
+    # Direct official RSS feeds (preferred: direct publisher article links)
+    ("macro", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258", "CNBC"),
+    ("market", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "CNBC"),
+    ("tech", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910", "CNBC"),
+    ("market", "https://feeds.content.dowjones.io/public/rss/mw_topstories", "MarketWatch"),
+    ("macro", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", "WSJ"),
+    ("tech", "https://feeds.content.dowjones.io/public/rss/RSSWSJD", "WSJ"),
+    ("macro", "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml", "NYT"),
+    ("tech", "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml", "NYT"),
+    # US Google News RSS strictly filtered to top-tier US outlets (captures Reuters, Bloomberg, Barron's, AP, FT)
+    ("macro", f"https://news.google.com/rss/search?q=(Federal+Reserve+OR+FOMC+OR+CPI+OR+inflation+OR+interest+rates)+({_GNEWS_SITES_CORE})&hl=en-US&gl=US&ceid=US:en", None),
+    ("tech", f"https://news.google.com/rss/search?q=(Nasdaq+OR+Nvidia+OR+Apple+OR+Microsoft+OR+semiconductor+OR+AI+stocks)+({_GNEWS_SITES_CORE})&hl=en-US&gl=US&ceid=US:en", None),
+    ("fx", f"https://news.google.com/rss/search?q=(Treasury+yield+OR+10-year+yield+OR+US+dollar+OR+bond+market+OR+tariffs)+({_GNEWS_SITES_CORE})&hl=en-US&gl=US&ceid=US:en", None),
+    ("market", f"https://news.google.com/rss/search?q=(S%26P+500+OR+Wall+Street+OR+ETF+OR+dividend+OR+stock+market)+({_GNEWS_SITES_CORE})&hl=en-US&gl=US&ceid=US:en", None),
 ]
 
 
@@ -321,19 +387,53 @@ def _strip_html(raw: str) -> str:
     return txt
 
 
-def _fetch_rss_items(category: str, url: str, limit: int = 8) -> List[Dict]:
+def _extract_host(url: str) -> str:
+    try:
+        host = (urllib.parse.urlparse(url).hostname or "").lower()
+        return host[4:] if host.startswith("www.") else host
+    except Exception:
+        return ""
+
+
+def _match_trusted_us_source(
+    source_name: str, source_url: str, link: str, forced_source: Optional[str] = None
+) -> Optional[str]:
+    """Return canonical US outlet display name ONLY if article belongs to a trusted US outlet."""
+    if forced_source:
+        return forced_source
+
+    for candidate_url in (source_url, link):
+        host = _extract_host(candidate_url)
+        if not host or host.endswith("news.google.com"):
+            continue
+        for dom, label in TRUSTED_US_DOMAINS.items():
+            if host == dom or host.endswith(f".{dom}"):
+                return label
+
+    norm_src = re.sub(r"\s+", " ", (source_name or "").strip()).lower()
+    if norm_src in TRUSTED_US_SOURCE_ALIASES:
+        return TRUSTED_US_SOURCE_ALIASES[norm_src]
+
+    return None
+
+
+def _fetch_rss_items(
+    category: str, url: str, forced_source: Optional[str] = None, limit: int = 10
+) -> List[Dict]:
     items: List[Dict] = []
     try:
         xml_text = _http_get_text(url, timeout=12)
         root = ET.fromstring(xml_text)
-        for el in root.findall(".//item")[:limit]:
-            raw_title = (el.findtext("title") or "").strip()
+        for el in root.findall(".//item")[: limit * 2]:
+            raw_title = _strip_html(el.findtext("title") or "")
             link = (el.findtext("link") or "").strip()
             pub_raw = (el.findtext("pubDate") or "").strip()
-            source = (el.findtext("source") or "").strip()
+            src_el = el.find("source")
+            source = (src_el.text or "").strip() if src_el is not None and src_el.text else ""
+            source_url = (src_el.attrib.get("url") or "").strip() if src_el is not None else ""
             desc = _strip_html(el.findtext("description") or "")
 
-            # Google News titles often end with " - 언론사"
+            # Google News titles often end with " - Publisher"
             title = raw_title
             if " - " in raw_title and not source:
                 parts = raw_title.rsplit(" - ", 1)
@@ -342,11 +442,17 @@ def _fetch_rss_items(category: str, url: str, limit: int = 8) -> List[Dict]:
             elif source and raw_title.endswith(f" - {source}"):
                 title = raw_title[: -(len(source) + 3)].strip()
 
+            canonical_source = _match_trusted_us_source(source, source_url, link, forced_source)
+            if not canonical_source:
+                continue
+
             # Clean redundant title repeat in Google News description
             if desc.startswith(title):
                 desc = desc[len(title):].strip(" -·")
             if source and desc.endswith(source):
                 desc = desc[: -len(source)].strip(" -·")
+            if canonical_source and desc.endswith(canonical_source):
+                desc = desc[: -len(canonical_source)].strip(" -·")
 
             pub_iso = ""
             pub_ts = 0.0
@@ -359,26 +465,31 @@ def _fetch_rss_items(category: str, url: str, limit: int = 8) -> List[Dict]:
             except Exception:
                 pass
 
-            if title and link:
+            if title and link and link.startswith(("http://", "https://")):
+                is_direct = "news.google.com" not in _extract_host(link)
                 items.append(
                     {
                         "category": category,
                         "title": title,
-                        "source": source or "경제뉴스",
+                        "title_en": title,
+                        "source": canonical_source,
                         "published": pub_iso,
                         "ts": pub_ts,
+                        "is_direct": is_direct,
                         "link": link,
-                        "snippet": desc[:160],
-                        "summary": desc[:110] if len(desc) > 18 else "",
+                        "snippet": desc[:180],
+                        "summary": desc[:120] if len(desc) > 20 else "",
                     }
                 )
+                if len(items) >= limit:
+                    break
     except Exception:
         pass
     return items
 
 
 def _summarize_news_with_gemini(articles: List[Dict], guardrails: List[Dict]) -> Tuple[List[str], bool]:
-    """Use Gemini Free-Tier API (GEMINI_API_KEY) ONLY to summarize fetched real news articles.
+    """Use Gemini Free-Tier API (GEMINI_API_KEY) ONLY to translate & summarize fetched real US news articles.
     Never invents facts or overrides fixed guardrails.
     """
     api_key = os.environ.get("GEMINI_API_KEY", "").strip()
@@ -386,20 +497,20 @@ def _summarize_news_with_gemini(articles: List[Dict], guardrails: List[Dict]) ->
         return [], False
 
     compact_input = [
-        {"idx": i, "cat": a["category"], "title": a["title"], "snippet": a.get("snippet", "")}
+        {"idx": i, "cat": a["category"], "source": a["source"], "title": a["title"], "snippet": a.get("snippet", "")}
         for i, a in enumerate(articles[:18])
     ]
     guard_line = " | ".join(f"{g['title']}: {g['badge']}({g['metric']})" for g in guardrails)
 
     prompt = (
-        "너는 한국 개인투자자를 위한 간결한 경제 뉴스 요약기야.\n"
-        "아래 제공된 실제 뉴스 기사 목록만 근거로 요약해. 목록에 없는 사실이나 수치는 절대 지어내지 마.\n"
-        "어투는 AI 티 나지 않는 짧고 자연스러운 한국어 구어체/헤드라인체로 작성해.\n"
+        "너는 한국 개인투자자를 위한 간결한 미국 경제 뉴스 번역·요약기야.\n"
+        "아래 제공된 미국 공신력 언론사(Reuters, Bloomberg, WSJ, CNBC 등)의 실제 영문 기사 목록만 근거로 번역·요약해.\n"
+        "목록에 없는 사실이나 수치는 절대 지어내지 마. 어투는 짧고 자연스러운 한국어 헤드라인체로 작성해.\n"
         f"참고 시장 수치: {guard_line}\n"
         f"기사 목록(JSON): {json.dumps(compact_input, ensure_ascii=False)}\n\n"
         "반드시 아래 JSON 형식만 출력해 (마크다운 코드블록 없이 순수 JSON):\n"
         '{"digest_3lines": ["시황 요약 1줄", "시황 요약 2줄", "시황 요약 3줄"], '
-        '"item_summaries": [{"idx": 0, "summary": "기사 핵심 1줄 요약 (45자 이내)"}]}'
+        '"item_summaries": [{"idx": 0, "title_ko": "자연스러운 한국어 제목 번역", "summary": "기사 핵심 1줄 요약 (48자 이내)"}]}'
     )
 
     body = json.dumps(
@@ -427,9 +538,13 @@ def _summarize_news_with_gemini(articles: List[Dict], guardrails: List[Dict]) ->
             digest = [str(x).strip() for x in (parsed.get("digest_3lines") or []) if str(x).strip()][:3]
             for s in parsed.get("item_summaries") or []:
                 idx = s.get("idx")
+                title_ko = str(s.get("title_ko") or "").strip()
                 sm = str(s.get("summary") or "").strip()
-                if isinstance(idx, int) and 0 <= idx < len(articles) and sm:
-                    articles[idx]["summary"] = sm
+                if isinstance(idx, int) and 0 <= idx < len(articles):
+                    if title_ko:
+                        articles[idx]["title"] = title_ko
+                    if sm:
+                        articles[idx]["summary"] = sm
             if digest:
                 return digest, True
         except Exception:
@@ -440,23 +555,46 @@ def _summarize_news_with_gemini(articles: List[Dict], guardrails: List[Dict]) ->
 
 def fetch_and_summarize_news(guardrails: List[Dict], limit: int = 18) -> Dict:
     raw_items: List[Dict] = []
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        futs = [pool.submit(_fetch_rss_items, cat, url, 7) for cat, url in NEWS_FEEDS]
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        futs = [pool.submit(_fetch_rss_items, cat, url, forced, 8) for cat, url, forced in NEWS_FEEDS]
         for fut in as_completed(futs):
             raw_items.extend(fut.result())
 
-    # Deduplicate by normalized title prefix & sort newest first
-    raw_items.sort(key=lambda x: x.get("ts", 0), reverse=True)
-    seen = set()
-    deduped: List[Dict] = []
+    # Prefer direct publisher links over Google News redirects when timestamps are close, and sort newest first
+    raw_items.sort(key=lambda x: (1 if x.get("is_direct") else 0, x.get("ts", 0)), reverse=True)
+    # Re-sort primarily by recency while preserving direct-link preference during dedup
+    dedup_pool: Dict[str, Dict] = {}
     for it in raw_items:
-        norm = re.sub(r"[^0-9a-zA-Z가-힣]", "", it["title"])[:22].lower()
-        if not norm or norm in seen:
+        norm = re.sub(r"[^0-9a-zA-Z]", "", it["title"])[:28].lower()
+        if not norm:
             continue
-        seen.add(norm)
-        deduped.append(it)
-        if len(deduped) >= limit:
+        prev = dedup_pool.get(norm)
+        if prev is None:
+            dedup_pool[norm] = it
+        elif it.get("is_direct") and not prev.get("is_direct"):
+            dedup_pool[norm] = it
+
+    unique_items = sorted(dedup_pool.values(), key=lambda x: x.get("ts", 0), reverse=True)
+
+    # Ensure balanced coverage across all 4 categories (macro, tech, fx, market)
+    selected: List[Dict] = []
+    selected_ids = set()
+    for cat in ("macro", "tech", "fx", "market"):
+        cat_items = [x for x in unique_items if x["category"] == cat][:4]
+        for it in cat_items:
+            key = id(it)
+            if key not in selected_ids:
+                selected_ids.add(key)
+                selected.append(it)
+    for it in unique_items:
+        if len(selected) >= limit:
             break
+        if id(it) not in selected_ids:
+            selected_ids.add(id(it))
+            selected.append(it)
+
+    selected.sort(key=lambda x: x.get("ts", 0), reverse=True)
+    deduped = selected[:limit]
 
     digest_3lines, ai_powered = _summarize_news_with_gemini(deduped, guardrails)
     if not digest_3lines:
@@ -465,11 +603,12 @@ def fetch_and_summarize_news(guardrails: List[Dict], limit: int = 18) -> Dict:
             f"{g['title']} {g['badge']} ({g['metric']})" for g in guardrails[:3]
         ]
 
-    # Remove internal sort key before serializing
+    # Remove internal sort keys before serializing
     clean_articles = [
         {
             "category": a["category"],
             "title": a["title"],
+            "title_en": a.get("title_en") if a.get("title_en") != a["title"] else "",
             "summary": a.get("summary") or "",
             "source": a["source"],
             "published": a["published"],

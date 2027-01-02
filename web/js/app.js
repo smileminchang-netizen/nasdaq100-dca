@@ -34,7 +34,7 @@ import {
 
 import { renderInsights } from "./insights.js?v=42";
 import { renderGoals, ensureGoalsInitialized, computeAutoScheduleStatus } from "./goals.js?v=42";
-import { renderBriefing, markBriefingRead } from "./briefing.js?v=34";
+import { renderBriefing, markBriefingRead } from "./briefing.js?v=43";
 
 import {
   getEvaluatedStocks,

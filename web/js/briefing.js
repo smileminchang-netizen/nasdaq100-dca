@@ -203,11 +203,28 @@ export function renderBriefing(ctx = null) {
   }
 
   // ------------------------------------------------------------------
-  // Card 2: News Briefing (3-Line Digest + 15-20 Articles + Category Filter)
+  // Card 2: News Briefing (Reputable US Outlets + Safari Direct Open)
   // ------------------------------------------------------------------
   const news = briefing?.news || [];
   const digest = briefing?.digest_3lines || [];
   const filteredNews = activeNewsCat === "all" ? news : news.filter((a) => a.category === activeNewsCat);
+
+  const toSafariLinkAttrs = (rawUrl) => {
+    const url = String(rawUrl || "").trim();
+    if (!/^https?:\/\//i.test(url)) return { href: url, extra: 'target="_blank" rel="noopener noreferrer"' };
+    const ua = navigator.userAgent || "";
+    const isIos =
+      /iPad|iPhone|iPod/i.test(ua) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isStandalone =
+      window.navigator.standalone === true ||
+      (typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches);
+    const isInApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line|WebView|wv/i.test(ua) || (isIos && !/Safari/i.test(ua));
+    if (isIos && (isStandalone || isInApp)) {
+      return { href: `x-safari-${url}`, extra: 'rel="external"' };
+    }
+    return { href: url, extra: 'target="_blank" rel="noopener noreferrer"' };
+  };
 
   const catChips = Object.entries(CAT_LABEL)
     .map(([k, lbl]) => {
@@ -230,24 +247,29 @@ export function renderBriefing(ctx = null) {
 
   const newsRowsHtml = filteredNews.length
     ? filteredNews
-        .map(
-          (a) => `
-          <a class="news-row" href="${esc(a.link)}" target="_blank" rel="noopener noreferrer">
+        .map((a) => {
+          const { href, extra } = toSafariLinkAttrs(a.link);
+          return `
+          <a class="news-row" href="${esc(href)}" ${extra} data-raw-link="${esc(a.link)}">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:3px;">
-              <span class="etf-cat-pill" style="margin-left:0;">${CAT_LABEL[a.category] || "뉴스"}</span>
-              <span class="muted" style="font-size:10.5px;">${esc(a.source)}${a.published ? ` · ${esc(a.published)}` : ""}</span>
+              <div style="display:flex; align-items:center; gap:5px; min-width:0;">
+                <span class="etf-cat-pill" style="margin-left:0;">${CAT_LABEL[a.category] || "뉴스"}</span>
+                <strong style="font-size:11px; color:var(--text-strong);">${esc(a.source)}</strong>
+              </div>
+              <span class="muted" style="font-size:10.5px; white-space:nowrap;">${a.published ? `${esc(a.published)} · ` : ""}Safari ↗</span>
             </div>
             <div class="news-title">${esc(a.title)}</div>
+            ${a.title_en ? `<div class="muted" style="font-size:10.5px; margin-top:2px; line-height:1.35;">${esc(a.title_en)}</div>` : ""}
             ${a.summary ? `<div class="news-summary">${esc(a.summary)}</div>` : ""}
-          </a>`
-        )
+          </a>`;
+        })
         .join("")
     : `<div class="muted" style="font-size:12px; text-align:center; padding:14px;">해당 분류의 뉴스가 없습니다.</div>`;
 
   newsEl.innerHTML = `
     <div class="card-title">
-      <strong>뉴스 브리핑</strong>
-      <span class="muted" style="font-size:11.5px;">${news.length}건</span>
+      <strong>미국 주요 언론 브리핑</strong>
+      <span class="muted" style="font-size:11px;">공신력 매체 선별 · ${news.length}건</span>
     </div>
     ${digestHtml}
     <div class="chip-row" style="margin-bottom:10px;">${catChips}</div>
