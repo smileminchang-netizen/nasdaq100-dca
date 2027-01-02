@@ -1,6 +1,6 @@
 {
   "schema_version": "2.1",
-  "generated_at": "2027-01-02T17:10:31Z",
+  "generated_at": "2027-01-02T17:14:40Z",
   "default_weights": {
     "quality": 35.0,
     "fear": 20.0,
@@ -11,7 +11,7 @@
     "vxn": 23.6,
     "cnn_fear_greed": 54.4,
     "qqq_ma200_gap": -0.0372,
-    "as_of": "2027-01-02T17:10:31Z"
+    "as_of": "2027-01-02T17:14:40Z"
   },
   "fx_band_5y": {
     "current": 1326.8,
@@ -142,7 +142,7 @@
     "valuation_zone": "역사적 고평가 (저배당 구간)",
     "div_cagr_5y_pct": 7.1,
     "next_ex_div_est": "2027-03-10",
-    "as_of": "2027-01-02T17:10:57Z"
+    "as_of": "2027-01-02T17:15:06Z"
   },
   "etfs": [
     {
@@ -2503,8 +2503,8 @@
         819807.0,
         914928.0,
         868838.0,
-        1143414.0,
-        1569989.0,
+        1143415.0,
+        1569988.0,
         1711199.0,
         2030244.0,
         2710914.0,
@@ -2856,7 +2856,7 @@
         164.53,
         195.75,
         212.34,
-        219.93,
+        219.92,
         211.78,
         199.88,
         195.21,
@@ -2912,7 +2912,7 @@
         "alpha_pct": 0.2,
         "avg_cost_diff_pct": -0.26
       },
-      "score_delta": 2.2,
+      "score_delta": 0.0,
       "prev_signal": "강력 매수 추천",
       "signal_changed": false
     },
@@ -4267,6 +4267,126 @@
       "signal_changed": false
     },
     {
+      "ticker": "ADSK",
+      "name": "Autodesk, Inc.",
+      "sector": "Technology",
+      "price": 218.45,
+      "quality_100": 78.4,
+      "fear_100": 57.9,
+      "price_100": 77.9,
+      "popularity_100": 56.8,
+      "quality_pts": 27.44,
+      "fear_pts": 11.58,
+      "price_pts": 19.48,
+      "popularity_pts": 11.36,
+      "total_score": 69.9,
+      "red_flags": [],
+      "cap_reason": null,
+      "multiplier": 1.5,
+      "signal": "매수 추천",
+      "signal_emoji": "🟢",
+      "summary_reasons": [
+        "탄탄한 매출·이익 체력과 우수한 재투자 효율(ROIC)",
+        "고점 대비 유의미한 눌림목 및 밸류 매력 확보"
+      ],
+      "breakdown": {
+        "rev_growth_pts": 3.4,
+        "oi_growth_pts": 4.76,
+        "opm_pts": 3.14,
+        "fcf_margin_pts": 6.0,
+        "reinvestment_pts": 3.45,
+        "roic_pts": 6.67,
+        "vxn_pts": 4.64,
+        "fear_greed_pts": 3.19,
+        "qqq_ma200_pts": 3.74,
+        "drawdown_pts": 8.79,
+        "pe_band_pts": 10.0,
+        "peg_pts": 0.69,
+        "base_popularity_pts": 3.0,
+        "rsi_pts": 4.42,
+        "trends_pts": 3.46,
+        "sentiment_pts": 0.49
+      },
+      "day_change_pct": 1.05,
+      "high_52w": 296.01,
+      "low_52w": 187.72,
+      "market_cap_b": 45.4,
+      "target_upside_pct": 40.5,
+      "dividend_yield_pct": 0.0,
+      "annual_dividend_per_share": 0.0,
+      "dividend_pay_months": [],
+      "ex_dividend_date": "2005-03-22",
+      "earnings_date": "2027-02-25",
+      "sparkline_1y": [
+        262.26,
+        252.87,
+        231.22,
+        246.94,
+        249.78,
+        235.68,
+        228.59,
+        234.85,
+        234.87,
+        237.0,
+        221.28,
+        189.73,
+        208.45,
+        209.75,
+        249.08,
+        253.83,
+        217.9,
+        218.85,
+        221.56,
+        240.7,
+        257.91,
+        265.53,
+        247.66,
+        216.88,
+        216.19,
+        218.45
+      ],
+      "raw_metrics": {
+        "rev_growth_pct": 16.6,
+        "oi_growth_pct": 31.0,
+        "opm_pct": 28.0,
+        "fcf_margin_pct": 44.1,
+        "reinvestment_pct": 23.9,
+        "roic_pct": 23.5,
+        "drawdown_52w_pct": -26.2,
+        "forward_pe": 24.8,
+        "pe_3y_median": 59.1,
+        "peg_ratio": 3.04,
+        "rsi_14": 40.5,
+        "analyst_buy_pct": 86.0
+      },
+      "short_pct_float": 4.85,
+      "insider_buys_6m": 0,
+      "insider_sells_6m": 0,
+      "insider_signal": "중립",
+      "bull_points": [
+        "강한 외형 성장세 (매출 YoY +16.6%)",
+        "높은 자본 효율·재투자 성과 (ROIC 23.5%)",
+        "우수한 현금창출력 (FCF 마진 44.1%)"
+      ],
+      "bear_points": [
+        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
+      ],
+      "persona_verdicts": {
+        "buffett": "매수 찬성",
+        "growth": "매수 찬성",
+        "contrarian": "기회 포착"
+      },
+      "backtest_1y": {
+        "fixed_dca_return_pct": -9.5,
+        "smart_dca_return_pct": -9.5,
+        "alpha_pct": 0.0,
+        "avg_cost_diff_pct": 0.0
+      },
+      "score_delta": 0.0,
+      "prev_signal": "매수 추천",
+      "signal_changed": false
+    },
+    {
       "ticker": "ADI",
       "name": "Analog Devices, Inc.",
       "sector": "Semiconductors",
@@ -4386,126 +4506,6 @@
         "smart_dca_return_pct": -0.7,
         "alpha_pct": 0.2,
         "avg_cost_diff_pct": -0.21
-      },
-      "score_delta": 0.0,
-      "prev_signal": "매수 추천",
-      "signal_changed": false
-    },
-    {
-      "ticker": "ADSK",
-      "name": "Autodesk, Inc.",
-      "sector": "Technology",
-      "price": 218.45,
-      "quality_100": 78.4,
-      "fear_100": 57.9,
-      "price_100": 77.9,
-      "popularity_100": 56.8,
-      "quality_pts": 27.44,
-      "fear_pts": 11.58,
-      "price_pts": 19.48,
-      "popularity_pts": 11.36,
-      "total_score": 69.9,
-      "red_flags": [],
-      "cap_reason": null,
-      "multiplier": 1.5,
-      "signal": "매수 추천",
-      "signal_emoji": "🟢",
-      "summary_reasons": [
-        "탄탄한 매출·이익 체력과 우수한 재투자 효율(ROIC)",
-        "고점 대비 유의미한 눌림목 및 밸류 매력 확보"
-      ],
-      "breakdown": {
-        "rev_growth_pts": 3.4,
-        "oi_growth_pts": 4.76,
-        "opm_pts": 3.14,
-        "fcf_margin_pts": 6.0,
-        "reinvestment_pts": 3.45,
-        "roic_pts": 6.67,
-        "vxn_pts": 4.64,
-        "fear_greed_pts": 3.19,
-        "qqq_ma200_pts": 3.74,
-        "drawdown_pts": 8.79,
-        "pe_band_pts": 10.0,
-        "peg_pts": 0.69,
-        "base_popularity_pts": 3.0,
-        "rsi_pts": 4.42,
-        "trends_pts": 3.46,
-        "sentiment_pts": 0.49
-      },
-      "day_change_pct": 1.05,
-      "high_52w": 296.01,
-      "low_52w": 187.72,
-      "market_cap_b": 45.4,
-      "target_upside_pct": 40.5,
-      "dividend_yield_pct": 0.0,
-      "annual_dividend_per_share": 0.0,
-      "dividend_pay_months": [],
-      "ex_dividend_date": "2005-03-22",
-      "earnings_date": "2027-02-25",
-      "sparkline_1y": [
-        262.26,
-        252.87,
-        231.22,
-        246.94,
-        249.78,
-        235.68,
-        228.59,
-        234.85,
-        234.87,
-        237.0,
-        221.28,
-        189.73,
-        208.45,
-        209.75,
-        249.08,
-        253.83,
-        217.9,
-        218.85,
-        221.56,
-        240.7,
-        257.91,
-        265.53,
-        247.66,
-        216.88,
-        216.19,
-        218.45
-      ],
-      "raw_metrics": {
-        "rev_growth_pct": 16.6,
-        "oi_growth_pct": 31.0,
-        "opm_pct": 28.0,
-        "fcf_margin_pct": 44.1,
-        "reinvestment_pct": 23.9,
-        "roic_pct": 23.5,
-        "drawdown_52w_pct": -26.2,
-        "forward_pe": 24.8,
-        "pe_3y_median": 59.1,
-        "peg_ratio": 3.04,
-        "rsi_14": 40.5,
-        "analyst_buy_pct": 86.0
-      },
-      "short_pct_float": 4.85,
-      "insider_buys_6m": 0,
-      "insider_sells_6m": 0,
-      "insider_signal": "중립",
-      "bull_points": [
-        "강한 외형 성장세 (매출 YoY +16.6%)",
-        "높은 자본 효율·재투자 성과 (ROIC 23.5%)",
-        "우수한 현금창출력 (FCF 마진 44.1%)"
-      ],
-      "bear_points": [
-        "뚜렷한 단기 재무 결함 없음 (거시 변동성만 유의)"
-      ],
-      "persona_verdicts": {
-        "buffett": "매수 찬성",
-        "growth": "매수 찬성",
-        "contrarian": "기회 포착"
-      },
-      "backtest_1y": {
-        "fixed_dca_return_pct": -9.5,
-        "smart_dca_return_pct": -9.5,
-        "alpha_pct": 0.0,
-        "avg_cost_diff_pct": 0.0
       },
       "score_delta": 0.0,
       "prev_signal": "매수 추천",
@@ -14603,7 +14603,7 @@
     }
   ],
   "briefing": {
-    "updated_at": "2027-01-02T17:11:06Z",
+    "updated_at": "2027-01-02T17:16:12Z",
     "guardrails": [
       {
         "id": "qld",
@@ -14755,15 +14755,6 @@
         "link": "https://www.cnbc.com/2027/01/01/new-york-raise-act-ai-safety-incident-reporting.html"
       },
       {
-        "category": "market",
-        "title": "S&P 500 advances for 2026 despite losses in final four months",
-        "title_en": "",
-        "summary": "",
-        "source": "Reuters",
-        "published": "01/01 08:47",
-        "link": "https://news.google.com/rss/articles/CBMinwFBVV95cUxNU3ZyTDhjSXQ3UmVoR01JcjA0SXBLdVNrd0FrSWtTQUpCUU1qWHpBV05vT1ZpZlpjQUM3aDNkYUdfVUl2Q0lOcldSVU5PLXdHeVpWVFA5NWh6bWUtQl9mUUxwUGJKN1R5eE5DbUQ3M1A1NE4wa0ctQTNDcjRWUUxYX1dOTEV6Ml92TUUxaWdXb2lGN2ZXSHpiYS1rUDVudzQ?oc=5"
-      },
-      {
         "category": "tech",
         "title": "Meta, Google, TikTok Lose Bid to Block California’s Child Social-Media Law",
         "title_en": "",
@@ -14791,85 +14782,94 @@
         "link": "https://www.wsj.com/finance/commodities-futures/markets-cap-a-tumultuous-year-with-a-new-bout-of-uncertainty-c137be26?mod=rss_markets_main"
       },
       {
-        "category": "market",
-        "title": "Spread-Your-Bets Investing Again Trails Stocks in Volatile Year",
+        "category": "tech",
+        "title": "FAA Inks Deal for Stake in AI Technology Contractor",
         "title_en": "",
-        "summary": "",
-        "source": "Bloomberg",
-        "published": "01/01 06:44",
-        "link": "https://news.google.com/rss/articles/CBMitAFBVV95cUxOdDk4bGR1X01QaXVfc2NSbS1JVHB1TGFwSzAyZGN3c0ZjUzlwZGVZSC1ZYlJqbmd4dkVXSzctNGFXeU1ndzY0VFZ6UWFybEVSLTkwYWVxdVJmM2p5a2g1emFPdFJsLUZHcXFZcmd6ZmhraEM1Zko2ODVvd3daM08zQ3k0bGVTMEUxUXl6ckpIdk1sMjJnb0Vua2RidnBtMVZsaVZLYld3RmJSMHJCYWptZGRDOHg?oc=5"
-      },
-      {
-        "category": "fx",
-        "title": "U.S. 10-Year Treasury Yield Ends Year Above 5%",
-        "title_en": "",
-        "summary": "",
+        "summary": "The agreement allows the U.S. government to own up to 10% of startup Air Space Intelligence, the provider of…",
         "source": "WSJ",
-        "published": "01/01 05:19",
-        "link": "https://news.google.com/rss/articles/CBMiggFBVV95cUxNcG5OdUM2SDdjVGp1M3lCMzVLN014TmFYQ3U1TmJaeTZlVjVTQmFwbXV6bzlrZlZWSURSbEIyTjBnVERfSURjRzZhR0NuX3I4ak5FaHNHQnVTbkpfSGkyd3l0cDRNNVNUNU02YzhFTktfNnFGUm1mQmhVVjdlVTlNS013?oc=5"
+        "published": "01/01 04:00",
+        "link": "https://www.wsj.com/business/airlines/faa-inks-deal-for-stake-in-ai-technology-contractor-cae73411?mod=rss_Technology"
       },
       {
-        "category": "macro",
-        "title": "Fed injects $20.5 billion in repo facility ahead of year-end",
+        "category": "tech",
+        "title": "What to know before giving personal AI agents access to your data or money",
         "title_en": "",
-        "summary": "",
-        "source": "Reuters",
-        "published": "01/01 05:06",
-        "link": "https://news.google.com/rss/articles/CBMiowFBVV95cUxPVjBjLVhrX25acHhxdU0wRlNNNzIzNXh0elhtemFzZjVLQUIwaUw2NDVBZGo2YmVpQ1NINW13OWE0SnVfc1BKNzJWUWJkSmlSc1o2cnc2UVp5bk82Yk1nOTlMRlNIY3R3Y1NMNG1MQ0QyT01lN2RVTnNCZEFMYlVFdGpzVXAya1BFbWdtTTI4dTY5REVRRExJcnRQTWR2WnpZYTRN?oc=5"
-      },
-      {
-        "category": "fx",
-        "title": "The US Benchmark Yield Is Set to End the Year at 25-Year Peak",
-        "title_en": "",
-        "summary": "",
-        "source": "Bloomberg",
-        "published": "01/01 04:43",
-        "link": "https://news.google.com/rss/articles/CBMisgFBVV95cUxNMll0QzRTRlA5VWt6ZWJ4VDBxNU55d2YyTVZhYlg0dmpsYVg0MWI1Ti1fX1J6ZXNFZ3VEWXRqMFVWcHBwZUp4dTdGMU1ESDYySk85bVRXckZsczE2VHJOTFVDZ2JpVWtxWGtland3TC14ME94Yi1jV0NqSjlXOHI5N0RtT2RNRlprSFlncHJJWkZyMElyOUFIOXVfbGNPUEVUaVR1RTFrODhzRE5lc2JnaWxR?oc=5"
-      },
-      {
-        "category": "macro",
-        "title": "Traders expect three Fed rate hikes by June as inflation risks rise",
-        "title_en": "",
-        "summary": "",
-        "source": "Reuters",
-        "published": "01/01 04:20",
-        "link": "https://news.google.com/rss/articles/CBMirgFBVV95cUxPTFRvOTJDZmJIemJfN0M3OHNkaWNsZmExUklvWUxuRGN2RmNnNmpTVzVjQUVORE54UnNkN0tsZHRoejhkYjdGWnJjT2ZvRFlJZDJ3Z1Y1S1lNS3F1OElTX3Qzc0pmcmttMmF5NHhkand4MHFlR1UxOWwwcXdtbzRqV0ljMVctYlRES2Q2ZEttMnVpdmVWTXBqd2JwalFtN2RuY1JnbXd4cUhZWGpYVFE?oc=5"
-      },
-      {
-        "category": "fx",
-        "title": "The bond market is flashing a 5% warning for stocks and the economy ahead of 2027",
-        "title_en": "",
-        "summary": "",
-        "source": "MarketWatch",
-        "published": "01/01 03:43",
-        "link": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxOX1VibmJxLXhCQ1pSdXh0TFFCVDRSUXpoc0tnaThGREFQRDdKVmdmRXNfd1hoZ1pOeWt1N2pLNlVqWHliVkF5QkhWQW1YbVVNT0hRRlAwVEVyLTFUMUZsNUJPejBSZVpzRHBhLWxJRHBMVTNBeVdtbnRHOHdCMWgwaGQ3RXROLUZoUm03eXpuVUJQcmp3WExsSDVlU1hkbjh4ZU5DWUtibGtlTUZrYmhLeldUd0NEaW00MnFQU1NkaEc?oc=5"
-      },
-      {
-        "category": "market",
-        "title": "How the stock market has been transformed heading into 2027",
-        "title_en": "",
-        "summary": "",
-        "source": "MarketWatch",
-        "published": "01/01 03:16",
-        "link": "https://news.google.com/rss/articles/CBMipAFBVV95cUxQakUxaXpCVWZiU29QUjNoZjBlWHZZMFYyanMyLVlJd0c1NXpCQkxkWU5nVGVRZndkX1FJTGUzY3VkUnRDTXk0c3lLRklkUUg5Zkl1a3RmNngzOGxrMkpVT3hrSk5vN1R6UHFxNHZfNG9YOWxlWjJYdFdnS0M4MzhmMjFSc09lM3lDNm1oOUVFeDBoUFFWVTZ5czVMOGdBdFY3SHRSMg?oc=5"
-      },
-      {
-        "category": "market",
-        "title": "Stock Market Oil Prices Treasury Yields | December 31 Barron’s Daily",
-        "title_en": "",
-        "summary": "",
-        "source": "Barron's",
-        "published": "01/01 00:34",
-        "link": "https://news.google.com/rss/articles/CBMigAFBVV95cUxPWHpSOGpVeThqSVRMTWpCd29VNHo4Y2pyYkw4MFR6djFCbElaUDdhaFpTclYzLVprX2hYX2RkNmsxWFZKbE9GaUl4SVZlSHlsa2F5NFRIdmxxLTBsQjVzWW1DZVg1M0ZUMS1TMGJNQ1RXd3Z6cWdldkJRQWdNM2ZFTw?oc=5"
-      },
-      {
-        "category": "fx",
-        "title": "10-year Treasury yield jumps to 5.2% to end 2026 as oil rallies on Iran report",
-        "title_en": "",
-        "summary": "",
+        "summary": "Personal AI agents are making consumers' and workers' lives easier — even as AI experts raise red flags over…",
         "source": "CNBC",
-        "published": "12/31 17:51",
-        "link": "https://news.google.com/rss/articles/CBMibkFVX3lxTE13S21aQjdUSnRfQm9pVlBicER6QVBJX0N0TEJhZll5aERlMS04ZkdVUmJ2NzlBM0w2eHZhaVp1YVo3cVdCc3ZRSThTLUU0MVdXNkVxRVVfbWxmT2hUbzJqc2tHWWZjMnNFYVZDbW530gFzQVVfeXFMT3Jhd0Z0UElWM2pPTFo0OUwzQlZBaVpCZzBfOHA4bDZrQnlOQ3lSaWhsazZCT1dBMGNvOWtHczdKRENKUDM3eWw3dzZPV2lBenllcnY5ekRiTjF2UFNuVzVDSzlGbFZRekhheUdMSjFoZ1FKTQ?oc=5"
+        "published": "01/01 02:00",
+        "link": "https://www.cnbc.com/2026/12/31/personal-ai-agents-privacy-financial-risks.html"
+      },
+      {
+        "category": "macro",
+        "title": "U.S. Airlines Ask Trump Not to Impose Tariffs on Brazilian Jets",
+        "title_en": "",
+        "summary": "Several airlines and industry groups said the proposed 10 percent tariff on aircraft from Brazil could…",
+        "source": "NYT",
+        "published": "12/31 21:00",
+        "link": "https://www.nytimes.com/2026/12/31/us/tariffs-airplanes-brazil-trump.html"
+      },
+      {
+        "category": "macro",
+        "title": "Fed Officials Said Progress on Taming Inflation Had ‘Stalled’",
+        "title_en": "",
+        "summary": "Minutes from the Federal Reserve’s December meeting showed that some policymakers supported a half-point rate…",
+        "source": "NYT",
+        "published": "12/31 12:30",
+        "link": "https://www.nytimes.com/2026/12/30/business/economy/inflation-fed-rates.html"
+      },
+      {
+        "category": "macro",
+        "title": "Turbulence in the AI Trade Has Barely Dented Wall Street’s Optimistic Outlook",
+        "title_en": "",
+        "summary": "Investors and analysts are banking on double-digit stock gains in 2027, even after a bruising quarter for the…",
+        "source": "WSJ",
+        "published": "12/31 11:00",
+        "link": "https://www.wsj.com/finance/stocks/turbulence-in-the-ai-trade-has-barely-dented-wall-streets-optimistic-outlook-f6f4d108?mod=rss_markets_main"
+      },
+      {
+        "category": "tech",
+        "title": "What Happens When Executives Say What They Really Think About Their Customers",
+        "title_en": "",
+        "summary": "Gaffes at Gucci and Meta highlight the perils of speaking unfiltered about consumers—and humankind in general.",
+        "source": "WSJ",
+        "published": "12/31 10:42",
+        "link": "https://www.wsj.com/business/what-happens-when-executives-say-what-they-really-think-about-their-customers-0e48e664?mod=rss_Technology"
+      },
+      {
+        "category": "market",
+        "title": "Prediction market traders are split on rate outlook for 2027",
+        "title_en": "",
+        "summary": "Traders see similar odds that the bank raises rates by exactly 25, 50 or 75 basis points next year.",
+        "source": "CNBC",
+        "published": "12/31 04:47",
+        "link": "https://www.cnbc.com/2026/12/30/prediction-market-traders-are-split-on-rate-outlook-for-2027.html"
+      },
+      {
+        "category": "market",
+        "title": "Fed officials see more rate hikes ahead, with some open to bigger moves, minutes show",
+        "title_en": "",
+        "summary": "The Federal Reserve on Wednesday released minutes from its Dec. 8-9 meeting.",
+        "source": "CNBC",
+        "published": "12/31 04:43",
+        "link": "https://www.cnbc.com/2026/12/30/fed-officials-see-more-rate-hikes-ahead-with-some-open-to-bigger-moves-minutes-show.html"
+      },
+      {
+        "category": "market",
+        "title": "2026 was a pivotal year for prediction markets. What awaits them in 2027",
+        "title_en": "",
+        "summary": "Sports helped drive prediction market growth in 2026. Here’s what courts and Congress may do next.",
+        "source": "CNBC",
+        "published": "12/29 23:51",
+        "link": "https://www.cnbc.com/2026/12/29/what-2027-has-in-store-for-prediction-markets.html"
+      },
+      {
+        "category": "market",
+        "title": "From AI bets to oil shocks: Turbulent 2026 in six charts",
+        "title_en": "",
+        "summary": "A record-breaking stock rally, tumultuous AI trade, oil disruptions and a reversal in monetary policy shaped…",
+        "source": "CNBC",
+        "published": "12/29 02:31",
+        "link": "https://www.cnbc.com/2026/12/28/2026-markets-in-six-charts-sp-500-nvidia-oil-and-the-fed.html"
       }
     ],
     "calendar_ics_url": "https://smileminchang-netizen.github.io/nasdaq100-dca/data/calendar.ics"
