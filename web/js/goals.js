@@ -162,7 +162,7 @@ export function createDefaultGoals() {
         currentManwon: 0,
         targetManwon: 250,
       },
-      nvdaCapPct: 15,
+      nvdaCapPct: null,
       allocations: [
         { name: "QQQM", pct: 70, color: "#2563eb" },
         { name: "QLD", pct: 30, color: "#7c3aed" },
@@ -317,14 +317,14 @@ let lastAllItems = [];
 let onJumpToAddAssetCb = null;
 
 /**
- * Group `내 자산` items by goal account ID for live balance, principal, gain & NVDA cap checks.
+ * Group `내 자산` items by goal account ID for live balance, principal & gain display.
  */
 function buildLinkedAccountStats(allItems) {
   const byGoal = {};
   (allItems || []).forEach((it) => {
     const gid = mapLegacyAccountToGoalId(it.accountId || it.account);
     if (!byGoal[gid]) {
-      byGoal[gid] = { valKrw: 0, costKrw: 0, gainKrw: 0, count: 0, items: [], nvdaValKrw: 0 };
+      byGoal[gid] = { valKrw: 0, costKrw: 0, gainKrw: 0, count: 0, items: [] };
     }
     const b = byGoal[gid];
     b.valKrw += it.valKrw || 0;
@@ -332,7 +332,6 @@ function buildLinkedAccountStats(allItems) {
     b.gainKrw += (it.valKrw || 0) - (it.costKrw || 0);
     b.count++;
     b.items.push(it);
-    if (it.ticker === "NVDA") b.nvdaValKrw += it.valKrw || 0;
   });
   return byGoal;
 }
@@ -672,26 +671,30 @@ export function renderGoals(allItems = null, opts = {}) {
         `;
       }
 
-      // Namu ISA Monthly Dividend Estimate (replaces old separate SCHD tab cleanly!)
+      // Namu ISA Monthly & Annual Dividend Estimate
       let isaDivHtml = "";
       if (g.taxCategory === "isa") {
-        const curMonthlyDivKrw =
+        const curAnnualDivKrw =
           linked && linked.items.length
-            ? linked.items.reduce((a, it) => a + ((it.annualDivUsdNet || 0) * (Number(state.fxRate) || 1350)) / 12, 0)
-            : Math.round((effectiveCurManwon * 10000 * 0.035) / 12);
+            ? linked.items.reduce((a, it) => a + (it.annualDivUsdNet || 0) * (Number(state.fxRate) || 1350), 0)
+            : Math.round(effectiveCurManwon * 10000 * 0.035);
+        const curMonthlyDivKrw = curAnnualDivKrw / 12;
         const tgtMonthlyDivKrw = Math.round((tgt * 10000 * 0.035) / 12);
         isaDivHtml = `
           <div class="goal-subbox" style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div>
-              <div style="font-size:11.5px; font-weight:700; color:var(--text-strong);">타미당 예상 월배당</div>
+              <div style="font-size:11.5px; font-weight:700; color:var(--text-strong);">타미당 예상 배당</div>
               <div class="muted" style="font-size:10.5px;">목표 ${fmtManwon(tgt)} 달성 시 약 ${fmtKrwCompact(tgtMonthlyDivKrw)}/월</div>
             </div>
-            <div class="text-green sensitive-num" style="font-size:15px; font-weight:800;">${fmtKrw(curMonthlyDivKrw)}/월</div>
+            <div style="text-align:right;">
+              <div class="text-green sensitive-num" style="font-size:15px; font-weight:800;">${fmtKrw(curMonthlyDivKrw)}/월</div>
+              <div class="muted sensitive-num" style="font-size:10.5px;">연 약 ${fmtKrw(curAnnualDivKrw)}</div>
+            </div>
           </div>
         `;
       }
 
-      // Milestone Tracker (ISA 200만 비과세 auto-linked to ISA unrealized gain if > 0; Direct 250만 CGT)
+      // Tax-Free / Deduction Limit Goal Tracker (ISA 200만 비과세 / Direct 250만 CGT)
       let milestoneHtml = "";
       if (g.milestone && g.milestone.targetManwon > 0) {
         let mCur = Math.max(0, Number(g.milestone.currentManwon) || 0);
@@ -716,22 +719,6 @@ export function renderGoals(allItems = null, opts = {}) {
             </div>
           </div>
         `;
-      }
-
-      // NVDA Cap Warning (Direct Overseas account)
-      let nvdaWarnHtml = "";
-      if (g.nvdaCapPct) {
-        const nvdaPct =
-          linked && linked.valKrw > 0 && linked.nvdaValKrw > 0
-            ? Number(((linked.nvdaValKrw / linked.valKrw) * 100).toFixed(1))
-            : null;
-        if (nvdaPct !== null && nvdaPct > g.nvdaCapPct) {
-          nvdaWarnHtml = `<div class="coach-item high" style="margin:8px 0 0; font-size:11.5px;">NVDA 비중이 <strong>${nvdaPct}%</strong>예요 (${g.nvdaCapPct}% 넘어서 조금 줄이는 게 좋아요)</div>`;
-        } else if (nvdaPct !== null && nvdaPct >= 10) {
-          nvdaWarnHtml = `<div class="coach-item medium" style="margin:8px 0 0; font-size:11.5px;">NVDA 비중 <strong>${nvdaPct}%</strong> (10~${g.nvdaCapPct}% 안쪽 유지)</div>`;
-        } else {
-          nvdaWarnHtml = `<div class="muted" style="font-size:11px; margin-top:6px;">NVDA ${g.nvdaCapPct}% 이하 유지${nvdaPct !== null ? ` (현재 ${nvdaPct}%)` : ""}</div>`;
-        }
       }
 
       // Checklist
@@ -784,7 +771,6 @@ export function renderGoals(allItems = null, opts = {}) {
             ${inlineAllocEditorHtml}
           </div>
 
-          ${nvdaWarnHtml}
           ${dcaHtml}
           ${isaDivHtml}
           ${milestoneHtml}
@@ -937,14 +923,14 @@ function openGoalEditorModal(goalId = null) {
       </div>
     </div>
 
-    <!-- Optional Milestone -->
+    <!-- Optional Tax-Free / Deduction Goal -->
     <div class="goal-subbox" style="margin-bottom:10px;">
       <label class="inline-check" style="margin-bottom:6px; font-weight:700; font-size:12px;">
-        <input id="gmUseMs" type="checkbox" ${hasMs ? "checked" : ""} /> 비과세 · 절세 수익 마일스톤 추적
+        <input id="gmUseMs" type="checkbox" ${hasMs ? "checked" : ""} /> 비과세 · 절세 한도 추적 (예: ISA 200만, 양도세 250만)
       </label>
       <div id="gmMsFields" style="display:${hasMs ? "block" : "none"};">
         <div class="field" style="margin-bottom:6px;">
-          <label for="gmMsLabel">마일스톤 이름</label>
+          <label for="gmMsLabel">추적할 한도 이름</label>
           <input id="gmMsLabel" type="text" value="${escHtml(g.milestone?.label || "비과세 수익 한도")}" />
         </div>
         <div class="input-grid" style="margin-bottom:0;">
@@ -1067,7 +1053,7 @@ function openGoalEditorModal(goalId = null) {
         : null,
       milestone: useMs
         ? {
-            label: document.getElementById("gmMsLabel").value.trim() || "목표 마일스톤",
+            label: document.getElementById("gmMsLabel").value.trim() || "절세 · 수익 한도",
             currentManwon: Math.max(0, Number(document.getElementById("gmMsCur").value) || 0),
             targetManwon: Math.max(1, Number(document.getElementById("gmMsTgt").value) || 200),
           }

@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="./styles.css?v=35" />
+  <link rel="stylesheet" href="./styles.css?v=36" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
@@ -88,6 +88,23 @@
             <div class="lbl">예상 월 배당 (세후)</div>
             <div class="val text-green sensitive-num" id="assetMonthlyDivKrw">₩0</div>
             <div class="price-sub sensitive-num" id="assetAnnualDivKrw">연 ₩0</div>
+          </div>
+        </div>
+
+        <div class="goal-subbox" style="margin-top:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="min-width:0;">
+            <div style="font-size:11.5px; font-weight:700; color:var(--text-strong); display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+              <span id="assetYtdDivTitle">올해 누적 배당금</span>
+              <span id="assetYtdDivTag" class="etf-cat-pill" style="margin-left:0; font-size:9.5px;">자동 추정</span>
+            </div>
+            <div class="muted sensitive-num" id="assetYtdDivMeta" style="font-size:10.5px; margin-top:2px;">연간 예상 ₩0 중 0%</div>
+          </div>
+          <div style="text-align:right; flex-shrink:0;">
+            <div class="text-green sensitive-num" id="assetYtdDivKrw" style="font-size:15.5px; font-weight:800;">₩0</div>
+            <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:2px;">
+              <button type="button" id="addYtdDivBtn" class="link-btn" style="font-size:11px; font-weight:700;">+ 배당 추가</button>
+              <button type="button" id="editYtdDivBtn" class="link-btn" style="font-size:11px; color:var(--muted);">수정</button>
+            </div>
           </div>
         </div>
 
@@ -1039,6 +1056,6 @@
   </div>
 
   <script src="./lib/lightweight-charts.min.js?v=__APP_VERSION__"></script>
-  <script type="module" src="./js/app.js?v=35"></script>
+  <script type="module" src="./js/app.js?v=36"></script>
 </body>
 </html>

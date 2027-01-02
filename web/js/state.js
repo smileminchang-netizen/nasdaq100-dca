@@ -141,6 +141,8 @@ export const state = {
   customAvgFx: 1330,
   manualRealizedManwon: 0,
   manualCumDivManwon: "",
+  divYtdYear: new Date().getFullYear(),
+  divYtdActualKrw: null,
   cgtRealizedYtdManwon: 0,
   pensionPaidManwon: 300,
   irpPaidManwon: 150,
@@ -206,6 +208,8 @@ const PERSIST_KEYS = [
   "customAvgFx",
   "manualRealizedManwon",
   "manualCumDivManwon",
+  "divYtdYear",
+  "divYtdActualKrw",
   "cgtRealizedYtdManwon",
   "pensionPaidManwon",
   "irpPaidManwon",
@@ -299,6 +303,16 @@ export function applySavedObject(saved) {
   if (typeof saved.customAvgFx === "number" && saved.customAvgFx >= 800) state.customAvgFx = saved.customAvgFx;
   if (typeof saved.manualRealizedManwon === "number") state.manualRealizedManwon = saved.manualRealizedManwon;
   if (saved.manualCumDivManwon !== undefined) state.manualCumDivManwon = saved.manualCumDivManwon;
+  const curYr = new Date().getFullYear();
+  if (typeof saved.divYtdYear === "number" && saved.divYtdYear === curYr) {
+    state.divYtdYear = saved.divYtdYear;
+    if (saved.divYtdActualKrw === null || typeof saved.divYtdActualKrw === "number") {
+      state.divYtdActualKrw = saved.divYtdActualKrw;
+    }
+  } else {
+    state.divYtdYear = curYr;
+    state.divYtdActualKrw = null;
+  }
   if (typeof saved.cgtRealizedYtdManwon === "number") state.cgtRealizedYtdManwon = saved.cgtRealizedYtdManwon;
   if (typeof saved.pensionPaidManwon === "number") state.pensionPaidManwon = saved.pensionPaidManwon;
   if (typeof saved.irpPaidManwon === "number") state.irpPaidManwon = saved.irpPaidManwon;

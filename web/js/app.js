@@ -33,7 +33,7 @@ import {
 } from "./state.js";
 
 import { renderInsights } from "./insights.js?v=35";
-import { renderGoals, ensureGoalsInitialized } from "./goals.js?v=35";
+import { renderGoals, ensureGoalsInitialized } from "./goals.js?v=36";
 import { renderBriefing, markBriefingRead } from "./briefing.js?v=34";
 
 import {
@@ -1460,8 +1460,40 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
   document.getElementById("assetTotalValueUsd").textContent = fmtUsd(totalValKrw / fx, 2);
   document.getElementById("assetTotalCostKrw").textContent = fmtKrw(totalCostKrw);
   document.getElementById("assetTotalCostUsd").textContent = fmtUsd(totalCostKrw / fx, 0);
-  document.getElementById("assetMonthlyDivKrw").textContent = fmtKrw((totalAnnDivUsdNet * fx) / 12);
-  document.getElementById("assetAnnualDivKrw").textContent = `연 ${fmtKrw(totalAnnDivUsdNet * fx)}`;
+  const totalAnnDivNetKrw = totalAnnDivUsdNet * fx;
+  document.getElementById("assetMonthlyDivKrw").textContent = fmtKrw(totalAnnDivNetKrw / 12);
+  document.getElementById("assetAnnualDivKrw").textContent = `연 ${fmtKrw(totalAnnDivNetKrw)}`;
+
+  // Year-to-date accumulated dividend tracker (manual recorded actual or auto-estimated from payMonths)
+  const nowDt = new Date();
+  const curYear = nowDt.getFullYear();
+  const curMonthIdx = nowDt.getMonth(); // 0..11
+  if (state.divYtdYear !== curYear) {
+    state.divYtdYear = curYear;
+    state.divYtdActualKrw = null;
+  }
+  const autoYtdDivKrw = monthlyKrw.slice(0, curMonthIdx + 1).reduce((a, x) => a + x, 0);
+  const isManualYtdDiv = state.divYtdActualKrw !== null && state.divYtdActualKrw !== undefined;
+  const ytdDivKrw = isManualYtdDiv ? Math.max(0, Number(state.divYtdActualKrw) || 0) : autoYtdDivKrw;
+  const ytdDivPct = totalAnnDivNetKrw > 0 ? Math.min(100, (ytdDivKrw / totalAnnDivNetKrw) * 100) : 0;
+
+  const ytdTitleEl = document.getElementById("assetYtdDivTitle");
+  const ytdTagEl = document.getElementById("assetYtdDivTag");
+  const ytdKrwEl = document.getElementById("assetYtdDivKrw");
+  const ytdMetaEl = document.getElementById("assetYtdDivMeta");
+  if (ytdTitleEl) ytdTitleEl.textContent = `${curYear}년 누적 배당금`;
+  if (ytdTagEl) {
+    ytdTagEl.textContent = isManualYtdDiv ? "직접 기록" : `${curMonthIdx + 1}월까지 예상`;
+    ytdTagEl.style.background = isManualYtdDiv ? "var(--up-bg)" : "";
+    ytdTagEl.style.color = isManualYtdDiv ? "var(--up-strong)" : "";
+  }
+  if (ytdKrwEl) ytdKrwEl.textContent = fmtKrw(ytdDivKrw);
+  if (ytdMetaEl) {
+    ytdMetaEl.textContent =
+      totalAnnDivNetKrw > 0
+        ? `올해 예상 연 배당 ${fmtKrw(totalAnnDivNetKrw)} 중 ${ytdDivPct.toFixed(0)}%`
+        : "배당금 입금 시 '+ 배당 추가'로 올해 누적을 기록하세요";
+  }
 
   const pnlBanner = document.getElementById("assetPnlBanner");
   const pnlKrwEl = document.getElementById("assetTotalPnlKrw");
@@ -1852,10 +1884,13 @@ function renderAssetTrajectory(currentTotalValKrw) {
       if (lastHoldingsCagrInfo && lastHoldingsCagrInfo.details?.length) {
         const rate = lastHoldingsCagrInfo.portfolioCagrPct;
         const rCls = rate >= 0 ? "text-green" : "text-red";
-        const topLines = lastHoldingsCagrInfo.details
-          .slice(0, 4)
-          .map((d) => `${d.title} ${d.weightPct}% (<strong>${d.cagrPct >= 0 ? "+" : ""}${d.cagrPct}%</strong> · ${d.note})`)
-          .join(" · ");
+        const details = lastHoldingsCagrInfo.details;
+        const shown = details.slice(0, 8);
+        const extraCnt = Math.max(0, details.length - shown.length);
+        const topLines =
+          shown
+            .map((d) => `${d.title} ${d.weightPct}% (<strong>${d.cagrPct >= 0 ? "+" : ""}${d.cagrPct}%</strong> · ${d.note})`)
+            .join(" · ") + (extraCnt > 0 ? ` 외 ${extraCnt}종목 포함` : "");
         cagrBox.innerHTML = `
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
             <strong style="color:var(--text-strong);">내 종목 5년 평균 (배당 포함)</strong>
@@ -3089,6 +3124,57 @@ function bindEvents() {
   });
   document.getElementById("planCagrInput")?.addEventListener("input", (e) => {
     updatePlan({ expectedCagrPct: Math.max(-10, Math.min(30, Number(e.target.value) || 0)) });
+  });
+
+  // Year-to-date accumulated dividend quick add / edit controls
+  document.getElementById("addYtdDivBtn")?.addEventListener("click", () => {
+    const curYr = new Date().getFullYear();
+    const curVal =
+      state.divYtdYear === curYr && state.divYtdActualKrw !== null && state.divYtdActualKrw !== undefined
+        ? Math.max(0, Number(state.divYtdActualKrw) || 0)
+        : 0;
+    const ans = window.prompt(
+      `${curYr}년에 새로 입금된 배당금을 원(₩) 단위로 입력하세요.\n(현재 기록 ${fmtKrw(curVal)}에 합산됩니다 · 예: 35000):`,
+      ""
+    );
+    if (ans === null) return;
+    const delta = Math.round(Number(ans.replace(/,/g, "")));
+    if (!isNaN(delta) && delta !== 0) {
+      state.divYtdYear = curYr;
+      state.divYtdActualKrw = Math.max(0, curVal + delta);
+      saveLocalState();
+      renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
+      showToast(`${curYr}년 배당 +${fmtKrw(delta)} 추가 → 올해 누적 ${fmtKrw(state.divYtdActualKrw)}`);
+    }
+  });
+
+  document.getElementById("editYtdDivBtn")?.addEventListener("click", () => {
+    const curYr = new Date().getFullYear();
+    const curVal =
+      state.divYtdYear === curYr && state.divYtdActualKrw !== null && state.divYtdActualKrw !== undefined
+        ? Math.max(0, Number(state.divYtdActualKrw) || 0)
+        : "";
+    const ans = window.prompt(
+      `${curYr}년 누적 배당금 총액을 원(₩) 단위로 입력하세요.\n(비우고 확인하면 보유 종목 기준 자동 추정으로 돌아갑니다):`,
+      String(curVal)
+    );
+    if (ans === null) return;
+    const trimmed = ans.trim();
+    state.divYtdYear = curYr;
+    if (trimmed === "") {
+      state.divYtdActualKrw = null;
+      saveLocalState();
+      renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
+      showToast("올해 누적 배당금을 자동 추정 모드로 전환했습니다");
+      return;
+    }
+    const val = Math.max(0, Math.round(Number(trimmed.replace(/,/g, ""))));
+    if (!isNaN(val)) {
+      state.divYtdActualKrw = val;
+      saveLocalState();
+      renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
+      showToast(`${curYr}년 누적 배당금을 ${fmtKrw(val)}으로 반영했습니다`);
+    }
   });
 
   document.getElementById("snapshotNowBtn").addEventListener("click", () => {
