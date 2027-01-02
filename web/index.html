@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="./styles.css?v=37" />
+  <link rel="stylesheet" href="./styles.css?v=38" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
@@ -138,7 +138,7 @@
             </div>
 
             <div id="assetFormStock">
-              <div class="input-grid" style="grid-template-columns: 1.35fr 0.65fr; margin-bottom:8px;">
+              <div class="input-grid" style="grid-template-columns: minmax(0,1.35fr) minmax(0,0.65fr); margin-bottom:8px;">
                 <div class="field ticker-combo">
                   <label for="addHoldSearch">종목 · ETF 검색</label>
                   <input id="addHoldSearch" type="search" autocomplete="off" placeholder="티커·종목명 검색 (NVDA, QLD, 타미당)" />
@@ -148,14 +148,14 @@
                 </div>
                 <div class="field">
                   <label for="addHoldAccount">계좌 구분</label>
-                  <select id="addHoldAccount" class="select-input" style="padding:10px 8px; font-size:13px;">
+                  <select id="addHoldAccount" class="select-input" style="font-size:13px;">
                     <option value="general">일반계좌</option>
                     <option value="isa">ISA</option>
                     <option value="pension">연금·IRP</option>
                   </select>
                 </div>
               </div>
-              <div class="input-grid" style="grid-template-columns: 0.85fr 1fr 0.65fr; margin-bottom:8px;">
+              <div class="input-grid" style="grid-template-columns: minmax(0,0.9fr) minmax(0,1.1fr) minmax(0,0.72fr); margin-bottom:8px;">
                 <div class="field">
                   <label for="addHoldQty">보유 수량</label>
                   <input id="addHoldQty" type="number" min="0" step="any" placeholder="예: 100" />
@@ -166,7 +166,7 @@
                 </div>
                 <div class="field">
                   <label for="addHoldAvgUnit">단위</label>
-                  <select id="addHoldAvgUnit" class="select-input" style="padding:9px 6px; font-size:12px;">
+                  <select id="addHoldAvgUnit" class="select-input" style="font-size:12.5px;">
                     <option value="USD">USD</option>
                     <option value="KRW">KRW</option>
                   </select>
@@ -176,14 +176,14 @@
             </div>
 
             <div id="assetFormCustom" style="display:none;">
-              <div class="input-grid" style="grid-template-columns: 1.25fr 0.75fr; margin-bottom:8px;">
+              <div class="input-grid" style="grid-template-columns: minmax(0,1.25fr) minmax(0,0.75fr); margin-bottom:8px;">
                 <div class="field">
-                  <label for="customAssetName">자산명 (예: 나스닥 펀드, TDF 2050, 예수금)</label>
-                  <input id="customAssetName" type="text" placeholder="예: 미국나스닥 펀드" />
+                  <label for="customAssetName">자산명</label>
+                  <input id="customAssetName" type="text" placeholder="예: 미국나스닥 펀드, TDF, 예수금" />
                 </div>
                 <div class="field">
                   <label for="customAssetAccount">계좌 구분</label>
-                  <select id="customAssetAccount" class="select-input" style="padding:9px 6px; font-size:12px;">
+                  <select id="customAssetAccount" class="select-input" style="font-size:12.5px;">
                     <option value="goal_hanwha_irp">한화생명 IRP</option>
                     <option value="goal_pension_fund">증권사 연금저축</option>
                     <option value="goal_kis_dc">한국투자 퇴직연금 DC</option>
@@ -192,10 +192,10 @@
                   </select>
                 </div>
               </div>
-              <div class="input-grid" style="grid-template-columns: 0.75fr 1fr 1fr; margin-bottom:8px;">
+              <div class="input-grid" style="grid-template-columns: minmax(0,0.85fr) minmax(0,1fr) minmax(0,1fr); margin-bottom:8px;">
                 <div class="field">
                   <label for="customAssetRole">분류</label>
-                  <select id="customAssetRole" class="select-input" style="padding:9px 6px; font-size:12px;">
+                  <select id="customAssetRole" class="select-input" style="font-size:12.5px;">
                     <option value="growth">성장</option>
                     <option value="dividend">배당</option>
                     <option value="defensive">안전·현금</option>
@@ -300,7 +300,7 @@
 
           <div id="manualSnapDrawer" style="display:none; background:var(--surface-2); border:1px solid var(--border); border-radius:10px; padding:12px;">
             <div style="font-size:11.5px; color:var(--muted); margin-bottom:8px;">과거 날짜의 실제 총자산(만원)을 입력하면 일·주·월별 추이 차트에 바로 반영됩니다.</div>
-            <div class="input-grid" style="grid-template-columns: 1fr 1fr; margin-bottom:8px;">
+            <div class="input-grid" style="grid-template-columns: minmax(0,1.15fr) minmax(0,0.85fr); margin-bottom:8px;">
               <div class="field">
                 <label for="manualSnapDate">기록 날짜</label>
                 <input id="manualSnapDate" type="date" />
@@ -867,7 +867,7 @@
     <div class="modal-sheet">
       <div class="sheet-drag-zone"><div class="sheet-handle"></div></div>
       <div id="goalModalBody"></div>
-      <button id="closeGoalModalBtn" class="secondary-btn" style="width:100%; margin-top:10px;" type="button">닫기</button>
+      <button id="closeGoalModalBtn" class="secondary-btn" style="width:100%; height:42px; margin-top:10px;" type="button">닫기</button>
     </div>
   </div>
 
@@ -876,7 +876,7 @@
     <div class="modal-sheet">
       <div class="sheet-drag-zone"><div class="sheet-handle"></div></div>
       <div id="detailBody"></div>
-      <button id="closeModalBtn" class="secondary-btn" style="width:100%; margin-top:12px;" type="button">닫기</button>
+      <button id="closeModalBtn" class="secondary-btn" style="width:100%; height:42px; margin-top:12px;" type="button">닫기</button>
     </div>
   </div>
 
@@ -1033,6 +1033,6 @@
   </div>
 
   <script src="./lib/lightweight-charts.min.js?v=__APP_VERSION__"></script>
-  <script type="module" src="./js/app.js?v=37"></script>
+  <script type="module" src="./js/app.js?v=38"></script>
 </body>
 </html>

@@ -33,7 +33,7 @@ import {
 } from "./state.js";
 
 import { renderInsights } from "./insights.js?v=35";
-import { renderGoals, ensureGoalsInitialized } from "./goals.js?v=36";
+import { renderGoals, ensureGoalsInitialized } from "./goals.js?v=38";
 import { renderBriefing, markBriefingRead } from "./briefing.js?v=34";
 
 import {
@@ -2059,28 +2059,28 @@ function openKrDetail(code) {
       <div class="bd-item"><span class="muted">연 배당률</span><strong>${Number(k.dividend_yield_pct || 0).toFixed(2)}%</strong></div>
     </div>
 
-    <div style="background:var(--surface-2); border-radius:6px; padding:10px; border:1px solid var(--border);">
+    <div class="goal-subbox" style="margin-top:0;">
       <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--text-strong);">${k.name} 보유 수량 · 평단가(₩) · 계좌 기록</div>
-      <div class="input-grid" style="grid-template-columns: 1fr 1fr 1fr; margin-bottom:8px;">
+      <div class="input-grid" style="grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); margin-bottom:8px;">
         <div class="field">
           <label>보유 주수</label>
-          <input id="detailHoldQty" type="number" min="0" step="any" value="${held.qty || ""}" placeholder="0" style="padding:8px 8px; font-size:13px;" />
+          <input id="detailHoldQty" type="number" min="0" step="any" value="${held.qty || ""}" placeholder="0" style="font-size:13px;" />
         </div>
         <div class="field">
-          <label>평단가 (₩ 원)</label>
-          <input id="detailHoldAvgKrw" type="number" min="0" step="100" value="${held.avgKrw || ""}" placeholder="예: 150000" style="padding:8px 8px; font-size:13px;" />
+          <label>평단가 (₩)</label>
+          <input id="detailHoldAvgKrw" type="number" min="0" step="100" value="${held.avgKrw || ""}" placeholder="150000" style="font-size:13px;" />
         </div>
         <div class="field">
           <label>계좌</label>
-          <select id="detailHoldAcc" class="select-input" style="padding:8px 6px; font-size:12px;">
+          <select id="detailHoldAcc" class="select-input" style="font-size:12.5px;">
             <option value="general" ${held.account === "general" ? "selected" : ""}>일반</option>
             <option value="isa" ${held.account === "isa" ? "selected" : ""}>ISA</option>
             <option value="pension" ${held.account === "pension" ? "selected" : ""}>연금</option>
           </select>
         </div>
       </div>
-      <input id="detailMemoInput" class="memo-input" type="text" value="${memo.replace(/"/g, "&quot;")}" placeholder="예: ISA 계좌 적립 중, 분할매수 기준" />
-      <button id="saveDetailNoteBtn" class="primary-btn" type="button" style="padding:9px; font-size:13px;">국장 보유량 · 메모 저장</button>
+      <input id="detailMemoInput" class="memo-input" type="text" value="${memo.replace(/"/g, "&quot;")}" placeholder="예: ISA 계좌 적립 중, 분할매수 기준" style="background:var(--surface);" />
+      <button id="saveDetailNoteBtn" class="primary-btn" type="button" style="font-size:13px;">국장 보유량 · 메모 저장</button>
     </div>
   `;
 
@@ -2214,28 +2214,28 @@ function openEtfDetail(ticker, forceModal = true) {
       <div class="bd-item"><span class="muted">RSI (14일)</span><strong>${Number(e.rsi_14 || 50).toFixed(1)}</strong></div>
     </div>
 
-    <div style="background:var(--surface-2); border-radius:6px; padding:10px; border:1px solid var(--border);">
+    <div class="goal-subbox" style="margin-top:0;">
       <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--text-strong);">ETF 보유 수량 · 계좌 · 메모 기록</div>
-      <div class="input-grid" style="grid-template-columns: 1fr 1fr 1fr; margin-bottom:8px;">
+      <div class="input-grid" style="grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); margin-bottom:8px;">
         <div class="field">
           <label>보유 주수</label>
-          <input id="detailHoldQty" type="number" min="0" step="any" value="${held.qty || ""}" placeholder="0" style="padding:8px 8px; font-size:13px;" />
+          <input id="detailHoldQty" type="number" min="0" step="any" value="${held.qty || ""}" placeholder="0" style="font-size:13px;" />
         </div>
         <div class="field">
           <label>평단가 ($)</label>
-          <input id="detailHoldAvg" type="number" min="0" step="0.01" value="${held.avgUsd || ""}" placeholder="선택" style="padding:8px 8px; font-size:13px;" />
+          <input id="detailHoldAvg" type="number" min="0" step="0.01" value="${held.avgUsd || ""}" placeholder="선택" style="font-size:13px;" />
         </div>
         <div class="field">
           <label>계좌</label>
-          <select id="detailHoldAcc" class="select-input" style="padding:8px 6px; font-size:12px;">
+          <select id="detailHoldAcc" class="select-input" style="font-size:12.5px;">
             <option value="general" ${held.account === "general" ? "selected" : ""}>일반</option>
             <option value="isa" ${held.account === "isa" ? "selected" : ""}>ISA</option>
             <option value="pension" ${held.account === "pension" ? "selected" : ""}>연금</option>
           </select>
         </div>
       </div>
-      <input id="detailMemoInput" class="memo-input" type="text" value="${memo.replace(/"/g, "&quot;")}" placeholder="예: 매월 15일 정액 적립 + RSI 40 이하 2배 매수" />
-      <button id="saveDetailNoteBtn" class="primary-btn" type="button" style="padding:9px; font-size:13px;">보유량 · 메모 저장</button>
+      <input id="detailMemoInput" class="memo-input" type="text" value="${memo.replace(/"/g, "&quot;")}" placeholder="예: 매월 15일 정액 적립 + RSI 40 이하 2배 매수" style="background:var(--surface);" />
+      <button id="saveDetailNoteBtn" class="primary-btn" type="button" style="font-size:13px;">보유량 · 메모 저장</button>
     </div>
   `;
 
@@ -2391,28 +2391,28 @@ function openStockDetail(ticker) {
       <div class="bd-item"><span class="muted">RSI (14)</span><strong>${rm.rsi_14 ?? "-"}</strong></div>
     </div>
 
-    <div style="background:var(--surface-2); border-radius:6px; padding:10px; border:1px solid var(--border);">
+    <div class="goal-subbox" style="margin-top:0;">
       <div style="font-size:12px; font-weight:700; margin-bottom:8px; color:var(--text-strong);">보유 수량 · 계좌 · 메모 기록</div>
-      <div class="input-grid" style="grid-template-columns: 1fr 1fr 1fr; margin-bottom:8px;">
+      <div class="input-grid" style="grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); margin-bottom:8px;">
         <div class="field">
           <label>보유 주수</label>
-          <input id="detailHoldQty" type="number" min="0" step="any" value="${held.qty || ""}" placeholder="0" style="padding:8px 8px; font-size:13px;" />
+          <input id="detailHoldQty" type="number" min="0" step="any" value="${held.qty || ""}" placeholder="0" style="font-size:13px;" />
         </div>
         <div class="field">
           <label>평단가 ($)</label>
-          <input id="detailHoldAvg" type="number" min="0" step="0.1" value="${held.avgUsd || ""}" placeholder="선택" style="padding:8px 8px; font-size:13px;" />
+          <input id="detailHoldAvg" type="number" min="0" step="0.1" value="${held.avgUsd || ""}" placeholder="선택" style="font-size:13px;" />
         </div>
         <div class="field">
           <label>계좌</label>
-          <select id="detailHoldAcc" class="select-input" style="padding:8px 6px; font-size:12px;">
+          <select id="detailHoldAcc" class="select-input" style="font-size:12.5px;">
             <option value="general" ${held.account === "general" ? "selected" : ""}>일반</option>
             <option value="isa" ${held.account === "isa" ? "selected" : ""}>ISA</option>
             <option value="pension" ${held.account === "pension" ? "selected" : ""}>연금</option>
           </select>
         </div>
       </div>
-      <input id="detailMemoInput" class="memo-input" type="text" value="${memo.replace(/"/g, "&quot;")}" placeholder="예: 130달러 오면 추매, 실적 발표 후 비중 확대" />
-      <button id="saveDetailNoteBtn" class="primary-btn" type="button" style="padding:9px; font-size:13px;">보유량 · 메모 저장</button>
+      <input id="detailMemoInput" class="memo-input" type="text" value="${memo.replace(/"/g, "&quot;")}" placeholder="예: 130달러 오면 추매, 실적 발표 후 비중 확대" style="background:var(--surface);" />
+      <button id="saveDetailNoteBtn" class="primary-btn" type="button" style="font-size:13px;">보유량 · 메모 저장</button>
     </div>
   `;
 

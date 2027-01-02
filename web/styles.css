@@ -452,34 +452,80 @@ html, body {
   margin-top: 1px;
 }
 
-/* Inputs & Controls */
+/* Inputs & Controls (iOS Safari Safe — Uniform Height & Zero Overflow) */
 .input-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px;
+  align-items: end;
   margin-bottom: 12px;
+}
+
+.field {
+  min-width: 0;
 }
 
 .field label {
   display: block;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #4e5968;
   margin-bottom: 5px;
+  line-height: 1.3;
+  word-break: keep-all;
 }
 
 .field input, .search-input, .select-input, .memo-input {
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 42px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text-strong);
   border-radius: var(--radius-md);
-  padding: 10px 12px;
+  padding: 0 12px;
   font-size: 14px;
   font-weight: 600;
+  line-height: 1.25;
   font-family: inherit;
   outline: none;
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.field input[type="date"],
+.field input[type="month"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  height: 42px;
+  padding: 0 10px;
+  line-height: 40px;
+  text-align: left;
+}
+
+.field input[type="date"]::-webkit-date-and-time-value,
+.field input[type="month"]::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+
+.field select,
+.select-input {
+  -webkit-appearance: none;
+  appearance: none;
+  padding: 0 26px 0 10px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .field input:focus, .search-input:focus, .select-input:focus, .memo-input:focus {
@@ -531,16 +577,23 @@ html, body {
 
 .primary-btn {
   width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   background: var(--blue);
   border: none;
   color: #ffffff;
   border-radius: var(--radius-md);
-  padding: 12px 14px;
+  min-height: 42px;
+  padding: 10px 14px;
   font-size: 14px;
   font-weight: 700;
+  line-height: 1.2;
   font-family: inherit;
   cursor: pointer;
   margin-top: 8px;
+  white-space: nowrap;
   transition: background 0.15s ease;
 }
 
@@ -553,6 +606,10 @@ html, body {
 }
 
 .secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text-strong);
@@ -560,7 +617,10 @@ html, body {
   padding: 8px 12px;
   font-size: 12.5px;
   font-weight: 600;
+  line-height: 1.2;
   font-family: inherit;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: background 0.15s ease;
 }
@@ -1470,6 +1530,7 @@ input[type="range"] {
   max-width: 540px;
   max-height: 90dvh;
   overflow-y: auto;
+  overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
   background: var(--surface);
@@ -1917,8 +1978,52 @@ details.clean-details .details-body {
   background: var(--surface-2);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
-  padding: 10px 12px;
+  padding: 11px 12px;
   margin-top: 10px;
+}
+
+.goal-subbox .field input,
+.goal-subbox .select-input,
+#manualSnapDrawer .field input {
+  background: var(--surface);
+}
+
+.goal-subbox .inline-check {
+  line-height: 1.35;
+}
+
+.goal-subbox .inline-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--blue);
+  flex-shrink: 0;
+}
+
+.goal-alloc-edit-row input,
+.inline-alloc-row input {
+  min-width: 0;
+  max-width: 100%;
+  height: 36px;
+  padding: 0 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-strong);
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+}
+
+.inline-alloc-row input {
+  background: var(--surface);
+}
+
+.goal-alloc-edit-row .goal-alloc-rm,
+.inline-alloc-row .ia-rm {
+  height: 36px;
+  width: 32px;
+  padding: 0;
 }
 
 .goal-tranche-row {
@@ -2238,7 +2343,7 @@ details.clean-details .details-body {
 
 .cal-sync-bar {
   display: grid;
-  grid-template-columns: 1.25fr 1fr 0.72fr;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1.12fr) minmax(0, 0.72fr);
   gap: 6px;
   margin-bottom: 8px;
 }
@@ -2249,8 +2354,9 @@ details.clean-details .details-body {
   justify-content: center;
   text-decoration: none;
   margin-top: 0 !important;
-  padding: 9px 6px !important;
-  font-size: 11.5px !important;
+  min-height: 38px !important;
+  padding: 8px 4px !important;
+  font-size: 11px !important;
   text-align: center;
   white-space: nowrap;
 }

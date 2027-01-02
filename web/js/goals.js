@@ -626,10 +626,10 @@ export function renderGoals(allItems = null, opts = {}) {
               ${allocs
                 .map(
                   (a) => `
-                <div class="inline-alloc-row" style="display:grid; grid-template-columns:1fr 68px 28px; gap:5px; margin-bottom:5px; align-items:center;">
-                  <input type="text" class="ia-name goal-chk-input" value="${escHtml(a.name)}" placeholder="종목/펀드명" />
-                  <input type="number" class="ia-pct goal-chk-input" min="0" max="100" step="5" value="${Number(a.pct) || 0}" style="text-align:right;" />
-                  <button type="button" class="secondary-btn ia-rm" style="padding:5px 0; font-size:11px;">✕</button>
+                <div class="inline-alloc-row" style="display:grid; grid-template-columns:minmax(0,1fr) 68px 32px; gap:5px; margin-bottom:5px; align-items:center;">
+                  <input type="text" class="ia-name" value="${escHtml(a.name)}" placeholder="종목/펀드명" />
+                  <input type="number" class="ia-pct" min="0" max="100" step="5" value="${Number(a.pct) || 0}" style="text-align:right;" />
+                  <button type="button" class="secondary-btn ia-rm" style="font-size:11px;">✕</button>
                 </div>`
                 )
                 .join("")}
@@ -637,8 +637,8 @@ export function renderGoals(allItems = null, opts = {}) {
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:7px;">
               <button type="button" class="link-btn" data-ia-add="${g.id}" style="font-size:11.5px;">+ 종목 추가</button>
               <div style="display:flex; gap:6px;">
-                <button type="button" class="secondary-btn" data-ia-cancel="${g.id}" style="padding:5px 10px; font-size:11.5px;">취소</button>
-                <button type="button" class="primary-btn" data-ia-save="${g.id}" style="margin-top:0; padding:5px 12px; font-size:11.5px; width:auto;">비중 저장</button>
+                <button type="button" class="secondary-btn" data-ia-cancel="${g.id}" style="padding:6px 10px; font-size:11.5px;">취소</button>
+                <button type="button" class="primary-btn" data-ia-save="${g.id}" style="margin-top:0; min-height:32px; padding:6px 12px; font-size:11.5px; width:auto;">비중 저장</button>
               </div>
             </div>
           </div>
@@ -840,10 +840,10 @@ function openGoalEditorModal(goalId = null) {
     list
       .map(
         (a, idx) => `
-      <div class="goal-alloc-edit-row" style="display:grid; grid-template-columns:1fr 78px 30px; gap:6px; margin-bottom:6px; align-items:center;">
-        <input type="text" class="goal-alloc-name" value="${escHtml(a.name)}" placeholder="종목/자산명" style="padding:8px 9px; font-size:12.5px;" />
-        <input type="number" class="goal-alloc-pct" min="0" max="100" step="5" value="${Number(a.pct) || 0}" placeholder="%" style="padding:8px 6px; font-size:12.5px; text-align:right;" />
-        <button type="button" class="secondary-btn goal-alloc-rm" data-rm-idx="${idx}" style="padding:6px 0; font-size:11px;">✕</button>
+      <div class="goal-alloc-edit-row" style="display:grid; grid-template-columns:minmax(0,1fr) 72px 32px; gap:6px; margin-bottom:6px; align-items:center;">
+        <input type="text" class="goal-alloc-name" value="${escHtml(a.name)}" placeholder="종목/자산명" />
+        <input type="number" class="goal-alloc-pct" min="0" max="100" step="5" value="${Number(a.pct) || 0}" placeholder="%" style="text-align:right;" />
+        <button type="button" class="secondary-btn goal-alloc-rm" data-rm-idx="${idx}" style="font-size:11px;">✕</button>
       </div>`
       )
       .join("");
@@ -857,7 +857,7 @@ function openGoalEditorModal(goalId = null) {
       ${isNew ? "새 계좌 목표 추가" : `목표 편집 · ${escHtml(g.name)}`}
     </div>
 
-    <div class="input-grid" style="grid-template-columns:1.35fr 0.65fr; margin-bottom:8px;">
+    <div class="input-grid" style="grid-template-columns:minmax(0,1.35fr) minmax(0,0.65fr); margin-bottom:10px;">
       <div class="field">
         <label for="gmName">계좌명</label>
         <input id="gmName" type="text" value="${escHtml(g.name)}" placeholder="예: 토스증권 일반계좌" />
@@ -868,18 +868,18 @@ function openGoalEditorModal(goalId = null) {
       </div>
     </div>
 
-    <div class="field" style="margin-bottom:8px;">
+    <div class="field" style="margin-bottom:10px;">
       <label for="gmRole">역할 · 핵심 목표 설명</label>
       <input id="gmRole" type="text" value="${escHtml(g.role)}" placeholder="예: 세액공제 한도 채우기 및 장기 복리 운용" />
     </div>
 
-    <div class="input-grid" style="margin-bottom:8px;">
+    <div class="input-grid" style="margin-bottom:10px;">
       <div class="field">
-        <label for="gmCur">현재 납입액 (만원 · 수동 입력)</label>
+        <label for="gmCur">현재 납입액 (만원)</label>
         <input id="gmCur" type="number" min="0" step="10" value="${Number(g.currentManwon) || 0}" />
       </div>
       <div class="field">
-        <label for="gmTgt">목표 금액 (만원 · 0이면 총 적립액만 표시)</label>
+        <label for="gmTgt">목표 금액 (만원 · 0=자동)</label>
         <input id="gmTgt" type="number" min="0" step="10" value="${Number(g.targetManwon) || 0}" />
       </div>
     </div>
@@ -889,35 +889,35 @@ function openGoalEditorModal(goalId = null) {
       <input id="gmNote" type="text" value="${escHtml(g.monthlyNote || "")}" placeholder="예: 월 40만 원 자동이체 (본인 20 + 회사 20)" />
     </div>
 
-    <div class="input-grid" style="margin-bottom:10px;">
+    <div class="input-grid" style="grid-template-columns:minmax(0,1.2fr) minmax(0,0.8fr); margin-bottom:10px;">
       <div class="field">
-        <label for="gmDeadline">기한 · 의무종료일 (선택)</label>
+        <label for="gmDeadline">기한 · 만기일 (선택)</label>
         <input id="gmDeadline" type="date" value="${escHtml(g.deadlineDate || "")}" />
       </div>
       <div class="field">
         <label for="gmDeadlineLbl">기한 라벨</label>
-        <input id="gmDeadlineLbl" type="text" value="${escHtml(g.deadlineLabel || "")}" placeholder="예: 의무가입 종료" />
+        <input id="gmDeadlineLbl" type="text" value="${escHtml(g.deadlineLabel || "")}" placeholder="예: 만기" />
       </div>
     </div>
 
     <!-- Optional Auto-Accumulation Schedule (e.g. Hanwha IRP 120만 + 2027-01-25 40만/월) -->
     <div class="goal-subbox" style="margin-bottom:10px;">
-      <label class="inline-check" style="margin-bottom:6px; font-weight:700; font-size:12px;">
+      <label class="inline-check" style="margin-bottom:${hasSched ? "8px" : "0"}; font-weight:700; font-size:12px;">
         <input id="gmUseSched" type="checkbox" ${hasSched ? "checked" : ""} /> 매월 정기 적립금 자동 누적 계산
       </label>
-      <div id="gmSchedFields" style="display:${hasSched ? "block" : "none"};">
-        <div class="input-grid" style="grid-template-columns:1fr 1fr; margin-bottom:6px;">
+      <div id="gmSchedFields" style="display:${hasSched ? "block" : "none"}; margin-top:8px;">
+        <div class="input-grid" style="margin-bottom:8px;">
           <div class="field">
-            <label for="gmSchedBase">기존 누적 적립금 (만원)</label>
+            <label for="gmSchedBase">기존 누적금 (만원)</label>
             <input id="gmSchedBase" type="number" min="0" step="10" value="${Number(g.autoSchedule?.baseManwon) || 0}" />
           </div>
           <div class="field">
-            <label for="gmSchedMonthly">매월 자동 적립액 (만원)</label>
+            <label for="gmSchedMonthly">월 자동 적립 (만원)</label>
             <input id="gmSchedMonthly" type="number" min="1" step="5" value="${Number(g.autoSchedule?.monthlyAddManwon) || 40}" />
           </div>
         </div>
         <div class="field" style="margin-bottom:0;">
-          <label for="gmSchedStart">첫 적립 시작일 (매월 해당일에 자동 합산)</label>
+          <label for="gmSchedStart">첫 적립 시작일</label>
           <input id="gmSchedStart" type="date" value="${escHtml(g.autoSchedule?.startDate || "2027-01-25")}" />
         </div>
       </div>
@@ -925,17 +925,17 @@ function openGoalEditorModal(goalId = null) {
 
     <!-- Optional Tax-Free / Deduction Goal -->
     <div class="goal-subbox" style="margin-bottom:10px;">
-      <label class="inline-check" style="margin-bottom:6px; font-weight:700; font-size:12px;">
-        <input id="gmUseMs" type="checkbox" ${hasMs ? "checked" : ""} /> 비과세 · 절세 한도 추적 (예: ISA 200만, 양도세 250만)
+      <label class="inline-check" style="margin-bottom:${hasMs ? "8px" : "0"}; font-weight:700; font-size:12px;">
+        <input id="gmUseMs" type="checkbox" ${hasMs ? "checked" : ""} /> 비과세 · 절세 한도 추적 (ISA 200만, 양도세 250만)
       </label>
-      <div id="gmMsFields" style="display:${hasMs ? "block" : "none"};">
-        <div class="field" style="margin-bottom:6px;">
+      <div id="gmMsFields" style="display:${hasMs ? "block" : "none"}; margin-top:8px;">
+        <div class="field" style="margin-bottom:8px;">
           <label for="gmMsLabel">추적할 한도 이름</label>
           <input id="gmMsLabel" type="text" value="${escHtml(g.milestone?.label || "비과세 수익 한도")}" />
         </div>
         <div class="input-grid" style="margin-bottom:0;">
           <div class="field">
-            <label for="gmMsCur">현재 달성 (만원 · 0이면 자동연동)</label>
+            <label for="gmMsCur">현재 달성 (만원 · 0=자동)</label>
             <input id="gmMsCur" type="number" min="0" step="5" value="${Number(g.milestone?.currentManwon) || 0}" />
           </div>
           <div class="field">
@@ -948,11 +948,11 @@ function openGoalEditorModal(goalId = null) {
 
     <!-- Optional DCA Tranche Tracker -->
     <div class="goal-subbox" style="margin-bottom:10px;">
-      <label class="inline-check" style="margin-bottom:6px; font-weight:700; font-size:12px;">
-        <input id="gmUseDca" type="checkbox" ${hasDca ? "checked" : ""} /> 목돈 분할 매수 트래커 사용 (초기 + N회 분할)
+      <label class="inline-check" style="margin-bottom:${hasDca ? "8px" : "0"}; font-weight:700; font-size:12px;">
+        <input id="gmUseDca" type="checkbox" ${hasDca ? "checked" : ""} /> 목돈 분할 매수 트래커 (초기 + N회 분할)
       </label>
-      <div id="gmDcaFields" style="display:${hasDca ? "block" : "none"};">
-        <div class="input-grid" style="margin-bottom:6px;">
+      <div id="gmDcaFields" style="display:${hasDca ? "block" : "none"}; margin-top:8px;">
+        <div class="input-grid" style="margin-bottom:8px;">
           <div class="field">
             <label for="gmDcaInitPct">초기 즉시 매수 (%)</label>
             <input id="gmDcaInitPct" type="number" min="0" max="90" step="5" value="${Number(g.dcaTracker?.initialPct) || 35}" />
@@ -978,9 +978,9 @@ function openGoalEditorModal(goalId = null) {
       <div id="gmAllocRows">${allocRowsHtml(g.allocations || [])}</div>
     </div>
 
-    <div style="display:flex; gap:8px;">
-      <button type="button" id="gmSaveBtn" class="primary-btn" style="margin-top:0; flex:1;">저장하기</button>
-      ${!isNew ? `<button type="button" id="gmDeleteBtn" class="secondary-btn" style="color:var(--down-strong); padding:10px 14px;">삭제</button>` : ""}
+    <div style="display:flex; gap:8px; align-items:stretch;">
+      <button type="button" id="gmSaveBtn" class="primary-btn" style="margin-top:0; flex:1; height:44px;">저장하기</button>
+      ${!isNew ? `<button type="button" id="gmDeleteBtn" class="secondary-btn" style="color:var(--down-strong); height:44px; padding:0 16px;">삭제</button>` : ""}
     </div>
   `;
 
@@ -998,11 +998,11 @@ function openGoalEditorModal(goalId = null) {
   document.getElementById("gmAddAllocBtn").onclick = () => {
     const row = document.createElement("div");
     row.className = "goal-alloc-edit-row";
-    row.style.cssText = "display:grid; grid-template-columns:1fr 78px 30px; gap:6px; margin-bottom:6px; align-items:center;";
+    row.style.cssText = "display:grid; grid-template-columns:minmax(0,1fr) 72px 32px; gap:6px; margin-bottom:6px; align-items:center;";
     row.innerHTML = `
-      <input type="text" class="goal-alloc-name" value="" placeholder="종목/자산명" style="padding:8px 9px; font-size:12.5px;" />
-      <input type="number" class="goal-alloc-pct" min="0" max="100" step="5" value="20" placeholder="%" style="padding:8px 6px; font-size:12.5px; text-align:right;" />
-      <button type="button" class="secondary-btn goal-alloc-rm" style="padding:6px 0; font-size:11px;">✕</button>
+      <input type="text" class="goal-alloc-name" value="" placeholder="종목/자산명" />
+      <input type="number" class="goal-alloc-pct" min="0" max="100" step="5" value="20" placeholder="%" style="text-align:right;" />
+      <button type="button" class="secondary-btn goal-alloc-rm" style="font-size:11px;">✕</button>
     `;
     allocWrap.appendChild(row);
   };
@@ -1174,11 +1174,11 @@ function bindGoalEventsOnce() {
       if (box) {
         const row = document.createElement("div");
         row.className = "inline-alloc-row";
-        row.style.cssText = "display:grid; grid-template-columns:1fr 68px 28px; gap:5px; margin-bottom:5px; align-items:center;";
+        row.style.cssText = "display:grid; grid-template-columns:minmax(0,1fr) 68px 32px; gap:5px; margin-bottom:5px; align-items:center;";
         row.innerHTML = `
-          <input type="text" class="ia-name goal-chk-input" value="" placeholder="종목/펀드명" />
-          <input type="number" class="ia-pct goal-chk-input" min="0" max="100" step="5" value="20" style="text-align:right;" />
-          <button type="button" class="secondary-btn ia-rm" style="padding:5px 0; font-size:11px;">✕</button>
+          <input type="text" class="ia-name" value="" placeholder="종목/펀드명" />
+          <input type="number" class="ia-pct" min="0" max="100" step="5" value="20" style="text-align:right;" />
+          <button type="button" class="secondary-btn ia-rm" style="font-size:11px;">✕</button>
         `;
         box.appendChild(row);
       }
