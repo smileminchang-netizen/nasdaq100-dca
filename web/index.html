@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="./styles.css?v=34" />
+  <link rel="stylesheet" href="./styles.css?v=35" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
@@ -103,7 +103,7 @@
         <div class="segmented segmented-3" id="assetsSubTabToggle">
           <button type="button" data-asub="holdings" class="active">계좌 · 목표</button>
           <button type="button" data-asub="trajectory">5년 흐름</button>
-          <button type="button" data-asub="analytics">성과 · X-Ray</button>
+          <button type="button" data-asub="analytics">분석 · 절세</button>
         </div>
       </div>
 
@@ -249,15 +249,15 @@
 
           <div class="alloc-summary" style="margin-bottom:10px;">
             <div>
-              <div class="macro-label">현재 실제 자산</div>
+              <div class="macro-label">현재 내 자산</div>
               <div class="macro-val text-accent sensitive-num" id="trackerActualNow" style="font-size:14px;">₩0</div>
             </div>
             <div>
-              <div class="macro-label">현재 예상 자산</div>
-              <div class="macro-val sensitive-num" id="trackerExpectedNow" style="font-size:14px;">₩0</div>
+              <div class="macro-label" id="trackerHorizonLbl">5년 후 예상</div>
+              <div class="macro-val text-green sensitive-num" id="trackerExpectedNow" style="font-size:14px;">₩0</div>
             </div>
             <div>
-              <div class="macro-label">예상 대비 차이</div>
+              <div class="macro-label">예상 복리 수익</div>
               <div class="macro-val sensitive-num" id="trackerGapNow" style="font-size:14px;">₩0</div>
               <div class="price-sub" id="trackerGapPct">0.0%</div>
             </div>
@@ -265,23 +265,20 @@
 
           <div class="input-grid" style="grid-template-columns: 1fr 1fr; margin-bottom:8px;">
             <div class="field">
-              <label for="planStartYmInput">계획 시작월 (YYYY-MM)</label>
-              <input id="planStartYmInput" type="month" />
-            </div>
-            <div class="field">
-              <label for="planInitialInput">시작 초기 자산 (만원)</label>
+              <label for="planInitialInput" style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
+                <span id="planInitialLabel">기준 자산 (만원 · 자동)</span>
+                <button id="syncPlanInitialBtn" type="button" class="link-btn" style="font-size:10.5px; display:none;">내 자산 맞추기</button>
+              </label>
               <input id="planInitialInput" type="number" min="0" step="100" value="0" />
             </div>
-          </div>
-          <div class="input-grid" style="margin-bottom:10px;">
             <div class="field">
-              <label for="planMonthlyAddInput">월 정기 매수액 (만원)</label>
+              <label for="planMonthlyAddInput">월 추가 투자금 (만원)</label>
               <input id="planMonthlyAddInput" type="number" min="0" step="10" value="100" />
             </div>
-            <div class="field" id="planCagrFieldWrap">
-              <label for="planCagrInput" id="planCagrLabel">예상 연 수익률 (%)</label>
-              <input id="planCagrInput" type="number" min="-10" max="30" step="0.5" value="10" />
-            </div>
+          </div>
+          <div class="field" id="planCagrFieldWrap" style="margin-bottom:10px;">
+            <label for="planCagrInput" id="planCagrLabel">예상 연 수익률 (%)</label>
+            <input id="planCagrInput" type="number" min="-10" max="30" step="0.5" value="10" />
           </div>
 
           <div id="trackerScrubHud" class="bt-box" style="margin-bottom:8px; padding:10px 12px;"></div>
@@ -1042,6 +1039,6 @@
   </div>
 
   <script src="./lib/lightweight-charts.min.js?v=__APP_VERSION__"></script>
-  <script type="module" src="./js/app.js?v=34"></script>
+  <script type="module" src="./js/app.js?v=35"></script>
 </body>
 </html>

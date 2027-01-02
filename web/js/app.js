@@ -32,8 +32,8 @@ import {
   applyThemeToDom,
 } from "./state.js";
 
-import { renderInsights } from "./insights.js?v=30";
-import { renderGoals, ensureGoalsInitialized } from "./goals.js?v=34";
+import { renderInsights } from "./insights.js?v=35";
+import { renderGoals, ensureGoalsInitialized } from "./goals.js?v=35";
 import { renderBriefing, markBriefingRead } from "./briefing.js?v=34";
 
 import {
@@ -54,7 +54,7 @@ import {
   mountTradingViewChart,
 } from "./chart.js";
 
-import { runPortfolioBacktest, renderBacktestSvg, attachBacktestScrub } from "./backtest.js?v=26";
+import { runPortfolioBacktest, renderBacktestSvg, attachBacktestScrub } from "./backtest.js?v=35";
 
 import {
   computeHoldingsWeighted5yCagr,
@@ -64,7 +64,7 @@ import {
   attachTrackerScrub,
   upsertManualSnapshot,
   deleteSnapshot,
-} from "./tracker.js?v=26";
+} from "./tracker.js?v=35";
 
 import {
   encodeTransferCode,
@@ -1202,12 +1202,20 @@ function populateAccountSelects() {
   const optsHtml = goals
     .map((g) => `<option value="${g.id}">${getAccountDisplayName(g.id)}</option>`)
     .join("");
+  const defaultById = {
+    addHoldAccount: "goal_overseas_direct",
+    customAssetAccount: "goal_hanwha_irp",
+  };
   ["addHoldAccount", "customAssetAccount"].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     const prev = el.value;
     el.innerHTML = optsHtml;
-    if (prev && goals.some((g) => g.id === prev)) el.value = prev;
+    if (prev && goals.some((g) => g.id === prev)) {
+      el.value = prev;
+    } else if (goals.some((g) => g.id === defaultById[id])) {
+      el.value = defaultById[id];
+    }
   });
 }
 
@@ -1585,20 +1593,31 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
       .join("");
   }
 
-  // Overseas Capital Gains Tax (250만원 비과세 절세 상태 배지 — US direct stocks/ETFs only)
+  // Overseas Capital Gains Tax (250만원 비과세 절세 상태 배지 — reflects realized YTD + US direct holdings)
   const cgtBadge = document.getElementById("cgtStatusBadge");
   if (cgtBadge) {
+    const realizedManwon = Number(state.cgtRealizedYtdManwon) || 0;
     const generalStocksWithCost = stockItems.filter((it) => !it.isKr && it.account === "general" && it.hasCost);
     const totalUnrealizedGain = generalStocksWithCost
       .map((it) => it.valKrw - it.costKrw)
       .filter((g) => g > 0)
       .reduce((a, x) => a + x, 0);
-    if (!generalStocksWithCost.length) {
-      cgtBadge.textContent = "평단가 필요";
-      cgtBadge.className = "badge badge-10";
+    if (realizedManwon > 250) {
+      const estTaxKrw = Math.round((realizedManwon - 250) * 10000 * 0.22);
+      cgtBadge.textContent = `세금 ${fmtKrwCompact(estTaxKrw)} 예상`;
+      cgtBadge.className = "badge badge-00";
+    } else if (realizedManwon > 0) {
+      cgtBadge.textContent = `공제 ${Math.round(250 - realizedManwon)}만 남음`;
+      cgtBadge.className = "badge badge-15";
+    } else if (realizedManwon < 0) {
+      cgtBadge.textContent = `공제 ${Math.round(250 - realizedManwon)}만 확대`;
+      cgtBadge.className = "badge badge-15";
+    } else if (totalUnrealizedGain >= 2500000) {
+      cgtBadge.textContent = "250만 절세 가능";
+      cgtBadge.className = "badge badge-15";
     } else {
-      cgtBadge.textContent = totalUnrealizedGain >= 2500000 ? "250만 절세 가능" : "공제 한도 내";
-      cgtBadge.className = totalUnrealizedGain > 0 ? "badge badge-15" : "badge badge-10";
+      cgtBadge.textContent = "250만 비과세 여유";
+      cgtBadge.className = "badge badge-10";
     }
   }
 
@@ -1852,26 +1871,24 @@ function renderAssetTrajectory(currentTotalValKrw) {
 
   const badge = document.getElementById("trackerGapBadge");
   if (badge) {
-    if (summary.recordedCount === 0) {
-      badge.textContent = "자동 기록 대기";
-      badge.className = "badge badge-10";
-    } else if (summary.gapKrw >= 0) {
-      badge.textContent = `예상 초과 (${summary.recordedCount}개월)`;
-      badge.className = "badge badge-15";
-    } else {
-      badge.textContent = `예상 하회 (${summary.recordedCount}개월)`;
-      badge.className = "badge badge-05";
-    }
+    const rVal = Number(series.activeRatePct ?? 10);
+    badge.textContent = `${summary.isSyncedToAssets ? "내 자산 기준" : "직접 기준"} · 연 ${rVal >= 0 ? "+" : ""}${rVal.toFixed(1)}%`;
+    badge.className = `badge ${summary.isSyncedToAssets ? "badge-15" : "badge-10"}`;
   }
 
+  const hLbl = document.getElementById("trackerHorizonLbl");
+  if (hLbl) hLbl.textContent = `${series.horizonYears}년 후 예상`;
+
   document.getElementById("trackerActualNow").textContent = fmtKrwCompact(summary.actualNow);
-  document.getElementById("trackerExpectedNow").textContent = fmtKrwCompact(summary.expectedNow);
+  document.getElementById("trackerExpectedNow").textContent = fmtKrwCompact(summary.horizonExpectedKrw);
   const gapEl = document.getElementById("trackerGapNow");
   const gapPctEl = document.getElementById("trackerGapPct");
-  const gSign = summary.gapKrw > 0 ? "+" : summary.gapKrw < 0 ? "-" : "";
-  gapEl.textContent = `${gSign}${fmtKrwCompact(Math.abs(summary.gapKrw))}`;
-  gapEl.className = `macro-val sensitive-num ${summary.gapKrw > 0 ? "text-green" : summary.gapKrw < 0 ? "text-red" : ""}`;
-  gapPctEl.textContent = `${summary.gapPct >= 0 ? "+" : ""}${summary.gapPct.toFixed(1)}%`;
+  const gVal = summary.horizonGainKrw ?? 0;
+  const gPct = summary.horizonGainPct ?? 0;
+  const gSign = gVal > 0 ? "+" : gVal < 0 ? "-" : "";
+  gapEl.textContent = `${gSign}${fmtKrwCompact(Math.abs(gVal))}`;
+  gapEl.className = `macro-val sensitive-num ${gVal > 0 ? "text-green" : gVal < 0 ? "text-red" : ""}`;
+  gapPctEl.textContent = `${gPct >= 0 ? "+" : ""}${gPct.toFixed(1)}%`;
 
   // Sync horizon chips & 5-year projection note
   document.querySelectorAll("#planHorizonRow .chip").forEach((b) => {
@@ -1879,17 +1896,21 @@ function renderAssetTrajectory(currentTotalValKrw) {
   });
   const endNote = document.getElementById("planHorizonEndNote");
   if (endNote && summary.horizonExpectedKrw !== undefined) {
-    endNote.textContent = `${series.horizonYears}년 후 예상 ${fmtKrwCompact(summary.horizonExpectedKrw)} (원금 ${fmtKrwCompact(summary.horizonPrincipalKrw)})`;
+    endNote.textContent = `${summary.horizonEndYm} 기준 · 누적 원금 ${fmtKrwCompact(summary.horizonPrincipalKrw)}`;
   }
 
   // Sync plan input controls
   const sYm = document.getElementById("planStartYmInput");
   const sInit = document.getElementById("planInitialInput");
+  const sInitLbl = document.getElementById("planInitialLabel");
+  const syncInitBtn = document.getElementById("syncPlanInitialBtn");
   const sAdd = document.getElementById("planMonthlyAddInput");
   const sCagr = document.getElementById("planCagrInput");
   const sCagrLbl = document.getElementById("planCagrLabel");
   if (sYm && document.activeElement !== sYm) sYm.value = plan.startYm || series.startYm;
   if (sInit && document.activeElement !== sInit) sInit.value = Math.round(plan.initialManwon ?? 0);
+  if (sInitLbl) sInitLbl.textContent = summary.isSyncedToAssets ? "기준 자산 (만원 · 내 자산 자동)" : "기준 자산 (만원 · 직접 입력)";
+  if (syncInitBtn) syncInitBtn.style.display = summary.isSyncedToAssets ? "none" : "inline";
   if (sAdd && document.activeElement !== sAdd) sAdd.value = Math.round(plan.monthlyAddManwon ?? 100);
   if (sCagr) {
     sCagr.disabled = isHoldingsMode;
@@ -3052,18 +3073,22 @@ function bindEvents() {
     saveLocalState();
     renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
   };
-  document.getElementById("planStartYmInput").addEventListener("change", (e) => {
+  document.getElementById("planStartYmInput")?.addEventListener("change", (e) => {
     if (e.target.value) updatePlan({ startYm: e.target.value });
   });
-  document.getElementById("planInitialInput").addEventListener("input", (e) => {
+  document.getElementById("planInitialInput")?.addEventListener("input", (e) => {
     const m = Math.max(0, Number(e.target.value) || 0);
-    updatePlan({ initialManwon: m, initialKrw: Math.round(m * 10000) });
+    updatePlan({ initialManwon: m, initialKrw: Math.round(m * 10000), useCustomInitial: true });
   });
-  document.getElementById("planMonthlyAddInput").addEventListener("input", (e) => {
+  document.getElementById("syncPlanInitialBtn")?.addEventListener("click", () => {
+    updatePlan({ useCustomInitial: false });
+    showToast("예측 기준 자산을 현재 내 자산에 맞췄습니다");
+  });
+  document.getElementById("planMonthlyAddInput")?.addEventListener("input", (e) => {
     updatePlan({ monthlyAddManwon: Math.max(0, Number(e.target.value) || 0) });
   });
-  document.getElementById("planCagrInput").addEventListener("input", (e) => {
-    updatePlan({ expectedCagrPct: Math.max(0, Math.min(30, Number(e.target.value) || 0)) });
+  document.getElementById("planCagrInput")?.addEventListener("input", (e) => {
+    updatePlan({ expectedCagrPct: Math.max(-10, Math.min(30, Number(e.target.value) || 0)) });
   });
 
   document.getElementById("snapshotNowBtn").addEventListener("click", () => {
@@ -3189,7 +3214,7 @@ function bindEvents() {
       document.getElementById("addHoldAvg").value = "";
       saveLocalState();
       renderAll();
-      showToast(`${krMatch.name} ${qty}주 (${acctName}) 반영 · 목표 탭 자동 연동`);
+      showToast(`${krMatch.name} ${qty}주 (${acctName}) 보유 자산에 반영했습니다`);
       return;
     }
     const avgUsd = unit === "KRW" ? Math.round((avgRaw / getFx()) * 100) / 100 : avgRaw;
@@ -3198,7 +3223,7 @@ function bindEvents() {
     document.getElementById("addHoldAvg").value = "";
     saveLocalState();
     renderAll();
-    showToast(`${tk} ${qty}주 (${acctName}) 반영 · 목표 탭 자동 연동`);
+    showToast(`${tk} ${qty}주 (${acctName}) 보유 자산에 반영했습니다`);
   });
 
   // Save Custom Asset (Funds, TDF, Cash, Parking ETF) with Account & Role
@@ -3236,7 +3261,7 @@ function bindEvents() {
     document.getElementById("customAssetVal").value = "";
     saveLocalState();
     renderAll();
-    showToast(`「${name}」 (${getAccountDisplayName(account)}) 저장 · 목표 탭 연동`);
+    showToast(`「${name}」 (${getAccountDisplayName(account)}) 보유 자산에 저장했습니다`);
   });
 
   // Delegated clicks

@@ -413,16 +413,49 @@ function renderAvgCalc(refreshOptions = false) {
 function renderTaxHarvest() {
   const el = $("tlhBody");
   if (!el) return;
-  const r = computeTaxLossHarvesting(ctx.stockItems, (Number(state.cgtRealizedYtdManwon) || 0) * 10000, ctx.fx);
+  const realizedKrw = (Number(state.cgtRealizedYtdManwon) || 0) * 10000;
+  const r = computeTaxLossHarvesting(ctx.stockItems, realizedKrw, ctx.fx);
+  const BASIC = 2500000;
+  const remainBase = Math.max(0, BASIC - realizedKrw);
+  const taxableExcess = Math.max(0, realizedKrw - BASIC);
+  const taxOwed = r.currentTaxOwed;
+
+  const baseSummaryHtml = `
+    <div class="alloc-summary" style="margin-bottom:8px;">
+      <div>
+        <div class="macro-label">올해 실현손익</div>
+        <div class="macro-val ${clsOf(realizedKrw)} sensitive-num" style="font-size:13px;">${realizedKrw === 0 ? "₩0" : sKrw(realizedKrw)}</div>
+      </div>
+      <div>
+        <div class="macro-label">${taxableExcess > 0 ? "공제 초과분" : "남은 비과세"}</div>
+        <div class="macro-val ${taxableExcess > 0 ? "text-red" : "text-accent"} sensitive-num" style="font-size:13px;">
+          ${taxableExcess > 0 ? fmtKrwCompact(taxableExcess) : fmtKrwCompact(remainBase)}
+        </div>
+      </div>
+      <div>
+        <div class="macro-label">예상 양도세 (22%)</div>
+        <div class="macro-val ${taxOwed > 0 ? "text-red" : "text-green"} sensitive-num" style="font-size:13px;">${fmtKrw(taxOwed)}</div>
+      </div>
+    </div>
+  `;
+
   if (!r.hasData) {
-    el.innerHTML = empty("일반계좌 미국 종목에 평단가를 입력하면 250만 원 비과세 + 손실 상계 플랜이 계산됩니다.");
+    const tip =
+      taxOwed > 0
+        ? `현재 실현이익이 250만 원 공제를 초과해 약 <strong>${fmtKrw(taxOwed)}</strong>의 양도세(22%)가 예상돼요. 직투 계좌에 손실 중인 미국 종목이 있으면 연말 손절 상계로 세금을 줄일 수 있어요.`
+        : realizedKrw < 0
+        ? `실현손실 ${fmtKrwCompact(Math.abs(realizedKrw))}이 있어 올해 총 <strong>${fmtKrwCompact(remainBase)}</strong>까지 비과세 익절이 가능해요.`
+        : `해외주식 직투 매매차익은 연 250만 원까지 비과세(초과분 22% 과세)예요. 직투 미국 종목과 평단가를 등록하면 연말 손실 상계·비과세 익절 주수까지 자동 계산됩니다.`;
+    el.innerHTML = `${baseSummaryHtml}<div class="coach-item ${taxOwed > 0 ? "high" : "good"}" style="margin-bottom:0;">${tip}</div>`;
     return;
   }
+
   el.innerHTML = `
+    ${baseSummaryHtml}
     <div class="alloc-summary">
-      <div><div class="macro-label">평가이익</div><div class="macro-val text-green sensitive-num" style="font-size:13px;">${fmtKrwCompact(r.totalUnrealizedGainKrw)}</div></div>
-      <div><div class="macro-label">평가손실</div><div class="macro-val text-red sensitive-num" style="font-size:13px;">-${fmtKrwCompact(r.totalUnrealizedLossKrw)}</div></div>
-      <div><div class="macro-label">비과세 한도</div><div class="macro-val text-accent sensitive-num" style="font-size:13px;">${fmtKrwCompact(r.expandedTaxFreeGainRoom)}</div></div>
+      <div><div class="macro-label">직투 평가이익</div><div class="macro-val text-green sensitive-num" style="font-size:13px;">${fmtKrwCompact(r.totalUnrealizedGainKrw)}</div></div>
+      <div><div class="macro-label">직투 평가손실</div><div class="macro-val text-red sensitive-num" style="font-size:13px;">-${fmtKrwCompact(r.totalUnrealizedLossKrw)}</div></div>
+      <div><div class="macro-label">손실포함 익절한도</div><div class="macro-val text-accent sensitive-num" style="font-size:13px;">${fmtKrwCompact(r.expandedTaxFreeGainRoom)}</div></div>
     </div>
     ${
       r.actions.length
@@ -431,11 +464,11 @@ function renderTaxHarvest() {
               (a) => `<div class="coach-item ${a.type === "LOSS_OFFSET" ? "medium" : "good"}">${a.type === "LOSS_OFFSET" ? "① 손실 상계" : "② 비과세 익절"} · ${a.desc}</div>`
             )
             .join("")
-        : `<div class="coach-item">현재 실행할 절세 매매가 없습니다.</div>`
+        : `<div class="coach-item">${taxOwed > 0 ? `손실 상계할 평가손실 종목이 없어 예상 납부세액은 ${fmtKrw(taxOwed)}입니다.` : "현재 실행할 절세 매매가 없습니다."}</div>`
     }
     <div style="display:flex; justify-content:space-between; align-items:center; margin-top:4px;">
-      <span class="muted" style="font-size:11.5px;">예상 절세 효과 (22%)</span>
-      <strong class="text-accent sensitive-num" style="font-size:15px;">${fmtKrw(r.totalTaxBenefitKrw)}</strong>
+      <span class="muted" style="font-size:11.5px;">${taxOwed > 0 ? `절세 후 예상 양도세 ${fmtKrw(r.afterHarvestTaxOwed)}` : "예상 절세 효과 (22%)"}</span>
+      <strong class="text-accent sensitive-num" style="font-size:15px;">${fmtKrw(r.totalTaxBenefitKrw)} 절감</strong>
     </div>
   `;
 }

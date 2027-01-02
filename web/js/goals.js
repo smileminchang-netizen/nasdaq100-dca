@@ -348,32 +348,37 @@ export function renderGoals(allItems = null, opts = {}) {
 
   const linkedMap = buildLinkedAccountStats(lastAllItems);
 
-  // Resolve effective current amount for each goal:
-  // Priority: 1) Linked My Assets holdings in that account (> 0) -> 2) AutoSchedule accumulated -> 3) Manual currentManwon
+  // Resolve effective contribution amount for each goal:
+  // Holdings in `내 자산` stay separated as valuation/P&L and NEVER overwrite manual contribution goals.
+  // Priority: 1) AutoSchedule accumulated (e.g. Hanwha IRP) -> 2) Manual currentManwon
   const resolved = goals.map((g) => {
     const linked = linkedMap[g.id] || null;
     const sched = computeAutoScheduleStatus(g.autoSchedule);
     const linkedValManwon = linked && linked.valKrw > 0 ? Math.round(linked.valKrw / 10000) : 0;
     const linkedCostManwon = linked && linked.costKrw > 0 ? Math.round(linked.costKrw / 10000) : 0;
     const linkedGainManwon = linked ? Math.round(linked.gainKrw / 10000) : 0;
+    const isOngoing = !!g.isAutoOngoing || (!!sched && (!g.targetManwon || g.targetManwon <= 0));
 
     let effectiveCurManwon = Math.max(0, Number(g.currentManwon) || 0);
-    let sourceTag = "직접 입력";
-    if (linkedValManwon > 0) {
-      effectiveCurManwon = linkedValManwon;
-      sourceTag = `내 자산 연동 (${linked.count}종목)`;
-    } else if (sched) {
+    let sourceTag = "수동 입력";
+    if (sched) {
       effectiveCurManwon = sched.totalNowManwon;
-      sourceTag = "자동 적립 계산";
+      sourceTag = "자동 적립";
     }
 
-    return { g, linked, sched, linkedValManwon, linkedCostManwon, linkedGainManwon, effectiveCurManwon, sourceTag };
+    return { g, linked, sched, isOngoing, linkedValManwon, linkedCostManwon, linkedGainManwon, effectiveCurManwon, sourceTag };
   });
 
-  // Overall Totals
-  const totalCur = resolved.reduce((a, r) => a + r.effectiveCurManwon, 0);
-  const totalTgt = resolved.reduce((a, r) => a + Math.max(0, Number(r.g.targetManwon) || 0), 0);
+  // Overall Totals (only accounts with explicit contribution targets; cap each account at its target so excess never eats other accounts)
+  const targetGoals = resolved.filter((r) => !r.isOngoing && Number(r.g.targetManwon) > 0);
+  const totalTgt = targetGoals.reduce((a, r) => a + Math.max(0, Number(r.g.targetManwon) || 0), 0);
+  const totalCur = targetGoals.reduce(
+    (a, r) => a + Math.min(r.effectiveCurManwon, Math.max(0, Number(r.g.targetManwon) || 0)),
+    0
+  );
+  const totalRemain = Math.max(0, totalTgt - totalCur);
   const totalPct = totalTgt > 0 ? Math.min(100, (totalCur / totalTgt) * 100) : 0;
+  const ongoingTotal = resolved.filter((r) => r.isOngoing).reduce((a, r) => a + r.effectiveCurManwon, 0);
 
   let totalChecks = 0;
   let doneChecks = 0;
@@ -384,7 +389,7 @@ export function renderGoals(allItems = null, opts = {}) {
     });
   });
 
-  // Tax-Advantaged Limit Summary
+  // Tax-Advantaged Limit Summary (strictly based on contribution progress, NOT held asset market value)
   const irpRes = resolved.find((r) => r.g.taxCategory === "irp");
   const penRes = resolved.find((r) => r.g.taxCategory === "pension");
   const isaRes = resolved.find((r) => r.g.taxCategory === "isa");
@@ -396,13 +401,8 @@ export function renderGoals(allItems = null, opts = {}) {
     : irpRes
     ? Math.round(irpRes.effectiveCurManwon * 0.5)
     : 0;
-  const penCur = penRes ? penRes.effectiveCurManwon : 0;
-  const taxCreditCur = Math.min(
-    900,
-    irpPersonalYtd + penCur > 0
-      ? irpPersonalYtd + penCur
-      : Math.min(600, Number(state.pensionPaidManwon) || 0) + (Number(state.irpPaidManwon) || 0)
-  );
+  const penCur = penRes ? Math.min(600, penRes.effectiveCurManwon) : 0;
+  const taxCreditCur = Math.min(900, irpPersonalYtd + penCur);
   const taxCreditPct = Math.min(100, (taxCreditCur / 900) * 100);
 
   const isaCur = isaRes ? isaRes.effectiveCurManwon : 0;
@@ -415,21 +415,22 @@ export function renderGoals(allItems = null, opts = {}) {
   const cgtTgt = cgtRes?.g.milestone ? Math.max(1, Number(cgtRes.g.milestone.targetManwon) || 250) : 250;
   const cgtPct = Math.min(100, (cgtCur / cgtTgt) * 100);
 
-  const linkedAccountCnt = resolved.filter((r) => r.linkedValManwon > 0).length;
-
   sumEl.innerHTML = `
     <div class="card-title">
-      <strong>목표 현황</strong>
-      <span class="badge ${linkedAccountCnt > 0 ? "badge-15" : "badge-10"}">
-        ${linkedAccountCnt > 0 ? `${linkedAccountCnt}개 계좌 연동` : `${goals.length}개 계좌`} · ${doneChecks}/${totalChecks}
+      <strong>납입 목표 현황</strong>
+      <span class="badge badge-10">
+        목표 ${targetGoals.length}개 · 체크 ${doneChecks}/${totalChecks}
       </span>
     </div>
 
     <div style="display:flex; justify-content:space-between; align-items:flex-end; gap:8px; margin-bottom:6px;">
       <div>
-        <div class="macro-label">현재 / 목표</div>
+        <div class="macro-label">납입 진행 / 목표</div>
         <div style="font-size:22px; font-weight:800; color:var(--text-strong); letter-spacing:-0.5px;" class="sensitive-num">
           ${fmtManwon(totalCur)} <span class="muted" style="font-size:13.5px; font-weight:600;">/ ${fmtManwon(totalTgt)}</span>
+        </div>
+        <div class="muted sensitive-num" style="font-size:11px; margin-top:2px;">
+          ${totalRemain > 0 ? `남은 납입 ${fmtManwon(totalRemain)}` : "목표 납입 완료"}${ongoingTotal > 0 ? ` · IRP 자동적립 ${fmtManwon(ongoingTotal)} 별도` : ""}
         </div>
       </div>
       <div style="font-size:22px; font-weight:800; color:var(--blue);">${totalPct.toFixed(1)}%</div>
@@ -477,10 +478,10 @@ export function renderGoals(allItems = null, opts = {}) {
   `;
 
   listEl.innerHTML = resolved
-    .map(({ g, linked, sched, linkedValManwon, linkedCostManwon, linkedGainManwon, effectiveCurManwon, sourceTag }) => {
-      const isOngoing = !!g.isAutoOngoing || (!!sched && (!g.targetManwon || g.targetManwon <= 0));
+    .map(({ g, linked, sched, isOngoing, linkedValManwon, linkedCostManwon, linkedGainManwon, effectiveCurManwon, sourceTag }) => {
       const tgt = Math.max(1, Number(g.targetManwon) || 1);
       const pct = Math.min(100, (effectiveCurManwon / tgt) * 100);
+      const remain = Math.max(0, tgt - effectiveCurManwon);
       const dday = calcDDayInfo(g.deadlineDate);
 
       // Clean top amount display: for ongoing auto-invest (Hanwha IRP), show ONLY current total accumulated amount
@@ -495,7 +496,7 @@ export function renderGoals(allItems = null, opts = {}) {
             </div>
             <div style="text-align:right;">
               <div style="font-size:20px; font-weight:800; color:var(--blue);" class="sensitive-num">${fmtManwon(effectiveCurManwon)}</div>
-              ${linkedValManwon > 0 ? `<div class="price-sub text-green">내 자산 연동</div>` : ""}
+              <button type="button" class="link-btn" data-goal-quick-amt="${g.id}" style="font-size:11px; margin-top:2px;">기존 적립액 수정</button>
             </div>
           </div>
         `
@@ -503,15 +504,23 @@ export function renderGoals(allItems = null, opts = {}) {
           <div class="goal-progress-wrap">
             <div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:4px;">
               <span style="font-size:13.5px; font-weight:800; color:var(--text-strong);" class="sensitive-num">
-                ${fmtManwon(effectiveCurManwon)} <span class="muted" style="font-size:11.5px; font-weight:600;">/ ${fmtManwon(tgt)}</span>
-                <span class="etf-cat-pill" style="margin-left:4px; font-size:9.5px; ${linkedValManwon > 0 ? "background:var(--up-bg); color:var(--up-strong);" : ""}">${sourceTag}</span>
+                납입 ${fmtManwon(effectiveCurManwon)} <span class="muted" style="font-size:11.5px; font-weight:600;">/ ${fmtManwon(tgt)}</span>
               </span>
               <span style="font-size:13px; font-weight:800; color:${pct >= 100 ? "var(--up-strong)" : "var(--blue)"};">${pct.toFixed(1)}%</span>
             </div>
             <div class="bar-track" style="height:8px;">
               <div class="bar-fill" style="width:${pct}%; background:${pct >= 100 ? "var(--up)" : "var(--blue)"};"></div>
             </div>
-            ${g.monthlyNote ? `<div class="muted" style="font-size:11px; margin-top:5px;">${escHtml(g.monthlyNote)}</div>` : ""}
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-top:6px;">
+              <span class="muted sensitive-num" style="font-size:11px;">
+                ${remain > 0 ? `남은 납입 ${fmtManwon(remain)}` : "목표 납입 달성"}
+              </span>
+              <div style="display:flex; gap:10px; align-items:center;">
+                <button type="button" class="link-btn" data-goal-add-amt="${g.id}" style="font-size:11.5px; font-weight:700;">+ 납입 추가</button>
+                <button type="button" class="link-btn" data-goal-quick-amt="${g.id}" style="font-size:11.5px; color:var(--muted);">납입액 수정</button>
+              </div>
+            </div>
+            ${g.monthlyNote ? `<div class="muted" style="font-size:11px; margin-top:4px;">${escHtml(g.monthlyNote)}</div>` : ""}
           </div>
         `;
 
@@ -785,8 +794,7 @@ export function renderGoals(allItems = null, opts = {}) {
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; gap:6px; flex-wrap:wrap;">
               <span style="font-size:11.5px; font-weight:700; color:var(--text-strong);">체크리스트 (${doneCnt}/${checks.length})</span>
               <div style="display:flex; gap:10px; align-items:center;">
-                <button type="button" class="link-btn" data-goal-add-asset="${g.id}" style="font-size:11.5px;">+ 자산 등록</button>
-                <button type="button" class="link-btn" data-goal-quick-amt="${g.id}" style="font-size:11.5px; color:var(--muted);">금액 수정</button>
+                <button type="button" class="link-btn" data-goal-add-asset="${g.id}" style="font-size:11.5px;">+ 보유 자산 등록</button>
               </div>
             </div>
             <div class="goal-check-list">${checkHtml || `<div class="muted" style="font-size:11.5px;">항목이 없어요.</div>`}</div>
@@ -881,7 +889,7 @@ function openGoalEditorModal(goalId = null) {
 
     <div class="input-grid" style="margin-bottom:8px;">
       <div class="field">
-        <label for="gmCur">직접 입력 금액 (만원 · 미연동 시)</label>
+        <label for="gmCur">현재 납입액 (만원 · 수동 입력)</label>
         <input id="gmCur" type="number" min="0" step="10" value="${Number(g.currentManwon) || 0}" />
       </div>
       <div class="field">
@@ -1232,12 +1240,50 @@ function bindGoalEventsOnce() {
       return;
     }
 
+    const addAmt = e.target.closest("[data-goal-add-amt]");
+    if (addAmt) {
+      const g = ensureGoalsInitialized().find((x) => x.id === addAmt.dataset.goalAddAmt);
+      if (!g) return;
+      const cur = Math.max(0, Number(g.currentManwon) || 0);
+      const defAdd = Number(g.monthlyGoalManwon) > 0 ? String(g.monthlyGoalManwon) : "";
+      const ans = window.prompt(
+        `${g.name}\n이번에 추가 납입한 금액을 만원 단위로 입력하세요.\n(현재 납입 ${fmtManwon(cur)}에 더해집니다):`,
+        defAdd
+      );
+      if (ans === null) return;
+      const delta = Number(ans.replace(/,/g, ""));
+      if (!isNaN(delta) && delta !== 0) {
+        const nextVal = Math.max(0, Math.round((cur + delta) * 100) / 100);
+        g.currentManwon = nextVal;
+        saveLocalState();
+        renderGoals();
+        showToast(`${g.name} +${fmtManwon(delta)} 반영 → 누적 납입 ${fmtManwon(nextVal)}`);
+      }
+      return;
+    }
+
     const quickAmt = e.target.closest("[data-goal-quick-amt]");
     if (quickAmt) {
       const g = ensureGoalsInitialized().find((x) => x.id === quickAmt.dataset.goalQuickAmt);
       if (!g) return;
+      if (g.autoSchedule && g.autoSchedule.enabled) {
+        const base = Math.max(0, Number(g.autoSchedule.baseManwon) || 0);
+        const ans = window.prompt(
+          `${g.name}\n기존 누적 적립금(자동이체 시작 전 기준액)을 만원 단위로 입력하세요:`,
+          String(base)
+        );
+        if (ans === null) return;
+        const val = Math.max(0, Number(ans.replace(/,/g, "")));
+        if (!isNaN(val)) {
+          g.autoSchedule.baseManwon = val;
+          saveLocalState();
+          renderGoals();
+          showToast(`${g.name} 기존 적립액을 ${fmtManwon(val)}으로 수정했습니다`);
+        }
+        return;
+      }
       const ans = window.prompt(
-        `${g.name}\n현재 금액을 만원 단위로 입력하세요 (내 자산에 종목이 등록되면 자동 연동됩니다):`,
+        `${g.name}\n현재까지 총 납입한 금액을 만원 단위로 입력하세요 (보유 자산 평가액과 별도 관리):`,
         String(g.currentManwon || 0)
       );
       if (ans === null) return;
@@ -1246,7 +1292,7 @@ function bindGoalEventsOnce() {
         g.currentManwon = val;
         saveLocalState();
         renderGoals();
-        showToast(`${g.name} 금액을 ${fmtManwon(val)}으로 반영했습니다`);
+        showToast(`${g.name} 납입액을 ${fmtManwon(val)}으로 수정했습니다`);
       }
       return;
     }
