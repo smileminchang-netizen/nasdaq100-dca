@@ -1131,6 +1131,38 @@ html, body {
   color: var(--muted);
 }
 
+.tv-zoom-btn-sm {
+  min-width: 21px;
+  height: 21px;
+  padding: 0 5px;
+  font-size: 12px;
+}
+
+.tv-rsi-scale-btn {
+  background: transparent;
+  border: none;
+  padding: 0 2px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tv-rsi-scale-btn.active {
+  color: var(--blue);
+}
+
+.tv-rsi-stage {
+  position: relative;
+  width: 100%;
+}
+
+.tv-rsi-axis-drag {
+  bottom: 24px;
+}
+
 .tv-rsi-canvas {
   width: 100%;
   height: 92px;

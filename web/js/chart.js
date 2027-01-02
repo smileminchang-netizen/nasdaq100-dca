@@ -304,9 +304,17 @@ export function tvChartShellHtml(subHint) {
       <div id="tvRsiPanel" class="tv-rsi-panel" style="display:${tvPrefs.rsiOn ? "block" : "none"};">
         <div class="tv-rsi-head">
           <span id="tvRsiReadout">RSI(14) <strong>-</strong></span>
-          <span class="muted" style="font-size:10px;">70 과매수 · 30 과매도</span>
+          <div class="tv-zoom-group">
+            <span class="tv-zoom-lbl">RSI축</span>
+            <button class="tv-zoom-btn tv-zoom-btn-sm" id="tvZoomRsiOut" type="button" title="RSI 세로축 축소">−</button>
+            <button class="tv-zoom-btn tv-zoom-btn-sm" id="tvZoomRsiIn" type="button" title="RSI 세로축 확대">+</button>
+            <button class="tv-rsi-scale-btn" id="tvRsiZoomStatus" type="button" title="탭하여 RSI축(0-100) 초기화">0-100</button>
+          </div>
         </div>
-        <div id="tvRsiCanvas" class="tv-rsi-canvas ${tvPrefs.expanded ? "expanded" : ""}"></div>
+        <div class="tv-rsi-stage">
+          <div id="tvRsiCanvas" class="tv-rsi-canvas ${tvPrefs.expanded ? "expanded" : ""}"></div>
+          <div id="tvRsiAxisDrag" class="tv-price-axis-drag tv-rsi-axis-drag" title="위아래 드래그로 RSI축 확대·축소 (더블탭 초기화)"></div>
+        </div>
       </div>
     </div>
   `;
@@ -626,7 +634,8 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
   let activeGuidePt = null;
   let redrawRef = null;
   let yZoom = 1;
-  let zoomActions = { zoomX: null, zoomY: null, resetZoom: null };
+  let rsiYZoom = 1;
+  let zoomActions = { zoomX: null, zoomY: null, zoomRsiY: null, resetRsiY: null, resetZoom: null };
 
   const setBanner = (msg, show = true) => {
     const b = document.getElementById("tvMeasureBanner");
@@ -1162,7 +1171,12 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
         timeScale: { borderColor: chartBorder, visible: true, timeVisible: false, minBarSpacing: 0.12 },
         crosshair: { mode: window.LightweightCharts.CrosshairMode.Normal },
         handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
-        handleScale: { pinch: true, mouseWheel: true, axisPressedMouseMove: false },
+        handleScale: {
+          pinch: true,
+          mouseWheel: true,
+          axisPressedMouseMove: { time: true, price: true },
+          axisDoubleClickReset: { time: true, price: true },
+        },
       });
       activeTvRsiChart = rsiChart;
 
@@ -1453,6 +1467,19 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       };
     }
 
+    const updateRsiZoomStatus = () => {
+      const el = document.getElementById("tvRsiZoomStatus");
+      if (!el) return;
+      const isRsiCustom = Math.abs(rsiYZoom - 1) >= 0.04;
+      if (isRsiCustom) {
+        el.textContent = `${rsiYZoom.toFixed(1)}x`;
+        el.classList.add("active");
+      } else {
+        el.textContent = "0-100";
+        el.classList.remove("active");
+      }
+    };
+
     const updateZoomStatus = () => {
       const el = document.getElementById("tvZoomStatus");
       if (!el) return;
@@ -1461,6 +1488,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       const curSpan = lr ? Math.max(1, lr.to - lr.from) : totalSpan;
       const isXChanged = Math.abs(curSpan - totalSpan) / totalSpan > 0.08;
       const isYChanged = Math.abs(yZoom - 1) >= 0.04;
+      const isRsiChanged = Math.abs(rsiYZoom - 1) >= 0.04;
       if (isYChanged && isXChanged) {
         el.textContent = `X·Y ${yZoom.toFixed(1)}x`;
         el.classList.add("active");
@@ -1471,10 +1499,14 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
         const xMult = totalSpan / curSpan;
         el.textContent = xMult >= 1 ? `X ${xMult.toFixed(1)}x` : `X 축소`;
         el.classList.add("active");
+      } else if (isRsiChanged) {
+        el.textContent = `R ${rsiYZoom.toFixed(1)}x`;
+        el.classList.add("active");
       } else {
         el.textContent = "자동";
         el.classList.remove("active");
       }
+      updateRsiZoomStatus();
     };
 
     const applyYZoom = () => {
@@ -1515,6 +1547,50 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       redrawOverlay();
     };
 
+    const applyRsiYZoom = () => {
+      if (!rsiChart || !rsiSeries) {
+        updateZoomStatus();
+        return;
+      }
+      const isCustom = Math.abs(rsiYZoom - 1) >= 0.02;
+      rsiSeries.applyOptions({
+        autoscaleInfoProvider: isCustom
+          ? (original) => {
+              const res = typeof original === "function" ? original() : null;
+              let center = 50;
+              if (res && res.priceRange && rsiYZoom > 1) {
+                const visMid = (res.priceRange.minValue + res.priceRange.maxValue) / 2;
+                if (Number.isFinite(visMid)) {
+                  center = Math.max(15, Math.min(85, visMid));
+                }
+              }
+              const half = 50 / rsiYZoom;
+              let minValue = center - half;
+              let maxValue = center + half;
+              if (rsiYZoom > 1) {
+                if (minValue < 0) {
+                  maxValue = Math.min(100, maxValue - minValue);
+                  minValue = 0;
+                }
+                if (maxValue > 100) {
+                  minValue = Math.max(0, minValue - (maxValue - 100));
+                  maxValue = 100;
+                }
+              }
+              return { priceRange: { minValue, maxValue } };
+            }
+          : () => ({ priceRange: { minValue: 0, maxValue: 100 } }),
+      });
+      rsiChart.priceScale("right").applyOptions({ autoScale: true });
+      const lr = rsiChart.timeScale().getVisibleLogicalRange();
+      if (lr) {
+        try {
+          rsiChart.timeScale().setVisibleLogicalRange({ from: lr.from, to: lr.to });
+        } catch (_) {}
+      }
+      updateZoomStatus();
+    };
+
     const zoomX = (factor) => {
       const lr = chart.timeScale().getVisibleLogicalRange();
       if (!lr) return;
@@ -1533,7 +1609,13 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
         nextFrom = -3;
         nextTo = Math.min(sliced.length + 3, nextFrom + nextSpan);
       }
-      chart.timeScale().setVisibleLogicalRange({ from: nextFrom, to: nextTo });
+      const nextRange = { from: nextFrom, to: nextTo };
+      chart.timeScale().setVisibleLogicalRange(nextRange);
+      if (rsiChart) {
+        try {
+          rsiChart.timeScale().setVisibleLogicalRange(nextRange);
+        } catch (_) {}
+      }
       updateZoomStatus();
       redrawOverlay();
     };
@@ -1544,9 +1626,22 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       applyYZoom();
     };
 
+    const zoomRsiY = (factor) => {
+      rsiYZoom = Math.max(0.5, Math.min(4.0, Number((rsiYZoom * factor).toFixed(2))));
+      if (Math.abs(rsiYZoom - 1) < 0.05) rsiYZoom = 1;
+      applyRsiYZoom();
+    };
+
+    const resetRsiY = () => {
+      rsiYZoom = 1;
+      applyRsiYZoom();
+    };
+
     const resetZoom = () => {
       yZoom = 1;
+      rsiYZoom = 1;
       applyYZoom();
+      applyRsiYZoom();
       chart.timeScale().fitContent();
       if (sliced.length > 2) {
         chart.timeScale().setVisibleLogicalRange({ from: 0, to: sliced.length - 1 });
@@ -1561,26 +1656,26 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       redrawOverlay();
     };
 
-    zoomActions = { zoomX, zoomY, resetZoom };
+    zoomActions = { zoomX, zoomY, zoomRsiY, resetRsiY, resetZoom };
     chart.timeScale().subscribeVisibleLogicalRangeChange(() => updateZoomStatus());
 
-    if (priceAxisDragEl) {
+    const attachVerticalAxisDrag = (el, getZoom, setZoom, minZ, maxZ, checkCrosshair = true) => {
+      if (!el) return;
       let axisDrag = null;
       let lastTapTs = 0;
 
       const startAxisDrag = (clientY, ev) => {
-        if (tvPrefs.tool !== "crosshair") return;
+        if (checkCrosshair && tvPrefs.tool !== "crosshair") return;
         if (ev && ev.cancelable) ev.preventDefault();
-        axisDrag = { startY: clientY, startZoom: yZoom, moved: false };
+        axisDrag = { startY: clientY, startZoom: getZoom(), moved: false };
       };
       const moveAxisDrag = (clientY, ev) => {
         if (!axisDrag) return;
         if (ev && ev.cancelable) ev.preventDefault();
-        const dy = axisDrag.startY - clientY; // drag UP -> zoom IN (larger yZoom)
+        const dy = axisDrag.startY - clientY; // drag UP -> zoom IN
         if (Math.abs(dy) > 3) axisDrag.moved = true;
         const scale = Math.pow(1.012, dy);
-        yZoom = Math.max(0.35, Math.min(6.0, Number((axisDrag.startZoom * scale).toFixed(2))));
-        applyYZoom();
+        setZoom(Math.max(minZ, Math.min(maxZ, Number((axisDrag.startZoom * scale).toFixed(2)))));
       };
       const endAxisDrag = () => {
         if (!axisDrag) return;
@@ -1589,8 +1684,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
         if (wasTap) {
           const now = Date.now();
           if (now - lastTapTs < 320) {
-            yZoom = 1;
-            applyYZoom();
+            setZoom(1);
             lastTapTs = 0;
           } else {
             lastTapTs = now;
@@ -1598,17 +1692,17 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
         }
       };
 
-      priceAxisDragEl.ontouchstart = (ev) => {
+      el.ontouchstart = (ev) => {
         if (!ev.touches || ev.touches.length !== 1) return;
         startAxisDrag(ev.touches[0].clientY, ev);
       };
-      priceAxisDragEl.ontouchmove = (ev) => {
+      el.ontouchmove = (ev) => {
         if (!ev.touches || ev.touches.length !== 1) return;
         moveAxisDrag(ev.touches[0].clientY, ev);
       };
-      priceAxisDragEl.ontouchend = endAxisDrag;
-      priceAxisDragEl.ontouchcancel = () => { axisDrag = null; };
-      priceAxisDragEl.onmousedown = (ev) => {
+      el.ontouchend = endAxisDrag;
+      el.ontouchcancel = () => { axisDrag = null; };
+      el.onmousedown = (ev) => {
         if (ev.button !== 0) return;
         startAxisDrag(ev.clientY, ev);
         const onWinMove = (me) => moveAxisDrag(me.clientY, me);
@@ -1620,14 +1714,42 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
         window.addEventListener("mousemove", onWinMove);
         window.addEventListener("mouseup", onWinUp);
       };
-      priceAxisDragEl.ondblclick = () => {
-        yZoom = 1;
+      el.ondblclick = () => setZoom(1);
+    };
+
+    attachVerticalAxisDrag(
+      priceAxisDragEl,
+      () => yZoom,
+      (v) => {
+        yZoom = v;
         applyYZoom();
-      };
+      },
+      0.35,
+      6.0,
+      true
+    );
+
+    const rsiAxisDragEl = document.getElementById("tvRsiAxisDrag");
+    if (rsiAxisDragEl) {
+      rsiAxisDragEl.style.display = showRsi ? "block" : "none";
+      attachVerticalAxisDrag(
+        rsiAxisDragEl,
+        () => rsiYZoom,
+        (v) => {
+          rsiYZoom = v;
+          applyRsiYZoom();
+        },
+        0.5,
+        4.0,
+        false
+      );
     }
 
     if (Math.abs(yZoom - 1) >= 0.02) {
       applyYZoom();
+    }
+    if (Math.abs(rsiYZoom - 1) >= 0.02) {
+      applyRsiYZoom();
     } else {
       updateZoomStatus();
     }
@@ -1642,6 +1764,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       document.querySelectorAll("#tvTfBtns button").forEach((b) => b.classList.toggle("active", b === btn));
       document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b.dataset.range === tvPrefs.range));
       yZoom = 1;
+      rsiYZoom = 1;
       drawings = [];
       pendingStart = null;
       setBanner("", false);
@@ -1654,6 +1777,7 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
       tvPrefs.range = btn.dataset.range;
       document.querySelectorAll("#tvRangeBtns button").forEach((b) => b.classList.toggle("active", b === btn));
       yZoom = 1;
+      rsiYZoom = 1;
       drawings = [];
       pendingStart = null;
       renderChartView();
@@ -1698,11 +1822,17 @@ export async function mountTradingViewChart(ticker, fallbackPoints, callbacks = 
   const zoomXOutBtn = document.getElementById("tvZoomXOut");
   const zoomYInBtn = document.getElementById("tvZoomYIn");
   const zoomYOutBtn = document.getElementById("tvZoomYOut");
+  const zoomRsiInBtn = document.getElementById("tvZoomRsiIn");
+  const zoomRsiOutBtn = document.getElementById("tvZoomRsiOut");
+  const rsiZoomResetBtn = document.getElementById("tvRsiZoomStatus");
   const zoomResetBtn = document.getElementById("tvZoomReset");
   if (zoomXInBtn) zoomXInBtn.onclick = () => zoomActions.zoomX && zoomActions.zoomX(0.68);
   if (zoomXOutBtn) zoomXOutBtn.onclick = () => zoomActions.zoomX && zoomActions.zoomX(1.45);
   if (zoomYInBtn) zoomYInBtn.onclick = () => zoomActions.zoomY && zoomActions.zoomY(1.32);
   if (zoomYOutBtn) zoomYOutBtn.onclick = () => zoomActions.zoomY && zoomActions.zoomY(0.75);
+  if (zoomRsiInBtn) zoomRsiInBtn.onclick = () => zoomActions.zoomRsiY && zoomActions.zoomRsiY(1.32);
+  if (zoomRsiOutBtn) zoomRsiOutBtn.onclick = () => zoomActions.zoomRsiY && zoomActions.zoomRsiY(0.75);
+  if (rsiZoomResetBtn) rsiZoomResetBtn.onclick = () => zoomActions.resetRsiY && zoomActions.resetRsiY();
   if (zoomResetBtn) zoomResetBtn.onclick = () => zoomActions.resetZoom && zoomActions.resetZoom();
 
   const btnCandle = document.getElementById("tvTypeCandle");
