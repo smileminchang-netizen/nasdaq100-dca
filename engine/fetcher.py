@@ -910,6 +910,7 @@ CORE_ETFS = [
     # 지수 · 성장 (index)
     ("QQQ", "나스닥 100 대표 ETF", "index", 0.20, "growth"),
     ("QQQM", "나스닥 100 저보수 적립형", "index", 0.15, "growth"),
+    ("QLD", "나스닥 100 2배 레버리지", "index", 0.95, "growth"),
     ("VOO", "S&P 500 저보수 대표", "index", 0.03, "growth"),
     ("SPY", "S&P 500 최대 유동성", "index", 0.09, "growth"),
     ("VTI", "미국 전체 주식시장", "index", 0.03, "growth"),

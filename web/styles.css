@@ -1818,6 +1818,68 @@ body.zen-mode .sensitive-num {
   gap: 6px;
 }
 
+/* Clean Collapsible Accordion Card */
+details.clean-details {
+  background: var(--surface);
+  border-radius: var(--radius);
+  margin: 12px 12px 0;
+  box-shadow: var(--shadow-card);
+  border: 1px solid rgba(229, 232, 235, 0.6);
+}
+
+:root[data-theme="dark"] details.clean-details {
+  border-color: var(--border);
+}
+
+details.clean-details > summary {
+  list-style: none;
+  padding: 15px 18px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  user-select: none;
+}
+
+details.clean-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+details.clean-details > summary::after {
+  content: "▾";
+  font-size: 13px;
+  color: var(--muted);
+  transition: transform 0.18s ease;
+}
+
+details.clean-details[open] > summary {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+details.clean-details[open] > summary::after {
+  transform: rotate(180deg);
+}
+
+details.clean-details .details-body {
+  padding: 14px 18px 18px;
+}
+
+@media (max-width: 400px) {
+  details.clean-details {
+    margin: 10px 10px 0;
+  }
+  details.clean-details > summary {
+    padding: 13px 14px;
+    font-size: 14px;
+  }
+  details.clean-details .details-body {
+    padding: 12px 14px 15px;
+  }
+}
+
 /* Mobile compact optimization (iPhone SE / 13 mini / 14 / 15 / 16: <= 400px) */
 @media (max-width: 400px) {
   .card {
@@ -1837,4 +1899,373 @@ body.zen-mode .sensitive-num {
     font-size: 11.5px;
     padding: 7px 3px;
   }
+}
+
+/* Goals Tab Styles */
+.goal-tax-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 13px;
+}
+
+.goal-progress-wrap {
+  margin-top: 6px;
+}
+
+.goal-subbox {
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  margin-top: 10px;
+}
+
+.goal-tranche-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.goal-tranche-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.goal-tranche-btn.done {
+  background: var(--up-bg);
+  border-color: var(--up-border);
+  color: var(--up-strong);
+}
+
+.goal-check-section {
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.goal-check-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.goal-check-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.goal-check-row.is-done {
+  opacity: 0.62;
+}
+
+.goal-check-row.is-done .goal-check-label span {
+  text-decoration: line-through;
+}
+
+.goal-check-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--text);
+  line-height: 1.4;
+  cursor: pointer;
+  flex: 1;
+}
+
+.goal-check-label input[type="checkbox"] {
+  margin-top: 2px;
+  accent-color: var(--blue);
+  flex-shrink: 0;
+}
+
+.goal-chk-del {
+  background: none;
+  border: none;
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+  padding: 2px 4px;
+  flex-shrink: 0;
+}
+
+.goal-add-chk-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.goal-chk-input {
+  flex: 1;
+  min-width: 0;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text-strong);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-family: inherit;
+}
+
+/* Toss-Style Per-Holding P&L List inside Goal Cards */
+.toss-hold-box {
+  margin-top: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 10px 12px 6px;
+}
+
+.toss-hold-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11.5px;
+  color: var(--muted);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.toss-hold-head strong {
+  color: var(--text-strong);
+}
+
+.toss-hold-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 2px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.toss-hold-row:last-child {
+  border-bottom: none;
+  padding-bottom: 5px;
+}
+
+.toss-hold-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.toss-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--blue-soft);
+  color: var(--blue);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  letter-spacing: -0.3px;
+}
+
+.toss-hold-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--text-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toss-hold-sub {
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.toss-hold-right {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.toss-hold-val {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--text-strong);
+}
+
+.toss-hold-pnl {
+  font-size: 11.5px;
+  font-weight: 700;
+  margin-top: 2px;
+}
+
+.toss-hold-actions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  margin-left: 2px;
+}
+
+.toss-mini-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--muted);
+  border-radius: 6px;
+  padding: 4px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.toss-mini-btn:active {
+  background: var(--surface-3);
+}
+
+.toss-mini-btn.del {
+  color: var(--down-strong);
+}
+
+/* Briefing Tab — 3 Proven Guardrails, Wall Street Fact Board, News Feed & Calendar Sync */
+.nav-item {
+  position: relative;
+}
+
+.nav-unread-dot {
+  display: none;
+  position: absolute;
+  top: 2px;
+  right: calc(50% - 15px);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--down);
+  border: 1.5px solid var(--surface);
+}
+
+.guard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.guard-item {
+  background: var(--surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 11px 12px;
+}
+
+.fact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+
+.fact-tile {
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.fact-name {
+  font-size: 10.5px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.fact-val {
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--text-strong);
+  margin-top: 2px;
+}
+
+.fact-delta {
+  font-size: 10.5px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+
+.news-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.news-row {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.news-row:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.news-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-strong);
+  line-height: 1.4;
+}
+
+.news-summary {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.45;
+  margin-top: 3px;
+}
+
+.cal-sync-bar {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr 0.72fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.cal-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  margin-top: 0 !important;
+  padding: 9px 6px !important;
+  font-size: 11.5px !important;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.gcal-mini-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  background: var(--blue-soft);
+  color: var(--blue);
+  border: 1px solid var(--blue-border);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-size: 10px;
+  font-weight: 800;
+  white-space: nowrap;
 }

@@ -1,6 +1,128 @@
 /* Automatic Monthly Asset Snapshot Recorder, Plan vs Actual Comparator & Touch/Drag Monthly Scrub HUD */
 
 import { state, saveLocalState, isDarkActive, fmtKrw, fmtKrwCompact } from "./state.js";
+import { fetchTickerChartData } from "./chart.js";
+
+// Proxy mapping for newly listed (< 4.5Y) ETFs -> underlying 5Y+ index/flagship ETFs
+const PROXY_5Y_MAP = {
+  "458730": { proxy: "SCHD", label: "SCHD 5년 지수 대체" },
+  "446720": { proxy: "SCHD", label: "SCHD 5년 지수 대체" },
+  "360750": { proxy: "VOO", label: "S&P500(VOO) 5년 대체" },
+  "379800": { proxy: "VOO", label: "S&P500(VOO) 5년 대체" },
+  "133690": { proxy: "QQQ", label: "나스닥100(QQQ) 5년 대체" },
+  "379810": { proxy: "QQQ", label: "나스닥100(QQQ) 5년 대체" },
+  "465580": { proxy: "XLK", label: "빅테크(XLK) 5년 대체" },
+  "441680": { proxy: "QQQ", label: "나스닥 커버드콜 보수 추정", capCagr: 9.5 },
+  "0167A0": { proxy: "005930", proxy2: "000660", label: "삼전·하이닉스 5년 평균 대체" },
+  "0051G0": { proxy: "QQQ", label: "신규 테마 → QQQ 5년 대체" },
+  JEPQ: { proxy: "QQQ", label: "상장 5년 미만 → 나스닥 인컴 추정", capCagr: 9.5 },
+  JEPI: { proxy: "VOO", label: "S&P 인컴 보수 추정", capCagr: 7.5 },
+};
+
+// Net annual dividend yield add-on (since raw price charts exclude reinvested cash dividends)
+const EST_NET_DIV_CAGR = {
+  SCHD: 3.0,
+  "458730": 3.0,
+  "446720": 3.0,
+  VYM: 2.5,
+  VIG: 1.5,
+  DGRO: 2.0,
+  JEPI: 6.5,
+  JEPQ: 8.0,
+  "441680": 8.0,
+  VOO: 1.1,
+  SPY: 1.1,
+  "360750": 1.1,
+  "379800": 1.1,
+  QQQ: 0.5,
+  QQQM: 0.5,
+  SGOV: 4.0,
+  TLT: 3.2,
+};
+
+async function computeSingleTicker5yCagr(ticker) {
+  const calcRawPriceCagr = async (tk) => {
+    const bundle = await fetchTickerChartData(tk);
+    const d = bundle?.d || [];
+    if (d.length < 200) return null;
+    const first = d[0];
+    const last = d[d.length - 1];
+    const yrs = (Date.parse(last.t) - Date.parse(first.t)) / (365.25 * 86400000);
+    if (yrs < 3.8 || first.c <= 0 || last.c <= 0) return null;
+    return (Math.pow(last.c / first.c, 1 / yrs) - 1) * 100;
+  };
+
+  let priceCagr = null;
+  let note = "실제 5년 데이터";
+  try {
+    priceCagr = await calcRawPriceCagr(ticker);
+  } catch (_) {}
+
+  const proxyInfo = PROXY_5Y_MAP[ticker];
+  if (priceCagr === null && proxyInfo) {
+    try {
+      const c1 = await calcRawPriceCagr(proxyInfo.proxy);
+      if (proxyInfo.proxy2) {
+        const c2 = await calcRawPriceCagr(proxyInfo.proxy2);
+        if (c1 !== null && c2 !== null) priceCagr = 0.5 * (c1 + c2);
+        else priceCagr = c1 ?? c2;
+      } else {
+        priceCagr = c1;
+      }
+      note = proxyInfo.label;
+    } catch (_) {}
+  }
+
+  if (priceCagr === null) {
+    return { cagrPct: 9.0, note: "기본 시장 평균(9%) 적용" };
+  }
+
+  let totalCagr = priceCagr + (EST_NET_DIV_CAGR[ticker] || 0.4);
+  if (proxyInfo && proxyInfo.capCagr) {
+    totalCagr = Math.min(totalCagr, proxyInfo.capCagr);
+  }
+  // Clamp extreme 5Y outlier individual stocks (e.g. +65%/yr or -25%/yr) to realistic forward 5Y range [-5%, +25%]
+  const clamped = Math.max(-5.0, Math.min(25.0, totalCagr));
+  if (clamped !== totalCagr) {
+    note += totalCagr > 25 ? " (장기 지속 상한 25% 보정)" : " (하한 보정)";
+  }
+  return { cagrPct: Number(clamped.toFixed(1)), note };
+}
+
+/**
+ * Compute portfolio-weighted historical 5Y CAGR across user's actual holdings (with proxy fallback for new ETFs).
+ */
+export async function computeHoldingsWeighted5yCagr(allItems) {
+  const totalVal = (allItems || []).reduce((a, x) => a + (x.valKrw || 0), 0);
+  if (totalVal <= 0) return null;
+
+  let weightedSum = 0;
+  const details = [];
+
+  for (const it of allItems) {
+    const w = (it.valKrw || 0) / totalVal;
+    if (w <= 0) continue;
+    if (it.kind === "custom") {
+      const cashRate = it.role === "defensive" ? 3.2 : 7.0;
+      weightedSum += w * cashRate;
+      details.push({ title: it.displayTitle || it.ticker, weightPct: Math.round(w * 100), cagrPct: cashRate, note: "현금·기타 추정" });
+    } else {
+      const res = await computeSingleTicker5yCagr(it.ticker);
+      weightedSum += w * res.cagrPct;
+      details.push({
+        title: it.displayTitle || it.ticker,
+        weightPct: Math.round(w * 100),
+        cagrPct: res.cagrPct,
+        note: res.note,
+      });
+    }
+  }
+
+  return {
+    portfolioCagrPct: Number(weightedSum.toFixed(1)),
+    details: details.sort((a, b) => b.weightPct - a.weightPct),
+  };
+}
 
 export function currentYm(now = new Date()) {
   const y = now.getFullYear();
@@ -41,11 +163,13 @@ export function autoRecordMonthlySnapshot({ totalValKrw, totalCostKrw, monthlyDi
 
   if (!state.assetPlan || !state.assetPlan.startYm) {
     state.assetPlan = {
+      mode: state.assetPlan?.mode === "manual" ? "manual" : "holdings",
       startYm: ym,
       initialManwon: Math.round(roundedVal / 10000),
       initialKrw: roundedVal,
       monthlyAddManwon: Math.max(10, Math.round((state.budgetKrw || 1000000) / 10000)),
-      expectedCagrPct: 10,
+      expectedCagrPct: Number(state.assetPlan?.expectedCagrPct ?? 10),
+      holdingsCagrPct: state.assetPlan?.holdingsCagrPct ?? null,
     };
   } else if (state.assetPlan.initialKrw === null || state.assetPlan.initialKrw === undefined) {
     if (state.assetPlan.initialManwon === null || state.assetPlan.initialManwon === undefined) {
@@ -106,7 +230,11 @@ export function expectedValueAtMonth(plan, monthIndex) {
       ? Math.max(0, Number(plan.initialKrw))
       : Math.max(0, Number(plan?.initialManwon || 0) * 10000);
   const addKrw = Math.max(0, Number(plan?.monthlyAddManwon || 0) * 10000);
-  const annualRate = Math.max(-0.5, Math.min(1.0, Number(plan?.expectedCagrPct || 0) / 100));
+  const rawRatePct =
+    plan?.mode === "holdings" && plan?.holdingsCagrPct !== null && plan?.holdingsCagrPct !== undefined
+      ? Number(plan.holdingsCagrPct)
+      : Number(plan?.expectedCagrPct || 0);
+  const annualRate = Math.max(-0.5, Math.min(1.0, rawRatePct / 100));
   const monthlyRate = Math.pow(1 + annualRate, 1 / 12) - 1;
 
   if (monthIndex <= 0) {
@@ -134,11 +262,13 @@ export function buildPlanVsActualSeries(currentTotalValKrw = 0) {
     state.assetPlan && state.assetPlan.startYm
       ? state.assetPlan
       : {
+          mode: state.assetPlan?.mode === "manual" ? "manual" : "holdings",
           startYm: history[0]?.ym || nowYm,
           initialManwon: Math.round(currentTotalValKrw / 10000),
           initialKrw: Math.round(currentTotalValKrw),
           monthlyAddManwon: Math.max(10, Math.round((state.budgetKrw || 1000000) / 10000)),
-          expectedCagrPct: 10,
+          expectedCagrPct: Number(state.assetPlan?.expectedCagrPct ?? 10),
+          holdingsCagrPct: state.assetPlan?.holdingsCagrPct ?? null,
         };
 
   const histByYm = Object.fromEntries(history.map((h) => [h.ym, h]));

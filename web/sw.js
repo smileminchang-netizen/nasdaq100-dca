@@ -1,4 +1,4 @@
-const CACHE_NAME = "n100-schd-pwa-v25-__APP_VERSION__";
+const CACHE_NAME = "n100-schd-pwa-v34-__APP_VERSION__";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -13,6 +13,8 @@ const APP_SHELL = [
   "./js/analytics.js",
   "./js/calculators.js",
   "./js/insights.js",
+  "./js/goals.js",
+  "./js/briefing.js",
   "./js/app.js",
   "./lib/lightweight-charts.min.js",
   "./manifest.webmanifest",

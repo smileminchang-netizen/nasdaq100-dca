@@ -69,11 +69,33 @@ def build_briefing_message(
             earnings_alerts.append(f"{s['ticker']}({d_label}, {s['earnings_date']})")
 
     lines: List[str] = []
-    lines.append("📊 [나스닥 100 · 대표 ETF · SCHD 아침 브리핑]")
+    lines.append("📊 [N100 아침 브리핑 · 3대 신호등 · 뉴스 요약]")
     lines.append(
         f"• VXN {macro.get('vxn', '-')} | Fear&Greed {macro.get('cnn_fear_greed', '-')} | "
         f"환율 ₩{fx:,.0f}/$"
     )
+
+    briefing = data.get("briefing") or {}
+    guardrails = briefing.get("guardrails") or []
+    if guardrails:
+        dot_map = {"green": "🟢", "yellow": "🟡", "red": "🔴"}
+        lines.append("\n🚦 3대 신호등")
+        for g in guardrails:
+            dot = dot_map.get(g.get("status", "yellow"), "🟡")
+            lines.append(f"  {dot} {g.get('title')}: {g.get('badge')} ({g.get('metric')})")
+
+    digest = briefing.get("digest_3lines") or []
+    if digest and briefing.get("ai_powered"):
+        lines.append("\n📰 오늘 시황 3줄 요약 (Gemini)")
+        for ln in digest[:3]:
+            lines.append(f"  • {ln}")
+
+    news_list = briefing.get("news") or []
+    if news_list:
+        lines.append("\n📌 주요 뉴스 TOP 3")
+        for art in news_list[:3]:
+            sm = art.get("summary") or art.get("title")
+            lines.append(f"  - {sm}")
 
     if etf_buys:
         eb_str = ", ".join(f"{e['signal_emoji']}{e['ticker']}({e['dca_score']}점)" for e in etf_buys[:6])

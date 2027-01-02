@@ -4,7 +4,7 @@
  */
 
 import { fmtKrwCompact, isDarkActive } from "./state.js";
-import { currentYm, addMonthsYm } from "./tracker.js";
+import { currentYm, addMonthsYm } from "./tracker.js?v=26";
 
 const monthlyCache = {};
 
@@ -157,7 +157,12 @@ export async function runPortfolioBacktest({ years = 10, mixQqqPct = 60, initial
   }
 
   const yrsActual = series.length / 12;
-  const summarize = (key, name, curve, color) => {
+  const qqqNetYieldAnnual = 0.0051;  // ~0.6% gross * 0.85 after US 15% withholding tax
+  const schdNetYieldAnnual = 0.0298; // ~3.5% gross * 0.85 after US 15% withholding tax
+  const lastQ = series[series.length - 1].qqq;
+  const lastS = series[series.length - 1].schd;
+
+  const summarize = (key, name, curve, color, endQVal, endSVal) => {
     const finalVal = curve[curve.length - 1] || 0;
     const profitKrw = Math.round(finalVal - totalInvested);
     const retPct = totalInvested > 0 ? (profitKrw / totalInvested) * 100 : 0;
@@ -167,6 +172,7 @@ export async function runPortfolioBacktest({ years = 10, mixQqqPct = 60, initial
         : 0;
     const ratios = curve.map((v, idx) => (principalCurve[idx] > 0 ? v / principalCurve[idx] : 1));
     const mddPct = calcMaxDrawdown(ratios);
+    const endMonthlyDivNetKrw = Math.round((endQVal * qqqNetYieldAnnual + endSVal * schdNetYieldAnnual) / 12);
     return {
       key,
       name,
@@ -174,6 +180,7 @@ export async function runPortfolioBacktest({ years = 10, mixQqqPct = 60, initial
       principalKrw: Math.round(totalInvested),
       profitKrw,
       finalVal: Math.round(finalVal),
+      endMonthlyDivNetKrw,
       retPct,
       cagrPct,
       mddPct,
@@ -191,10 +198,10 @@ export async function runPortfolioBacktest({ years = 10, mixQqqPct = 60, initial
     principalCurve,
     totalInvested: Math.round(totalInvested),
     strategies: {
-      smart: summarize("smart", `스마트 혼합 (${mixQqqPct}:${100 - mixQqqPct})`, smartCurve, "#2563eb"),
-      mix: summarize("mix", `정액 혼합 (${mixQqqPct}:${100 - mixQqqPct})`, mixCurve, "#059669"),
-      qqq: summarize("qqq", "QQQ 100%", qCurve, "#7c3aed"),
-      schd: summarize("schd", "SCHD 100%", sCurve, "#d97706"),
+      smart: summarize("smart", `스마트 혼합 (${mixQqqPct}:${100 - mixQqqPct})`, smartCurve, "#2563eb", smartQ * lastQ, smartS * lastS),
+      mix: summarize("mix", `정액 혼합 (${mixQqqPct}:${100 - mixQqqPct})`, mixCurve, "#059669", mixQ * lastQ, mixS * lastS),
+      qqq: summarize("qqq", "QQQ 100%", qCurve, "#7c3aed", qOnlyShares * lastQ, 0),
+      schd: summarize("schd", "SCHD 100%", sCurve, "#d97706", 0, sOnlyShares * lastS),
     },
   };
 }
@@ -307,15 +314,25 @@ export function attachBacktestScrub(chartContainer, hudEl, result, focusKey = nu
     const pct = pVal > 0 ? (gain / pVal) * 100 : 0;
     const gainCls = gain >= 0 ? "text-green" : "text-red";
 
+    const blendedYield =
+      activeStrat.key === "schd"
+        ? 0.0298
+        : activeStrat.key === "qqq"
+        ? 0.0051
+        : activeStrat.endMonthlyDivNetKrw && activeStrat.finalVal > 0
+        ? (activeStrat.endMonthlyDivNetKrw * 12) / activeStrat.finalVal
+        : 0.015;
+    const estMonDiv = Math.round((val * blendedYield) / 12);
+
     hudEl.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
         <span style="font-weight:800; color:var(--text-strong);">${yms[i]} <span style="color:${activeStrat.color}; font-size:11.5px;">· ${activeStrat.name}</span></span>
         <span class="${gainCls} sensitive-num" style="font-weight:800;">수익 ${gain >= 0 ? "+" : "-"}${fmtKrwCompact(Math.abs(gain))} (${pct >= 0 ? "+" : ""}${pct.toFixed(1)}%)</span>
       </div>
       <div style="font-size:11.5px; color:var(--muted); margin-top:3px;">
-        누적 원금 <strong class="sensitive-num" style="color:var(--text);">${fmtKrwCompact(pVal)}</strong>
-        + 예상 수익 <strong class="${gainCls} sensitive-num">${gain >= 0 ? "+" : "-"}${fmtKrwCompact(Math.abs(gain))}</strong>
-        = 최종 <strong class="sensitive-num" style="color:var(--text-strong);">${fmtKrwCompact(val)}</strong>
+        원금 <strong class="sensitive-num" style="color:var(--text);">${fmtKrwCompact(pVal)}</strong>
+        → 평가금 <strong class="sensitive-num" style="color:var(--text-strong);">${fmtKrwCompact(val)}</strong>
+        · 예상 월배당(세후) <strong class="text-green sensitive-num">${fmtKrwCompact(estMonDiv)}</strong>
       </div>
     `;
 

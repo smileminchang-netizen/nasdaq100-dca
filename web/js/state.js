@@ -27,10 +27,48 @@ export const ETF_CAT_KO = {
 };
 
 export const ACCOUNT_KO = {
-  general: "일반계좌",
-  isa: "ISA",
+  general: "해외주식 직투",
+  isa: "나무증권 ISA",
   pension: "연금·IRP",
+  goal_overseas_direct: "해외주식 직투",
+  goal_namu_isa: "나무증권 ISA",
+  goal_hanwha_irp: "한화생명 IRP",
+  goal_pension_fund: "증권사 연금저축",
+  goal_kis_dc: "한국투자 퇴직연금 DC",
 };
+
+export function getTaxBucket(accountId) {
+  if (!accountId || accountId === "general" || accountId === "goal_overseas_direct") return "general";
+  if (accountId === "isa" || accountId === "goal_namu_isa") return "isa";
+  if (
+    accountId === "pension" ||
+    accountId === "goal_hanwha_irp" ||
+    accountId === "goal_pension_fund" ||
+    accountId === "goal_kis_dc"
+  ) {
+    return "pension";
+  }
+  const matched = (state.goals || []).find((g) => g.id === accountId);
+  if (matched) {
+    if (matched.taxCategory === "isa") return "isa";
+    if (["irp", "pension", "dc"].includes(matched.taxCategory)) return "pension";
+  }
+  return "general";
+}
+
+export function getAccountDisplayName(accountId) {
+  if (!accountId) return "해외주식 직투";
+  const matched = (state.goals || []).find((g) => g.id === accountId);
+  if (matched && matched.name) return matched.name.replace(/\s*\([^)]*\)\s*/g, "").trim();
+  return ACCOUNT_KO[accountId] || "일반계좌";
+}
+
+export function mapLegacyAccountToGoalId(accountId) {
+  if (!accountId || accountId === "general") return "goal_overseas_direct";
+  if (accountId === "isa") return "goal_namu_isa";
+  if (accountId === "pension") return "goal_pension_fund";
+  return accountId;
+}
 
 export const state = {
   payload: null,
@@ -47,6 +85,7 @@ export const state = {
   reserveKrw: 500000,
   // Navigation Sub-Tabs (Option B Architecture)
   assetsSubTab: "holdings", // "holdings" | "trajectory" | "analytics"
+  holdingsAccountFilter: "all", // "all" | goal account id
   exploreSubTab: "overview",// "overview" | "stocks" | "etfs" | "kr"
   strategySubTab: "dca",    // "dca" | "avgcalc" | "backtest"
   dividendSubTab: "income", // "income" | "tax"
@@ -83,13 +122,16 @@ export const state = {
   rebalTarget: { growth: 60, dividend: 30, defensive: 10 },
   rebalAddManwon: 100,
   assetPlan: {
+    mode: "holdings", // "holdings" (내 보유 종목 과거 5년 데이터 기반) | "manual" (목표 수익률 직접 설정)
     startYm: "",
     initialManwon: null,
     initialKrw: null,
     monthlyAddManwon: 100,
     expectedCagrPct: 10,
+    holdingsCagrPct: null,
   },
   assetHistory: [],         // [{ ym, date, actualKrw, costKrw, monthlyDivKrw, fx, auto }]
+  goals: [],                // [{ id, name, role, badge, currentManwon, targetManwon, ... }]
   memos: {},
   trades: [],
   // Preferences, Theme & Advanced Analytics State
@@ -155,6 +197,7 @@ const PERSIST_KEYS = [
   "assetPlan",
   "planHorizonYears",
   "assetHistory",
+  "goals",
   "memos",
   "trades",
   "themeMode",
@@ -236,14 +279,17 @@ export function applySavedObject(saved) {
   }
   if (saved.assetPlan && typeof saved.assetPlan === "object") {
     state.assetPlan = {
+      mode: saved.assetPlan.mode === "manual" ? "manual" : "holdings",
       startYm: typeof saved.assetPlan.startYm === "string" ? saved.assetPlan.startYm : "",
       initialManwon: saved.assetPlan.initialManwon !== undefined ? saved.assetPlan.initialManwon : null,
       initialKrw: saved.assetPlan.initialKrw !== undefined ? saved.assetPlan.initialKrw : null,
       monthlyAddManwon: Number(saved.assetPlan.monthlyAddManwon ?? 100),
       expectedCagrPct: Number(saved.assetPlan.expectedCagrPct ?? 10),
+      holdingsCagrPct: saved.assetPlan.holdingsCagrPct ?? null,
     };
   }
   if (Array.isArray(saved.assetHistory)) state.assetHistory = saved.assetHistory;
+  if (Array.isArray(saved.goals) && saved.goals.length) state.goals = saved.goals;
   if (saved.memos && typeof saved.memos === "object") state.memos = saved.memos;
   if (Array.isArray(saved.trades)) state.trades = saved.trades;
   if (["light", "dark", "auto"].includes(saved.themeMode)) state.themeMode = saved.themeMode;

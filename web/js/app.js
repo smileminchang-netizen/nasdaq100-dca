@@ -7,6 +7,9 @@ import {
   SECTOR_KO,
   ETF_CAT_KO,
   ACCOUNT_KO,
+  getTaxBucket,
+  getAccountDisplayName,
+  mapLegacyAccountToGoalId,
   state,
   loadLocalState,
   saveLocalState,
@@ -29,7 +32,9 @@ import {
   applyThemeToDom,
 } from "./state.js";
 
-import { renderInsights } from "./insights.js?v=23";
+import { renderInsights } from "./insights.js?v=30";
+import { renderGoals, ensureGoalsInitialized } from "./goals.js?v=34";
+import { renderBriefing, markBriefingRead } from "./briefing.js?v=34";
 
 import {
   getEvaluatedStocks,
@@ -38,7 +43,7 @@ import {
   computeAllocationKrw,
   classifyAssetRole,
   computeCashflowRebalance,
-} from "./scoring.js?v=23";
+} from "./scoring.js?v=26";
 
 import {
   tvChartShellHtml,
@@ -49,16 +54,17 @@ import {
   mountTradingViewChart,
 } from "./chart.js";
 
-import { runPortfolioBacktest, renderBacktestSvg, attachBacktestScrub } from "./backtest.js?v=23";
+import { runPortfolioBacktest, renderBacktestSvg, attachBacktestScrub } from "./backtest.js?v=26";
 
 import {
+  computeHoldingsWeighted5yCagr,
   autoRecordMonthlySnapshot,
   buildPlanVsActualSeries,
   renderPlanVsActualSvg,
   attachTrackerScrub,
   upsertManualSnapshot,
   deleteSnapshot,
-} from "./tracker.js?v=23";
+} from "./tracker.js?v=26";
 
 import {
   encodeTransferCode,
@@ -93,9 +99,7 @@ function getHeaderTitleForTab(tab) {
     };
     return map[state.strategySubTab] || "매수 · 전략";
   }
-  if (tab === "dividend") {
-    return state.dividendSubTab === "tax" ? "절세 · 계좌" : "배당 · SCHD";
-  }
+  if (tab === "briefing") return "브리핑";
   return "내 자산";
 }
 
@@ -108,6 +112,10 @@ function switchTab(tab) {
   window.scrollTo({ top: 0, behavior: "instant" });
   if (tab === "strategy") {
     refreshBacktestUI();
+  }
+  if (tab === "briefing") {
+    markBriefingRead();
+    renderBriefing();
   }
 }
 
@@ -320,11 +328,11 @@ function renderHomeEtfs(etfs) {
   const pillEl = document.getElementById("homeEtfPillBar");
   const listEl = document.getElementById("etfSummaryList");
   const goBtn = document.getElementById("goAllEtfsBtn");
-  if (goBtn) goBtn.textContent = `전체 ${etfs.length}개 ETF 보기 →`;
+  if (goBtn) goBtn.textContent = `미국 ETF ${etfs.length}종 보기 →`;
 
   if (!etfs.length) {
     if (pillEl) pillEl.innerHTML = "";
-    listEl.innerHTML = `<div class="muted" style="font-size:12px; padding:8px;">ETF 데이터를 불러오는 중입니다.</div>`;
+    if (listEl) listEl.innerHTML = `<div class="muted" style="font-size:12px; padding:8px;">ETF 데이터를 불러오는 중입니다.</div>`;
     return;
   }
 
@@ -334,13 +342,14 @@ function renderHomeEtfs(etfs) {
 
   if (pillEl) {
     pillEl.innerHTML = `
-      <span class="badge badge-15">매수 추천 ${buyCnt}</span>
+      <span class="badge badge-15">ETF 매수 ${buyCnt}</span>
       <span class="badge badge-10">보통 ${holdCnt}</span>
-      <span class="badge ${avoidCnt > 0 ? "badge-00" : "badge-10"}">관망·비추천 ${avoidCnt}</span>
+      <span class="badge ${avoidCnt > 0 ? "badge-00" : "badge-10"}">관망 ${avoidCnt}</span>
     `;
   }
 
-  // Show priority 5 ETFs on Home (QQQM, VOO, SCHD, SOXX, JEPI/TLT or top-scored)
+  if (!listEl) return;
+
   const preferredOrder = ["QQQM", "QQQ", "VOO", "SCHD", "SOXX", "JEPQ", "TLT"];
   const picked = [];
   preferredOrder.forEach((tk) => {
@@ -851,7 +860,7 @@ function paintBacktestView(res) {
   const focus = state.btFocusStrategy;
   if (tag) tag.textContent = `${res.startYm} → ${res.endYm}`;
   if (note) {
-    note.textContent = `과거 실제 시장 흐름(${res.histBasisStart}~${res.histBasisEnd}, 배당 재투자 포함)을 ${res.startYm}~${res.endYm} 미래 적립에 투영 · 범례 또는 표 행을 탭하면 해당 전략만 강조됩니다.`;
+    note.textContent = `과거 흐름(${res.histBasisStart}~${res.histBasisEnd}) + 세후 배당 재투자 기준 · 전략을 누르면 강조돼요.`;
   }
 
   box.innerHTML = renderBacktestSvg(res, focus);
@@ -893,7 +902,10 @@ function paintBacktestView(res) {
             ${s.profitKrw >= 0 ? "+" : "-"}${fmtKrwCompact(Math.abs(s.profitKrw))}
             <div class="price-sub ${pCls}">${s.retPct >= 0 ? "+" : ""}${s.retPct.toFixed(1)}%</div>
           </td>
-          <td class="sensitive-num"><strong>${fmtKrwCompact(s.finalVal)}</strong></td>
+          <td class="sensitive-num">
+            <strong>${fmtKrwCompact(s.finalVal)}</strong>
+            <div class="price-sub text-green">월배당 ${fmtKrwCompact(s.endMonthlyDivNetKrw)}</div>
+          </td>
         </tr>`;
     })
     .join("");
@@ -926,7 +938,7 @@ async function refreshBacktestUI() {
 
 function renderSchd(generalOtherDivGrossKrw = 0, taxExemptCount = 0) {
   const schd = state.payload && state.payload.schd;
-  if (!schd) return;
+  if (!schd || !document.getElementById("schdYieldBadge")) return;
 
   const afterRate = 1 - (schd.us_withholding_tax_rate || 0.15);
   const taxFactor = state.schdTaxMode === "after" ? afterRate : 1.0;
@@ -998,70 +1010,29 @@ function renderSchd(generalOtherDivGrossKrw = 0, taxExemptCount = 0) {
     btn.classList.toggle("active", Number(btn.dataset.shares) === shares);
   });
 
-  // 20M KRW Financial Income Tax Check (ALL general-account holdings + user other income)
-  const thresholdKrw = Math.max(1000000, (Number(state.taxThresholdManwon) || 2000) * 10000);
+  // 20M KRW Financial Income Tax Status Badge (actual general-account holdings + user other income)
+  const thresholdKrw = Math.max(10000000, (Number(state.taxThresholdManwon) || 2000) * 10000);
   const manualOtherKrw = Math.max(0, (Number(state.otherFinIncomeManwon) || 0) * 10000);
-  const schdAccount = state.holdings.SCHD?.account || "general";
+  const actualSchdHeld = Object.entries(state.holdings || {}).reduce((acc, [k, h]) => {
+    if (!h || !h.qty) return acc;
+    const tk = h.ticker || k.split("@")[0];
+    if (tk === "SCHD" && getTaxBucket(h.account) === "general") return acc + Number(h.qty);
+    return acc;
+  }, 0);
   const perShareAnnualGrossKrw = annualPerShare * fx;
-  const schdGeneralGrossKrw = schdAccount === "general" ? shares * perShareAnnualGrossKrw : 0;
-
-  const nonSchdGeneralKrw = manualOtherKrw + generalOtherDivGrossKrw;
-  const remainingRoomForSchd = Math.max(0, thresholdKrw - nonSchdGeneralKrw);
-  const maxSafeShares = perShareAnnualGrossKrw > 0 ? Math.floor(remainingRoomForSchd / perShareAnnualGrossKrw) : 0;
-  const maxCapitalKrw = maxSafeShares * price * fx;
-  const maxMonthlyNetKrw = maxSafeShares * monthlyPerShare * afterRate * fx;
-
-  const totalGrossFinIncomeKrw = schdGeneralGrossKrw + nonSchdGeneralKrw;
-  const usagePct = thresholdKrw > 0 ? (totalGrossFinIncomeKrw / thresholdKrw) * 100 : 0;
-  const isOver = totalGrossFinIncomeKrw > thresholdKrw;
-  const isWarn = !isOver && usagePct >= 80;
-
-  document.getElementById("taxMaxShares").textContent = `${maxSafeShares.toLocaleString()}주`;
-  document.getElementById("taxMaxCapitalKrw").textContent = fmtKrw(maxCapitalKrw);
-  document.getElementById("taxMaxMonthlyNet").textContent = `월 세후 약 ${fmtKrw(maxMonthlyNetKrw)}`;
-  document.getElementById("taxUsageText").textContent =
-    `연 세전 금융소득: ${fmtKrw(totalGrossFinIncomeKrw)} / ${fmtKrw(thresholdKrw)}`;
-
-  const pctEl = document.getElementById("taxUsagePct");
-  const barEl = document.getElementById("taxUsageBar");
+  const totalGrossFinIncomeKrw = actualSchdHeld * perShareAnnualGrossKrw + generalOtherDivGrossKrw + manualOtherKrw;
   const badgeEl = document.getElementById("taxLimitStatusBadge");
-  pctEl.textContent = `${usagePct.toFixed(1)}%`;
-  barEl.style.width = `${Math.min(100, usagePct)}%`;
-
-  if (isOver) {
-    badgeEl.textContent = "기준 초과";
-    badgeEl.className = "badge badge-00";
-    pctEl.className = "text-red";
-    barEl.style.background = "#dc2626";
-    const excessKrw = totalGrossFinIncomeKrw - thresholdKrw;
-    document.getElementById("taxRemainSummary").innerHTML =
-      `<strong class="text-red">기준 초과 (+${fmtKrw(excessKrw)})</strong> · 초과분은 ISA / 연금저축·IRP 계좌로 분산을 권장합니다.`;
-  } else if (isWarn) {
-    badgeEl.textContent = "한도 근접";
-    badgeEl.className = "badge badge-05";
-    pctEl.className = "text-amber";
-    barEl.style.background = "#d97706";
-    const leftShares = Math.max(0, maxSafeShares - (schdAccount === "general" ? shares : 0));
-    document.getElementById("taxRemainSummary").innerHTML =
-      `기준선까지 <strong class="text-amber">${fmtKrw(thresholdKrw - totalGrossFinIncomeKrw)} 여유</strong> · 일반계좌 SCHD 약 <strong>${leftShares.toLocaleString()}주</strong> 추가 가능`;
-  } else {
-    badgeEl.textContent = "안전 구간";
-    badgeEl.className = "badge badge-15";
-    pctEl.className = "text-green";
-    barEl.style.background = "#059669";
-    const leftShares = Math.max(0, maxSafeShares - (schdAccount === "general" ? shares : 0));
-    document.getElementById("taxRemainSummary").innerHTML =
-      `기준선까지 <strong class="text-green">${fmtKrw(thresholdKrw - totalGrossFinIncomeKrw)} 여유</strong> · 일반계좌 SCHD 약 <strong>${leftShares.toLocaleString()}주</strong> 더 보유 가능`;
-  }
-
-  const acctBd = document.getElementById("taxAccountBreakdown");
-  if (acctBd) {
-    const parts = [
-      `SCHD(${ACCOUNT_KO[schdAccount]}): ${fmtKrw(schdGeneralGrossKrw)}`,
-      `기타 일반계좌 보유 배당: ${fmtKrw(generalOtherDivGrossKrw)}`,
-    ];
-    if (taxExemptCount > 0) parts.push(`ISA/연금 ${taxExemptCount}종목 비과세 제외`);
-    acctBd.textContent = parts.join(" · ");
+  if (badgeEl) {
+    if (totalGrossFinIncomeKrw > thresholdKrw) {
+      badgeEl.textContent = "종과세 초과";
+      badgeEl.className = "badge badge-00";
+    } else if (totalGrossFinIncomeKrw > 10000000) {
+      badgeEl.textContent = "1차(1천만) 초과";
+      badgeEl.className = "badge badge-05";
+    } else {
+      badgeEl.textContent = "안전 구간";
+      badgeEl.className = "badge badge-15";
+    }
   }
 
   // 10-Year Compounding Simulator (DRIP + Customizable Price Growth %)
@@ -1216,7 +1187,46 @@ function renderKrAssetsCard(krAssets) {
     .join("");
 }
 
+function getTotalHeldQty(ticker) {
+  let sum = 0;
+  Object.entries(state.holdings || {}).forEach(([k, h]) => {
+    if (!h || !h.qty) return;
+    const tk = h.ticker || k.split("@")[0];
+    if (tk === ticker) sum += Number(h.qty) || 0;
+  });
+  return sum;
+}
+
+function populateAccountSelects() {
+  const goals = ensureGoalsInitialized();
+  const optsHtml = goals
+    .map((g) => `<option value="${g.id}">${getAccountDisplayName(g.id)}</option>`)
+    .join("");
+  ["addHoldAccount", "customAssetAccount"].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prev = el.value;
+    el.innerHTML = optsHtml;
+    if (prev && goals.some((g) => g.id === prev)) el.value = prev;
+  });
+}
+
+function jumpToAddAssetForGoal(goalId) {
+  populateAccountSelects();
+  switchTab("assets");
+  switchAssetsSubTab("holdings");
+  const det = document.getElementById("assetFormDetails");
+  if (det) det.open = true;
+  const selStock = document.getElementById("addHoldAccount");
+  const selCustom = document.getElementById("customAssetAccount");
+  if (selStock && goalId) selStock.value = goalId;
+  if (selCustom && goalId) selCustom.value = goalId;
+  (det || document.getElementById("assetFormCard"))?.scrollIntoView({ behavior: "smooth", block: "start" });
+  showToast(`${getAccountDisplayName(goalId)} 계좌로 자산을 추가하세요`);
+}
+
 function renderPortfolioAndCalendar(evaluated, etfs) {
+  populateAccountSelects();
   const fx = getFx();
   const afterRate = 0.85;
   const schd = state.payload && state.payload.schd;
@@ -1284,12 +1294,15 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
     };
   });
 
-  // Decoupled: My Assets ONLY counts actual state.holdings + state.customAssets (never simulator schdShares!)
+  // Decoupled: My Assets ONLY counts actual state.holdings + state.customAssets (supports multiple accounts per ticker!)
   const stockItems = [];
-  Object.entries(state.holdings).forEach(([tk, h]) => {
+  Object.entries(state.holdings).forEach(([holdKey, h]) => {
     if (!h || !h.qty || h.qty <= 0) return;
+    const tk = h.ticker || holdKey.split("@")[0];
     const inf = infoMap[tk];
     if (!inf) return;
+    const accountId = mapLegacyAccountToGoalId(h.account || "goal_overseas_direct");
+    const taxBucket = getTaxBucket(accountId);
 
     if (inf.isKr) {
       const valKrw = h.qty * inf.priceKrw;
@@ -1302,10 +1315,12 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
       const krAfterRate = 0.846; // Korean dividend withholding tax 15.4%
       stockItems.push({
         kind: "stock",
+        holdKey,
         ticker: tk,
         displayTitle: inf.name,
         name: `${tk} · 국내 ${inf.isEtf ? "ETF" : "주식"}`,
-        account: h.account || "general",
+        account: taxBucket,
+        accountId,
         role: inf.role || "growth",
         qty: h.qty,
         price: inf.price,
@@ -1341,10 +1356,12 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
     const prevValKrw = dayChg !== -100 ? valKrw / (1 + dayChg / 100) : valKrw;
     stockItems.push({
       kind: "stock",
+      holdKey,
       ticker: tk,
       displayTitle: tk,
       name: inf.name,
-      account: h.account || "general",
+      account: taxBucket,
+      accountId,
       role: classifyAssetRole(tk, etfMap),
       qty: h.qty,
       price: inf.price,
@@ -1364,24 +1381,28 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
     });
   });
 
-  const customItems = (state.customAssets || []).map((c) => ({
-    kind: "custom",
-    id: c.id,
-    ticker: c.name,
-    displayTitle: c.name,
-    name: "현금 · 기타 자산",
-    account: "general",
-    role: c.role || "defensive",
-    dayChangePct: 0,
-    dayDeltaKrw: 0,
-    valKrw: Number(c.valueKrw) || 0,
-    costKrw: Number(c.costKrw) || Number(c.valueKrw) || 0,
-    hasCost: (Number(c.costKrw) || 0) > 0,
-    annualDivUsdGross: 0,
-    annualDivUsdNet: 0,
-    payMonths: [],
-    isKr: false,
-  }));
+  const customItems = (state.customAssets || []).map((c) => {
+    const accountId = mapLegacyAccountToGoalId(c.account || "goal_overseas_direct");
+    return {
+      kind: "custom",
+      id: c.id,
+      ticker: c.name,
+      displayTitle: c.name,
+      name: "펀드 · 현금 · 기타 자산",
+      account: getTaxBucket(accountId),
+      accountId,
+      role: c.role || "defensive",
+      dayChangePct: 0,
+      dayDeltaKrw: 0,
+      valKrw: Number(c.valueKrw) || 0,
+      costKrw: Number(c.costKrw) || Number(c.valueKrw) || 0,
+      hasCost: (Number(c.costKrw) || 0) > 0,
+      annualDivUsdGross: 0,
+      annualDivUsdNet: 0,
+      payMonths: [],
+      isKr: false,
+    };
+  });
 
   const allItems = [...stockItems, ...customItems].sort((a, b) => b.valKrw - a.valKrw);
 
@@ -1481,13 +1502,20 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
     }
   }
 
-  // Allocation bar
+  // Allocation bar (aggregated by ticker across multiple accounts so identical ETFs merge cleanly!)
   const palette = ["#2563eb", "#059669", "#7c3aed", "#d97706", "#0891b2", "#4f46e5", "#94a3b8"];
   if (totalValKrw > 0 && allItems.length) {
-    const topSlice = allItems.slice(0, 6);
-    const restVal = allItems.slice(6).reduce((a, x) => a + x.valKrw, 0);
+    const mergedMap = {};
+    allItems.forEach((x) => {
+      const key = x.kind === "stock" ? x.ticker : `custom:${x.displayTitle || x.ticker}`;
+      if (!mergedMap[key]) mergedMap[key] = { label: x.displayTitle || x.ticker, valKrw: 0 };
+      mergedMap[key].valKrw += x.valKrw || 0;
+    });
+    const mergedList = Object.values(mergedMap).sort((a, b) => b.valKrw - a.valKrw);
+    const topSlice = mergedList.slice(0, 6);
+    const restVal = mergedList.slice(6).reduce((a, x) => a + x.valKrw, 0);
     const segments = topSlice.map((x, idx) => ({
-      label: x.displayTitle || x.ticker,
+      label: x.label,
       pct: (x.valKrw / totalValKrw) * 100,
       color: palette[idx % palette.length],
     }));
@@ -1503,6 +1531,13 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
     document.getElementById("assetAllocLegend").innerHTML = `<span class="muted">자산을 추가하면 비중이 표시됩니다.</span>`;
   }
 
+  // Auto-open Add Asset accordion on first load when holdings are empty
+  const assetDetailsEl = document.getElementById("assetFormDetails");
+  if (assetDetailsEl && !assetDetailsEl.dataset.inited) {
+    assetDetailsEl.dataset.inited = "1";
+    assetDetailsEl.open = allItems.length === 0;
+  }
+
   // Auto-record current month's actual asset snapshot for Plan vs Actual tracking
   autoRecordMonthlySnapshot({
     totalValKrw,
@@ -1510,6 +1545,7 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
     monthlyDivKrw: (totalAnnDivUsdNet * fx) / 12,
     fx,
   });
+  refreshHoldings5yCagrAsync(allItems, totalValKrw);
   renderAssetTrajectory(totalValKrw);
 
   // Growth / Dividend / Defensive Rebalancing Card
@@ -1549,84 +1585,82 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
       .join("");
   }
 
-  // Overseas Capital Gains Tax (250만원 비과세 절세 익절 트래커 — US direct stocks/ETFs only)
-  const cgtBody = document.getElementById("cgtTrackerBody");
+  // Overseas Capital Gains Tax (250만원 비과세 절세 상태 배지 — US direct stocks/ETFs only)
   const cgtBadge = document.getElementById("cgtStatusBadge");
-  if (cgtBody) {
+  if (cgtBadge) {
     const generalStocksWithCost = stockItems.filter((it) => !it.isKr && it.account === "general" && it.hasCost);
-    const profitable = generalStocksWithCost
-      .map((it) => ({ ...it, gainKrw: it.valKrw - it.costKrw }))
-      .filter((it) => it.gainKrw > 0)
-      .sort((a, b) => b.gainKrw - a.gainKrw);
-    const totalUnrealizedGain = profitable.reduce((a, x) => a + x.gainKrw, 0);
-    const exemptionKrw = 2500000;
-    const harvestable = Math.min(totalUnrealizedGain, exemptionKrw);
-    const taxSave = Math.round(harvestable * 0.22);
-
+    const totalUnrealizedGain = generalStocksWithCost
+      .map((it) => it.valKrw - it.costKrw)
+      .filter((g) => g > 0)
+      .reduce((a, x) => a + x, 0);
     if (!generalStocksWithCost.length) {
-      if (cgtBadge) {
-        cgtBadge.textContent = "평단가 필요";
-        cgtBadge.className = "badge badge-10";
-      }
-      cgtBody.innerHTML = `<div class="muted" style="font-size:12px;">일반계좌 보유 종목에 평단가를 입력하면 연 250만 원 비과세 익절·재매수 절세액(최대 ₩55만/년)을 자동 계산합니다.</div>`;
+      cgtBadge.textContent = "평단가 필요";
+      cgtBadge.className = "badge badge-10";
     } else {
-      if (cgtBadge) {
-        cgtBadge.textContent = totalUnrealizedGain >= exemptionKrw ? "250만 절세 가능" : "공제 한도 내";
-        cgtBadge.className = totalUnrealizedGain > 0 ? "badge badge-15" : "badge badge-10";
-      }
-      const topPick = profitable[0];
-      let suggestLine = "현재 일반계좌 평가이익 종목이 없습니다.";
-      if (topPick) {
-        const gainPerShareKrw = (topPick.price - topPick.avgUsd) * fx;
-        const sellShares = gainPerShareKrw > 0 ? Math.min(topPick.qty, Math.floor(exemptionKrw / gainPerShareKrw)) : 0;
-        suggestLine =
-          sellShares > 0
-            ? `<strong class="text-accent">절세 가이드</strong> · <strong>${topPick.ticker}</strong> 약 <strong>${sellShares.toLocaleString()}주</strong> 익절 후 즉시 재매수 시 취득가액 상향 (약 ${fmtKrw(sellShares * gainPerShareKrw)} 비과세 실현)`
-            : `<strong class="text-accent">절세 가이드</strong> · <strong>${topPick.ticker}</strong> 평가이익 ${fmtKrw(topPick.gainKrw)} 전량 비과세 한도 내 실현 가능`;
-      }
-      cgtBody.innerHTML = `
-        <div class="cgt-box">
-          <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:4px;">
-            <span class="muted">일반계좌 총 평가이익</span>
-            <strong class="text-green sensitive-num">${fmtKrw(totalUnrealizedGain)}</strong>
-          </div>
-          <div style="display:flex; justify-content:space-between; font-size:12px;">
-            <span class="muted">올해 비과세 공제 활용 시 절세액 (22%)</span>
-            <strong class="text-accent sensitive-num">최대 ${fmtKrw(taxSave)}</strong>
-          </div>
-        </div>
-        <div style="font-size:11px; color:var(--text); line-height:1.5;">${suggestLine}</div>
-      `;
+      cgtBadge.textContent = totalUnrealizedGain >= 2500000 ? "250만 절세 가능" : "공제 한도 내";
+      cgtBadge.className = totalUnrealizedGain > 0 ? "badge badge-15" : "badge badge-10";
     }
   }
 
-  // 12-Month Dividend Calendar Bar Chart
+  // 12-Month Dividend Calendar Bar Chart (legacy optional DOM)
   const maxM = Math.max(...monthlyKrw, 1);
   const calTotalNote = document.getElementById("calTotalAnnNote");
   if (calTotalNote) calTotalNote.textContent = `연 총 ${fmtKrw(totalAnnDivUsdNet * fx)}`;
-  document.getElementById("divCalendarChart").innerHTML = monthlyKrw
-    .map((amt, idx) => {
-      const hPct = Math.max(4, Math.round((amt / maxM) * 100));
-      const opacity = amt > 0 ? 1 : 0.18;
-      return `
-        <div class="cal-col" title="${idx + 1}월: ${fmtKrw(amt)}">
-          <div class="cal-bar" style="height:${hPct}%; opacity:${opacity};"></div>
-          <div class="cal-lbl">${idx + 1}월</div>
-        </div>
-      `;
-    })
-    .join("");
+  const divCalEl = document.getElementById("divCalendarChart");
+  if (divCalEl) {
+    divCalEl.innerHTML = monthlyKrw
+      .map((amt, idx) => {
+        const hPct = Math.max(4, Math.round((amt / maxM) * 100));
+        const opacity = amt > 0 ? 1 : 0.18;
+        return `
+          <div class="cal-col" title="${idx + 1}월: ${fmtKrw(amt)}">
+            <div class="cal-bar" style="height:${hPct}%; opacity:${opacity};"></div>
+            <div class="cal-lbl">${idx + 1}월</div>
+          </div>
+        `;
+      })
+      .join("");
+  }
 
   const peakMonth = monthlyKrw.indexOf(Math.max(...monthlyKrw)) + 1;
-  document.getElementById("divCalendarNote").textContent =
-    maxM > 1
-      ? `가장 배당이 큰 달: ${peakMonth}월 (${fmtKrw(monthlyKrw[peakMonth - 1])}) · 월 평균 ${fmtKrw((totalAnnDivUsdNet * fx) / 12)}`
-      : "보유 배당 종목을 추가하면 월별 실지급 수령액이 표시됩니다.";
+  const divCalNote = document.getElementById("divCalendarNote");
+  if (divCalNote) {
+    divCalNote.textContent =
+      maxM > 1
+        ? `가장 배당이 큰 달: ${peakMonth}월 (${fmtKrw(monthlyKrw[peakMonth - 1])}) · 월 평균 ${fmtKrw((totalAnnDivUsdNet * fx) / 12)}`
+        : "보유 배당 종목을 추가하면 월별 실지급 수령액이 표시됩니다.";
+  }
 
-  // Detailed Holdings P&L List
+  // Account Filter Chips above Holdings List (mirrors Goals accounts)
+  const filterRow = document.getElementById("holdingsAccountFilter");
+  if (filterRow) {
+    const goalsList = ensureGoalsInitialized();
+    const acctSums = {};
+    allItems.forEach((it) => {
+      const aid = it.accountId || "goal_overseas_direct";
+      acctSums[aid] = (acctSums[aid] || 0) + (it.valKrw || 0);
+    });
+    const curFilter = state.holdingsAccountFilter || "all";
+    const chipBtns = [
+      `<button type="button" class="chip ${curFilter === "all" ? "active" : ""}" data-h-acct="all">전체 (${allItems.length})</button>`,
+      ...goalsList.map((g) => {
+        const sub = acctSums[g.id] || 0;
+        const lbl = getAccountDisplayName(g.id);
+        return `<button type="button" class="chip ${curFilter === g.id ? "active" : ""}" data-h-acct="${g.id}">${lbl}${sub > 0 ? ` ${fmtKrwCompact(sub)}` : ""}</button>`;
+      }),
+    ];
+    filterRow.innerHTML = chipBtns.join("");
+  }
+
+  const visibleItems =
+    state.holdingsAccountFilter && state.holdingsAccountFilter !== "all"
+      ? allItems.filter((it) => it.accountId === state.holdingsAccountFilter)
+      : allItems;
+
+  // Detailed Holdings P&L List (legacy container — null-safe now that holdings live inside unified Account Cards)
   const listEl = document.getElementById("holdingsList");
-  listEl.innerHTML = allItems.length
-    ? allItems
+  if (listEl) listEl.innerHTML = visibleItems.length
+    ? visibleItems
         .map((it) => {
           const pnlKrw = it.valKrw - it.costKrw;
           const pnlPct = it.costKrw > 0 ? (pnlKrw / it.costKrw) * 100 : 0;
@@ -1635,13 +1669,15 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
           const pnlBlock = it.hasCost
             ? `<span class="${pnlCls}" style="font-weight:800;">${pnlSign}${fmtKrw(Math.abs(pnlKrw))} (${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(1)}%)</span>`
             : `<span class="muted">평단가 미입력 (수정해서 입력)</span>`;
+          const acctCls = it.account === "isa" ? "isa" : it.account === "pension" ? "pension" : "";
+          const acctLbl = getAccountDisplayName(it.accountId);
 
           if (it.kind === "custom") {
             return `
               <div class="asset-card-row">
                 <div class="asset-row-top">
                   <div>
-                    <div class="ticker-code">${it.ticker} <span class="badge badge-10" style="font-size:10px; margin-left:4px;">기타</span></div>
+                    <div class="ticker-code">${it.ticker} <span class="acct-pill ${acctCls}">${acctLbl}</span></div>
                     <div class="price-sub">원금 <span class="sensitive-num">${fmtKrw(it.costKrw)}</span></div>
                   </div>
                   <div style="text-align:right;">
@@ -1677,7 +1713,6 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
             : it.isEtf
             ? `data-etf-chart="${it.ticker}"`
             : `data-ticker="${it.ticker}"`;
-          const acctCls = it.account === "isa" ? "isa" : it.account === "pension" ? "pension" : "";
           const krBadge = it.isKr ? `<span class="etf-cat-pill">국장</span>` : "";
           return `
             <div class="asset-card-row">
@@ -1686,7 +1721,7 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
                   <div class="ticker-code">
                     ${it.displayTitle || it.ticker}${krBadge}
                     <span class="price-sub">${it.qty.toLocaleString()}주</span>
-                    <span class="acct-pill ${acctCls}">${ACCOUNT_KO[it.account] || "일반계좌"}</span>
+                    <span class="acct-pill ${acctCls}">${acctLbl}</span>
                   </div>
                   <div class="ticker-name">${it.name} · ${curPxTxt}</div>
                 </div>
@@ -1698,8 +1733,8 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
               <div class="asset-row-bottom">
                 <span class="sensitive-num">${avgTxt} · ${dayTag}</span>
                 <div style="display:flex; gap:6px;">
-                  <button class="secondary-btn" data-edit-hold="${it.ticker}" style="padding:3px 8px; font-size:11px;" type="button">수정</button>
-                  <button class="secondary-btn" data-del-hold="${it.ticker}" style="padding:3px 8px; font-size:11px; color:var(--down-strong);" type="button">삭제</button>
+                  <button class="secondary-btn" data-edit-hold="${it.holdKey}" style="padding:3px 8px; font-size:11px;" type="button">수정</button>
+                  <button class="secondary-btn" data-del-hold="${it.holdKey}" style="padding:3px 8px; font-size:11px; color:var(--down-strong);" type="button">삭제</button>
                 </div>
               </div>
             </div>
@@ -1746,15 +1781,74 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
     monthlyKrw,
     rerender: renderAll,
   });
+
+  // Live two-way sync to Goals & Briefing tab
+  renderGoals(allItems, { onJumpAddAsset: jumpToAddAssetForGoal });
+  renderBriefing({ evaluated, etfs, krAssets });
 }
 
 // ---------------------------------------------------------------------------
 // Plan vs Actual Monthly Asset Trajectory Renderer
 // ---------------------------------------------------------------------------
 
+let lastHoldingsSig = "";
+let lastHoldingsCagrInfo = null;
+
+function refreshHoldings5yCagrAsync(allItems, totalValKrw) {
+  if (!state.assetPlan) state.assetPlan = { mode: "holdings", expectedCagrPct: 10 };
+  if (!allItems || !allItems.length || totalValKrw <= 0) {
+    lastHoldingsSig = "";
+    lastHoldingsCagrInfo = null;
+    state.assetPlan.holdingsCagrPct = 10;
+    return;
+  }
+  const sig = allItems.map((x) => `${x.ticker}:${Math.round((x.valKrw / totalValKrw) * 1000)}`).join("|");
+  if (sig === lastHoldingsSig && lastHoldingsCagrInfo) return;
+  lastHoldingsSig = sig;
+
+  computeHoldingsWeighted5yCagr(allItems)
+    .then((info) => {
+      if (!info || sig !== lastHoldingsSig) return;
+      lastHoldingsCagrInfo = info;
+      state.assetPlan.holdingsCagrPct = info.portfolioCagrPct;
+      saveLocalState();
+      renderAssetTrajectory(totalValKrw);
+    })
+    .catch(() => {});
+}
+
 function renderAssetTrajectory(currentTotalValKrw) {
   const series = buildPlanVsActualSeries(currentTotalValKrw);
   const { plan, summary, recordedRows } = series;
+  const isHoldingsMode = (plan.mode || "holdings") !== "manual";
+
+  document.querySelectorAll("#planModeToggle button").forEach((b) => {
+    b.classList.toggle("active", (b.dataset.pmode === "holdings") === isHoldingsMode);
+  });
+
+  const cagrBox = document.getElementById("holdingsCagrSummaryBox");
+  if (cagrBox) {
+    cagrBox.style.display = isHoldingsMode ? "block" : "none";
+    if (isHoldingsMode) {
+      if (lastHoldingsCagrInfo && lastHoldingsCagrInfo.details?.length) {
+        const rate = lastHoldingsCagrInfo.portfolioCagrPct;
+        const rCls = rate >= 0 ? "text-green" : "text-red";
+        const topLines = lastHoldingsCagrInfo.details
+          .slice(0, 4)
+          .map((d) => `${d.title} ${d.weightPct}% (<strong>${d.cagrPct >= 0 ? "+" : ""}${d.cagrPct}%</strong> · ${d.note})`)
+          .join(" · ");
+        cagrBox.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
+            <strong style="color:var(--text-strong);">내 종목 5년 평균 (배당 포함)</strong>
+            <strong class="${rCls}" style="font-size:13.5px;">연 ${rate >= 0 ? "+" : ""}${rate}%</strong>
+          </div>
+          <div class="muted" style="font-size:11px; line-height:1.45;">${topLines}</div>
+        `;
+      } else {
+        cagrBox.innerHTML = `<span class="muted">종목을 추가하면 과거 5년 평균 수익률로 자동 계산돼요. (없으면 기본 연 10%)</span>`;
+      }
+    }
+  }
 
   const badge = document.getElementById("trackerGapBadge");
   if (badge) {
@@ -1793,10 +1887,20 @@ function renderAssetTrajectory(currentTotalValKrw) {
   const sInit = document.getElementById("planInitialInput");
   const sAdd = document.getElementById("planMonthlyAddInput");
   const sCagr = document.getElementById("planCagrInput");
+  const sCagrLbl = document.getElementById("planCagrLabel");
   if (sYm && document.activeElement !== sYm) sYm.value = plan.startYm || series.startYm;
   if (sInit && document.activeElement !== sInit) sInit.value = Math.round(plan.initialManwon ?? 0);
   if (sAdd && document.activeElement !== sAdd) sAdd.value = Math.round(plan.monthlyAddManwon ?? 100);
-  if (sCagr && document.activeElement !== sCagr) sCagr.value = Number(plan.expectedCagrPct ?? 10);
+  if (sCagr) {
+    sCagr.disabled = isHoldingsMode;
+    sCagr.style.opacity = isHoldingsMode ? "0.65" : "1";
+    if (sCagrLbl) sCagrLbl.textContent = isHoldingsMode ? "자동 산출 연 수익률 (%)" : "목표 연 수익률 (%)";
+    if (document.activeElement !== sCagr) {
+      sCagr.value = isHoldingsMode
+        ? Number(plan.holdingsCagrPct ?? 10)
+        : Number(plan.expectedCagrPct ?? 10);
+    }
+  }
 
   const chartBox = document.getElementById("trackerChartContainer");
   if (chartBox) {
@@ -2376,8 +2480,8 @@ function syncSettingsUI() {
   const fxRounded = Math.round(getFx());
   const fxSchd = document.getElementById("fxInput");
   const fxSet = document.getElementById("settingsFxInput");
-  if (document.activeElement !== fxSchd) fxSchd.value = fxRounded;
-  if (document.activeElement !== fxSet) fxSet.value = fxRounded;
+  if (fxSchd && document.activeElement !== fxSchd) fxSchd.value = fxRounded;
+  if (fxSet && document.activeElement !== fxSet) fxSet.value = fxRounded;
 
   const fhInput = document.getElementById("finnhubKeyInput");
   if (fhInput && document.activeElement !== fhInput) fhInput.value = state.finnhubKey || "";
@@ -2458,6 +2562,7 @@ function getSearchableCatalog() {
     JEPI: "제피 월배당",
     QQQM: "큐큐큐엠 나스닥",
     QQQ: "큐큐큐 나스닥",
+    QLD: "큐엘디 나스닥2배 레버리지",
     VOO: "부 에스앤피 sp500",
     NVDA: "엔비디아",
     AAPL: "애플",
@@ -2521,7 +2626,7 @@ function renderTickerSuggestions(query, boxEl, onPick) {
   const cat = getSearchableCatalog();
   const matches = q
     ? cat.filter((x) => x.haystack.includes(q)).slice(0, 12)
-    : cat.filter((x) => ["458730", "360750", "133690", "SCHD", "QQQM", "VOO", "JEPQ", "NVDA", "AAPL", "005930"].includes(x.ticker));
+    : cat.filter((x) => ["458730", "360750", "133690", "SCHD", "QQQM", "QLD", "VOO", "JEPQ", "NVDA", "005930"].includes(x.ticker));
   if (!matches.length) {
     boxEl.innerHTML = `<div class="muted" style="padding:10px 12px; font-size:12px;">검색 결과가 없습니다.</div>`;
   } else {
@@ -2610,6 +2715,30 @@ function bindEvents() {
     btn.addEventListener("click", () => switchDividendSubTab(btn.dataset.dsub));
   });
 
+  // Plan Mode Toggle (Holdings 5Y Data vs Manual Target CAGR)
+  document.querySelectorAll("#planModeToggle button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.assetPlan = {
+        ...(state.assetPlan || {}),
+        mode: btn.dataset.pmode === "manual" ? "manual" : "holdings",
+      };
+      saveLocalState();
+      renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
+    });
+  });
+
+  // Market Pulse Toggle (Sector Heatmap vs Top 3 Movers)
+  document.querySelectorAll("#marketPulseToggle button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const isMovers = btn.dataset.mpulse === "movers";
+      document.querySelectorAll("#marketPulseToggle button").forEach((b) => b.classList.toggle("active", b === btn));
+      const hm = document.getElementById("marketPulseHeatmapWrap");
+      const mv = document.getElementById("marketPulseMoversWrap");
+      if (hm) hm.style.display = isMovers ? "none" : "block";
+      if (mv) mv.style.display = isMovers ? "block" : "none";
+    });
+  });
+
   // Plan Horizon (1Y / 3Y / 5Y / 10Y) selector in Asset Trajectory
   document.querySelectorAll("#planHorizonRow .chip").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -2623,7 +2752,9 @@ function bindEvents() {
   if (jumpAddBtn) {
     jumpAddBtn.addEventListener("click", () => {
       switchAssetsSubTab("holdings");
-      document.getElementById("assetFormCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      const det = document.getElementById("assetFormDetails");
+      if (det) det.open = true;
+      (det || document.getElementById("assetFormCard"))?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   }
 
@@ -2886,7 +3017,7 @@ function bindEvents() {
 
   // Sync SCHD Simulator from Actual Holdings (opt-in button, never auto-linked)
   document.getElementById("syncSchdFromHoldBtn")?.addEventListener("click", () => {
-    const heldSchd = Math.round(state.holdings.SCHD?.qty || 0);
+    const heldSchd = Math.round(getTotalHeldQty("SCHD"));
     if (heldSchd <= 0) {
       showToast("보유 자산에 등록된 SCHD가 없습니다");
       return;
@@ -3033,10 +3164,10 @@ function bindEvents() {
     if (unitSel) unitSel.value = isKr ? "KRW" : "USD";
   });
 
-  // Save Stock/ETF holding with Account tag (native KRW for Korean tickers, USD for US tickers)
+  // Save Stock/ETF holding per Account (allows holding the same ETF across multiple accounts!)
   document.getElementById("saveHoldingBtn").addEventListener("click", () => {
     const tk = document.getElementById("addHoldTicker").value;
-    const account = document.getElementById("addHoldAccount").value || "general";
+    const account = document.getElementById("addHoldAccount").value || "goal_overseas_direct";
     const qty = Math.max(0, Number(document.getElementById("addHoldQty").value) || 0);
     const avgRaw = Math.max(0, Number(document.getElementById("addHoldAvg").value) || 0);
     const unit = document.getElementById("addHoldAvgUnit").value;
@@ -3044,29 +3175,36 @@ function bindEvents() {
       showToast("종목과 보유 수량을 입력해 주세요");
       return;
     }
+    const holdKey = `${tk}@${account}`;
+    // Remove legacy bare ticker entry if it mapped to the same account to prevent duplicates
+    if (state.holdings[tk] && mapLegacyAccountToGoalId(state.holdings[tk].account) === account) {
+      delete state.holdings[tk];
+    }
+    const acctName = getAccountDisplayName(account);
     const krMatch = getEvaluatedKrAssets().find((k) => k.ticker === tk);
     if (krMatch) {
       const avgKrw = unit === "USD" ? Math.round(avgRaw * getFx()) : Math.round(avgRaw);
-      state.holdings[tk] = { qty, avgKrw, avgUsd: 0, currency: "KRW", account };
+      state.holdings[holdKey] = { ticker: tk, qty, avgKrw, avgUsd: 0, currency: "KRW", account };
       document.getElementById("addHoldQty").value = "";
       document.getElementById("addHoldAvg").value = "";
       saveLocalState();
       renderAll();
-      showToast(`${krMatch.name} ${qty}주 (${ACCOUNT_KO[account]}) 반영 완료`);
+      showToast(`${krMatch.name} ${qty}주 (${acctName}) 반영 · 목표 탭 자동 연동`);
       return;
     }
     const avgUsd = unit === "KRW" ? Math.round((avgRaw / getFx()) * 100) / 100 : avgRaw;
-    state.holdings[tk] = { qty, avgUsd, account };
+    state.holdings[holdKey] = { ticker: tk, qty, avgUsd, account };
     document.getElementById("addHoldQty").value = "";
     document.getElementById("addHoldAvg").value = "";
     saveLocalState();
     renderAll();
-    showToast(`${tk} ${qty}주 (${ACCOUNT_KO[account]}) 반영 완료`);
+    showToast(`${tk} ${qty}주 (${acctName}) 반영 · 목표 탭 자동 연동`);
   });
 
-  // Save Custom Asset with Role
+  // Save Custom Asset (Funds, TDF, Cash, Parking ETF) with Account & Role
   document.getElementById("saveCustomAssetBtn").addEventListener("click", () => {
     const name = document.getElementById("customAssetName").value.trim();
+    const account = document.getElementById("customAssetAccount")?.value || "goal_hanwha_irp";
     const role = document.getElementById("customAssetRole").value || "defensive";
     const costKrw = Math.max(0, Number(document.getElementById("customAssetCost").value) || 0);
     const valInput = Number(document.getElementById("customAssetVal").value);
@@ -3075,20 +3213,30 @@ function bindEvents() {
       showToast("자산 이름과 금액을 입력해 주세요");
       return;
     }
-    const existing = state.customAssets.find((c) => c.name === name);
+    const existing = state.customAssets.find(
+      (c) => c.name === name && mapLegacyAccountToGoalId(c.account) === account
+    );
     if (existing) {
       existing.costKrw = costKrw || valueKrw;
       existing.valueKrw = valueKrw;
       existing.role = role;
+      existing.account = account;
     } else {
-      state.customAssets.push({ id: "c_" + Date.now(), name, role, costKrw: costKrw || valueKrw, valueKrw });
+      state.customAssets.push({
+        id: "c_" + Date.now(),
+        name,
+        account,
+        role,
+        costKrw: costKrw || valueKrw,
+        valueKrw,
+      });
     }
     document.getElementById("customAssetName").value = "";
     document.getElementById("customAssetCost").value = "";
     document.getElementById("customAssetVal").value = "";
     saveLocalState();
     renderAll();
-    showToast(`「${name}」 자산 저장 완료`);
+    showToast(`「${name}」 (${getAccountDisplayName(account)}) 저장 · 목표 탭 연동`);
   });
 
   // Delegated clicks
@@ -3116,27 +3264,39 @@ function bindEvents() {
       toggleWatchlist(starBtn.dataset.star);
       return;
     }
+    const hAcctBtn = e.target.closest("[data-h-acct]");
+    if (hAcctBtn) {
+      state.holdingsAccountFilter = hAcctBtn.dataset.hAcct || "all";
+      renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
+      return;
+    }
     const editHold = e.target.closest("[data-edit-hold]");
     if (editHold) {
-      const tk = editHold.dataset.editHold;
+      const holdKey = editHold.dataset.editHold;
+      const h = state.holdings[holdKey];
+      const tk = h?.ticker || holdKey.split("@")[0];
       const isKr = getEvaluatedKrAssets().some((k) => k.ticker === tk);
-      const h = state.holdings[tk];
       switchTab("assets");
       switchAssetsSubTab("holdings");
+      const det = document.getElementById("assetFormDetails");
+      if (det) det.open = true;
       document.querySelector('#assetFormTypeToggle button[data-kind="stock"]').click();
       selectHoldingTicker(tk);
-      document.getElementById("addHoldAccount").value = h?.account || "general";
+      populateAccountSelects();
+      document.getElementById("addHoldAccount").value = mapLegacyAccountToGoalId(h?.account);
       document.getElementById("addHoldQty").value = h?.qty || "";
       document.getElementById("addHoldAvgUnit").value = isKr ? "KRW" : "USD";
       document.getElementById("addHoldAvg").value = isKr ? h?.avgKrw || "" : h?.avgUsd || "";
-      document.getElementById("assetFormCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      (det || document.getElementById("assetFormCard"))?.scrollIntoView({ behavior: "smooth", block: "start" });
       showToast(`${tk} 수정 모드 — 수정 후 저장하세요`);
       return;
     }
     const delHold = e.target.closest("[data-del-hold]");
     if (delHold) {
-      const tk = delHold.dataset.delHold;
-      delete state.holdings[tk];
+      const holdKey = delHold.dataset.delHold;
+      const h = state.holdings[holdKey];
+      const tk = h?.ticker || holdKey.split("@")[0];
+      delete state.holdings[holdKey];
       saveLocalState();
       renderAll();
       showToast(`${tk} 보유 목록에서 삭제`);
@@ -3148,12 +3308,17 @@ function bindEvents() {
       if (c) {
         switchTab("assets");
         switchAssetsSubTab("holdings");
+        const det = document.getElementById("assetFormDetails");
+        if (det) det.open = true;
         document.querySelector('#assetFormTypeToggle button[data-kind="custom"]').click();
+        populateAccountSelects();
         document.getElementById("customAssetName").value = c.name;
+        const accEl = document.getElementById("customAssetAccount");
+        if (accEl) accEl.value = mapLegacyAccountToGoalId(c.account);
         document.getElementById("customAssetRole").value = c.role || "defensive";
         document.getElementById("customAssetCost").value = c.costKrw;
         document.getElementById("customAssetVal").value = c.valueKrw;
-        document.getElementById("assetFormCard")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        (det || document.getElementById("assetFormCard"))?.scrollIntoView({ behavior: "smooth", block: "start" });
       }
       return;
     }
@@ -3200,7 +3365,7 @@ function bindEvents() {
       openStockDetail(mover.dataset.ticker);
       return;
     }
-    const row = e.target.closest(".stock-row[data-ticker], .asset-row-top[data-ticker]");
+    const row = e.target.closest(".stock-row[data-ticker], .asset-row-top[data-ticker], .toss-hold-row[data-ticker]");
     if (row) {
       openStockDetail(row.dataset.ticker);
       return;
@@ -3268,7 +3433,7 @@ function bindEvents() {
     });
   });
 
-  // SCHD, Tax, Simulator & FX inputs
+  // Optional SCHD / Tax / Simulator & Global FX inputs (null-safe after Dividend tab removal)
   const sharesInput = document.getElementById("schdSharesInput");
   const fxInput = document.getElementById("fxInput");
   const settingsFxInput = document.getElementById("settingsFxInput");
@@ -3280,16 +3445,16 @@ function bindEvents() {
   const simPriceInput = document.getElementById("simPriceGrowthInput");
   const simDripCheck = document.getElementById("simDripCheck");
 
-  sharesInput.value = state.schdShares;
-  goalInput.value = state.goalMonthlyManwon;
-  taxThresholdInput.value = state.taxThresholdManwon;
-  otherFinInput.value = state.otherFinIncomeManwon;
-  simAddInput.value = state.simMonthlyAddManwon;
-  simGrowthInput.value = state.simDivGrowthPct;
-  simPriceInput.value = state.simPriceGrowthPct;
-  simDripCheck.checked = state.simDrip;
+  if (sharesInput) sharesInput.value = state.schdShares;
+  if (goalInput) goalInput.value = state.goalMonthlyManwon;
+  if (taxThresholdInput) taxThresholdInput.value = state.taxThresholdManwon;
+  if (otherFinInput) otherFinInput.value = state.otherFinIncomeManwon;
+  if (simAddInput) simAddInput.value = state.simMonthlyAddManwon;
+  if (simGrowthInput) simGrowthInput.value = state.simDivGrowthPct;
+  if (simPriceInput) simPriceInput.value = state.simPriceGrowthPct;
+  if (simDripCheck) simDripCheck.checked = state.simDrip;
 
-  sharesInput.addEventListener("input", () => {
+  sharesInput?.addEventListener("input", () => {
     state.schdShares = Math.max(0, Number(sharesInput.value) || 0);
     saveLocalState();
     renderAll();
@@ -3304,10 +3469,10 @@ function bindEvents() {
       renderAll();
     }
   };
-  fxInput.addEventListener("input", () => onFxChange(fxInput.value));
-  settingsFxInput.addEventListener("input", () => onFxChange(settingsFxInput.value));
+  fxInput?.addEventListener("input", () => onFxChange(fxInput.value));
+  settingsFxInput?.addEventListener("input", () => onFxChange(settingsFxInput.value));
 
-  document.getElementById("resetFxBtn").addEventListener("click", () => {
+  document.getElementById("resetFxBtn")?.addEventListener("click", () => {
     if (state.payload && state.payload.schd && state.payload.schd.usd_krw) {
       state.fxRate = state.payload.schd.usd_krw;
       state.fxUserEdited = false;
@@ -3321,31 +3486,31 @@ function bindEvents() {
     saveLocalState();
     renderPortfolioAndCalendar(getEvaluatedStocks(), getEvaluatedEtfs());
   };
-  goalInput.addEventListener("input", () => {
+  goalInput?.addEventListener("input", () => {
     state.goalMonthlyManwon = Math.max(1, Number(goalInput.value) || 1);
     rerenderDividend();
   });
-  taxThresholdInput.addEventListener("input", () => {
+  taxThresholdInput?.addEventListener("input", () => {
     state.taxThresholdManwon = Math.max(100, Number(taxThresholdInput.value) || 2000);
     rerenderDividend();
   });
-  otherFinInput.addEventListener("input", () => {
+  otherFinInput?.addEventListener("input", () => {
     state.otherFinIncomeManwon = Math.max(0, Number(otherFinInput.value) || 0);
     rerenderDividend();
   });
-  simAddInput.addEventListener("input", () => {
+  simAddInput?.addEventListener("input", () => {
     state.simMonthlyAddManwon = Math.max(0, Number(simAddInput.value) || 0);
     rerenderDividend();
   });
-  simGrowthInput.addEventListener("input", () => {
+  simGrowthInput?.addEventListener("input", () => {
     state.simDivGrowthPct = Math.max(0, Number(simGrowthInput.value) || 0);
     rerenderDividend();
   });
-  simPriceInput.addEventListener("input", () => {
+  simPriceInput?.addEventListener("input", () => {
     state.simPriceGrowthPct = Math.max(0, Number(simPriceInput.value) || 0);
     rerenderDividend();
   });
-  simDripCheck.addEventListener("change", () => {
+  simDripCheck?.addEventListener("change", () => {
     state.simDrip = simDripCheck.checked;
     rerenderDividend();
   });
@@ -3353,7 +3518,7 @@ function bindEvents() {
   document.querySelectorAll("#schdPresets .chip").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.schdShares = Number(btn.dataset.shares);
-      sharesInput.value = state.schdShares;
+      if (sharesInput) sharesInput.value = state.schdShares;
       saveLocalState();
       renderAll();
     });

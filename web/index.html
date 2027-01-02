@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="./styles.css?v=__APP_VERSION__" />
+  <link rel="stylesheet" href="./styles.css?v=34" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
@@ -42,14 +42,14 @@
     </header>
 
     <!-- ===================================================================== -->
-    <!-- TAB 1: 내 자산 (HOME — Option B Primary Landing)                        -->
+    <!-- TAB 1: 내 자산 (HOME)                                                 -->
     <!-- ===================================================================== -->
     <section id="tab-assets" class="tab-panel active">
       <div class="card card-hero">
         <div class="card-title">
           <strong>총 보유 자산</strong>
           <div style="display:flex; align-items:center; gap:6px;">
-            <button id="exportReportBtn" class="secondary-btn" type="button" style="padding:4px 9px; font-size:11px;">리포트 저장</button>
+            <button id="exportReportBtn" class="secondary-btn" type="button" style="padding:4px 9px; font-size:11px;">리포트 이미지</button>
             <span id="assetCountBadge" class="badge badge-10">0종목</span>
           </div>
         </div>
@@ -58,7 +58,7 @@
 
         <div id="assetPnlBanner" class="pnl-banner flat">
           <div>
-            <div style="font-size:11.5px; color:var(--muted);">총 평가손익 (누적)</div>
+            <div style="font-size:11.5px; color:var(--muted);">평가손익</div>
             <div id="assetTotalPnlKrw" class="sensitive-num" style="font-size:19px; font-weight:800;">₩0</div>
           </div>
           <div style="text-align:right;">
@@ -69,12 +69,12 @@
 
         <div id="assetDailyBanner" class="pnl-banner flat" style="margin-top:8px; padding:10px 14px;">
           <div>
-            <div style="font-size:11.5px; color:var(--muted);">오늘 일간 변동 (국장 · 미장 합산)</div>
+            <div style="font-size:11.5px; color:var(--muted);">오늘 변동</div>
             <div id="assetDailyPnlKrw" class="sensitive-num" style="font-size:15px; font-weight:800;">₩0</div>
           </div>
           <div style="text-align:right;">
             <div id="assetDailyPnlPct" style="font-size:15px; font-weight:800;">0.00%</div>
-            <div class="price-sub">전일 종가 대비</div>
+            <div class="price-sub">전일 대비</div>
           </div>
         </div>
 
@@ -101,119 +101,118 @@
       <!-- Assets Sub-Navigation -->
       <div class="subnav-bar">
         <div class="segmented segmented-3" id="assetsSubTabToggle">
-          <button type="button" data-asub="holdings" class="active">보유 종목</button>
+          <button type="button" data-asub="holdings" class="active">계좌 · 목표</button>
           <button type="button" data-asub="trajectory">5년 흐름</button>
           <button type="button" data-asub="analytics">성과 · X-Ray</button>
         </div>
       </div>
 
-      <!-- Sub-panel 1A: Holdings List + Add/Edit + CSV/Backup -->
+      <!-- Sub-panel 1A: Unified Account Goals + Toss-style Holdings + Collapsible Add/Edit & CSV -->
       <div id="assets-sub-holdings" class="sub-panel active">
-        <div class="card">
-          <div class="card-title">
-            <strong>보유 종목 손익 내역</strong>
-            <button id="jumpAddAssetBtn" class="link-btn" type="button">+ 자산 추가·수정</button>
-          </div>
-          <div id="holdingsList"></div>
-        </div>
+        <div class="card" id="goalsSummaryCard"></div>
+        <div id="goalsCardsList"></div>
 
-        <div class="card" id="assetFormCard">
-          <div class="card-title">
-            <strong>보유 자산 추가 · 수정</strong>
-            <span class="muted" style="font-size:11.5px">국장(₩) · 미장($) 계좌별 분리</span>
-          </div>
-
-          <div class="segmented" id="assetFormTypeToggle">
-            <button type="button" data-kind="stock" class="active">국내 · 미국 주식/ETF</button>
-            <button type="button" data-kind="custom">현금 · 기타 자산</button>
-          </div>
-
-          <div id="assetFormStock">
-            <div class="input-grid" style="grid-template-columns: 1.35fr 0.65fr; margin-bottom:8px;">
-              <div class="field ticker-combo">
-                <label for="addHoldSearch">종목 · ETF 검색</label>
-                <input id="addHoldSearch" type="search" autocomplete="off" placeholder="티커·종목명 검색 (NVDA, SCHD, 타미당)" />
-                <select id="addHoldTicker" style="display:none;"></select>
-                <div id="addHoldSuggest" class="ticker-suggest"></div>
-                <div id="addHoldSelectedHint" class="ticker-selected-pill" style="display:none;"></div>
-              </div>
-              <div class="field">
-                <label for="addHoldAccount">계좌 구분</label>
-                <select id="addHoldAccount" class="select-input" style="padding:10px 8px; font-size:13px;">
-                  <option value="general">일반계좌</option>
-                  <option value="isa">ISA</option>
-                  <option value="pension">연금·IRP</option>
-                </select>
-              </div>
+        <details class="clean-details" id="assetFormDetails">
+          <summary>자산 추가 · 수정</summary>
+          <div class="details-body" id="assetFormCard">
+            <div class="segmented" id="assetFormTypeToggle">
+              <button type="button" data-kind="stock" class="active">국내 · 미국 주식/ETF</button>
+              <button type="button" data-kind="custom">현금 · 기타 자산</button>
             </div>
-            <div class="input-grid" style="grid-template-columns: 0.85fr 1fr 0.65fr; margin-bottom:8px;">
-              <div class="field">
-                <label for="addHoldQty">보유 수량</label>
-                <input id="addHoldQty" type="number" min="0" step="any" placeholder="예: 100" />
-              </div>
-              <div class="field">
-                <label for="addHoldAvg">매수 평단가</label>
-                <input id="addHoldAvg" type="number" min="0" step="any" placeholder="예: 32.5" />
-              </div>
-              <div class="field">
-                <label for="addHoldAvgUnit">단위</label>
-                <select id="addHoldAvgUnit" class="select-input" style="padding:9px 6px; font-size:12px;">
-                  <option value="USD">USD</option>
-                  <option value="KRW">KRW</option>
-                </select>
-              </div>
-            </div>
-            <button class="primary-btn" id="saveHoldingBtn" type="button" style="margin-top:2px;">종목 저장 / 업데이트</button>
-          </div>
 
-          <div id="assetFormCustom" style="display:none;">
-            <div class="input-grid" style="grid-template-columns: 1.3fr 0.7fr; margin-bottom:8px;">
-              <div class="field">
-                <label for="customAssetName">자산명 (예: 원화 예수금, 달러 현금)</label>
-                <input id="customAssetName" type="text" placeholder="예: 원화 예수금" />
+            <div id="assetFormStock">
+              <div class="input-grid" style="grid-template-columns: 1.35fr 0.65fr; margin-bottom:8px;">
+                <div class="field ticker-combo">
+                  <label for="addHoldSearch">종목 · ETF 검색</label>
+                  <input id="addHoldSearch" type="search" autocomplete="off" placeholder="티커·종목명 검색 (NVDA, QLD, 타미당)" />
+                  <select id="addHoldTicker" style="display:none;"></select>
+                  <div id="addHoldSuggest" class="ticker-suggest"></div>
+                  <div id="addHoldSelectedHint" class="ticker-selected-pill" style="display:none;"></div>
+                </div>
+                <div class="field">
+                  <label for="addHoldAccount">계좌 구분</label>
+                  <select id="addHoldAccount" class="select-input" style="padding:10px 8px; font-size:13px;">
+                    <option value="general">일반계좌</option>
+                    <option value="isa">ISA</option>
+                    <option value="pension">연금·IRP</option>
+                  </select>
+                </div>
               </div>
-              <div class="field">
-                <label for="customAssetRole">분류</label>
-                <select id="customAssetRole" class="select-input" style="padding:9px 6px; font-size:12px;">
-                  <option value="defensive">안전·현금</option>
-                  <option value="growth">성장</option>
-                  <option value="dividend">배당</option>
-                </select>
+              <div class="input-grid" style="grid-template-columns: 0.85fr 1fr 0.65fr; margin-bottom:8px;">
+                <div class="field">
+                  <label for="addHoldQty">보유 수량</label>
+                  <input id="addHoldQty" type="number" min="0" step="any" placeholder="예: 100" />
+                </div>
+                <div class="field">
+                  <label for="addHoldAvg">매수 평단가</label>
+                  <input id="addHoldAvg" type="number" min="0" step="any" placeholder="예: 32.5" />
+                </div>
+                <div class="field">
+                  <label for="addHoldAvgUnit">단위</label>
+                  <select id="addHoldAvgUnit" class="select-input" style="padding:9px 6px; font-size:12px;">
+                    <option value="USD">USD</option>
+                    <option value="KRW">KRW</option>
+                  </select>
+                </div>
               </div>
+              <button class="primary-btn" id="saveHoldingBtn" type="button" style="margin-top:2px;">종목 저장 / 업데이트</button>
             </div>
-            <div class="input-grid" style="margin-bottom:8px;">
-              <div class="field">
-                <label for="customAssetCost">투자 원금 (₩)</label>
-                <input id="customAssetCost" type="number" min="0" step="10000" placeholder="5000000" />
-              </div>
-              <div class="field">
-                <label for="customAssetVal">현재 평가금 (₩)</label>
-                <input id="customAssetVal" type="number" min="0" step="10000" placeholder="5400000" />
-              </div>
-            </div>
-            <button class="primary-btn" id="saveCustomAssetBtn" type="button" style="margin-top:2px;">기타 자산 저장</button>
-          </div>
-        </div>
 
-        <div class="card">
-          <div class="card-title">
-            <strong>증권사 거래내역 CSV · 백업</strong>
-            <span class="badge badge-10" style="font-size:10.5px;">로컬 처리</span>
+            <div id="assetFormCustom" style="display:none;">
+              <div class="input-grid" style="grid-template-columns: 1.25fr 0.75fr; margin-bottom:8px;">
+                <div class="field">
+                  <label for="customAssetName">자산명 (예: 나스닥 펀드, TDF 2050, 예수금)</label>
+                  <input id="customAssetName" type="text" placeholder="예: 미국나스닥 펀드" />
+                </div>
+                <div class="field">
+                  <label for="customAssetAccount">계좌 구분</label>
+                  <select id="customAssetAccount" class="select-input" style="padding:9px 6px; font-size:12px;">
+                    <option value="goal_hanwha_irp">한화생명 IRP</option>
+                    <option value="goal_pension_fund">증권사 연금저축</option>
+                    <option value="goal_kis_dc">한국투자 퇴직연금 DC</option>
+                    <option value="goal_namu_isa">나무증권 ISA</option>
+                    <option value="goal_overseas_direct">해외주식 직투</option>
+                  </select>
+                </div>
+              </div>
+              <div class="input-grid" style="grid-template-columns: 0.75fr 1fr 1fr; margin-bottom:8px;">
+                <div class="field">
+                  <label for="customAssetRole">분류</label>
+                  <select id="customAssetRole" class="select-input" style="padding:9px 6px; font-size:12px;">
+                    <option value="growth">성장</option>
+                    <option value="dividend">배당</option>
+                    <option value="defensive">안전·현금</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="customAssetCost">투자 원금 (₩)</label>
+                  <input id="customAssetCost" type="number" min="0" step="10000" placeholder="1200000" />
+                </div>
+                <div class="field">
+                  <label for="customAssetVal">현재 평가금 (₩)</label>
+                  <input id="customAssetVal" type="number" min="0" step="10000" placeholder="1300000" />
+                </div>
+              </div>
+              <button class="primary-btn" id="saveCustomAssetBtn" type="button" style="margin-top:2px;">펀드 · 기타 자산 저장</button>
+            </div>
           </div>
-          <p style="font-size:12px; color:var(--muted); margin:0 0 10px; line-height:1.5;">
-            거래내역 CSV를 업로드하면 외부 서버 전송 없이 기기 내부에서만 수량·평단가·계좌를 계산합니다.
-          </p>
-          <input id="csvFileInput" type="file" accept=".csv,text/csv" style="display:none;" />
-          <input id="jsonRestoreInput" type="file" accept=".json,application/json" style="display:none;" />
-          <div class="csv-actions">
-            <button class="primary-btn" id="importCsvBtn" type="button" style="margin-top:0; padding:9px; font-size:12.5px;">거래내역 CSV 불러오기</button>
-            <button class="secondary-btn" id="downloadSampleCsvBtn" type="button" style="padding:9px; font-size:12.5px;">CSV 샘플 양식</button>
+        </details>
+
+        <details class="clean-details">
+          <summary>CSV 불러오기 · 백업</summary>
+          <div class="details-body">
+            <input id="csvFileInput" type="file" accept=".csv,text/csv" style="display:none;" />
+            <input id="jsonRestoreInput" type="file" accept=".json,application/json" style="display:none;" />
+            <div class="csv-actions">
+              <button class="primary-btn" id="importCsvBtn" type="button" style="margin-top:0; padding:9px; font-size:12.5px;">CSV 불러오기</button>
+              <button class="secondary-btn" id="downloadSampleCsvBtn" type="button" style="padding:9px; font-size:12.5px;">샘플 받기</button>
+            </div>
+            <div class="csv-actions" style="margin-bottom:0;">
+              <button class="secondary-btn" id="exportBackupBtn" type="button" style="padding:8px; font-size:12.5px;">백업 저장</button>
+              <button class="secondary-btn" id="importBackupBtn" type="button" style="padding:8px; font-size:12.5px;">백업 복원</button>
+            </div>
           </div>
-          <div class="csv-actions" style="margin-bottom:0;">
-            <button class="secondary-btn" id="exportBackupBtn" type="button" style="padding:8px; font-size:12.5px;">기록 백업 (JSON)</button>
-            <button class="secondary-btn" id="importBackupBtn" type="button" style="padding:8px; font-size:12.5px;">백업 복원</button>
-          </div>
-        </div>
+        </details>
 
         <div class="card" id="tradeHistoryCard" style="display:none;">
           <div class="card-title">
@@ -228,9 +227,15 @@
       <div id="assets-sub-trajectory" class="sub-panel">
         <div class="card">
           <div class="card-title">
-            <strong>예상 vs 실제 자산 흐름 (장기 궤적)</strong>
+            <strong>5년 자산 흐름</strong>
             <span id="trackerGapBadge" class="badge badge-10">자동 기록</span>
           </div>
+
+          <div class="segmented" id="planModeToggle" style="margin-bottom:8px;">
+            <button type="button" data-pmode="holdings" class="active">내 종목 5년 기준</button>
+            <button type="button" data-pmode="manual">수익률 직접 입력</button>
+          </div>
+          <div id="holdingsCagrSummaryBox" class="bt-box" style="margin-bottom:10px; padding:9px 11px; font-size:11.5px;"></div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px; flex-wrap:wrap;">
             <div class="chip-row" id="planHorizonRow">
@@ -273,9 +278,9 @@
               <label for="planMonthlyAddInput">월 정기 매수액 (만원)</label>
               <input id="planMonthlyAddInput" type="number" min="0" step="10" value="100" />
             </div>
-            <div class="field">
-              <label for="planCagrInput">예상 연 수익률 (%)</label>
-              <input id="planCagrInput" type="number" min="0" max="30" step="0.5" value="10" />
+            <div class="field" id="planCagrFieldWrap">
+              <label for="planCagrInput" id="planCagrLabel">예상 연 수익률 (%)</label>
+              <input id="planCagrInput" type="number" min="-10" max="30" step="0.5" value="10" />
             </div>
           </div>
 
@@ -323,83 +328,62 @@
         </div>
       </div>
 
-      <!-- Sub-panel 1C: Deep Analytics, 3-Factor Attribution, XIRR/TWR, VOO/QQQ Benchmark, X-Ray, Look-Through & Crash Replay -->
+      <!-- Sub-panel 1C: Streamlined Analytics -->
       <div id="assets-sub-analytics" class="sub-panel">
         <div class="card">
           <div class="card-title">
-            <strong>수익 3요인 분해 · 평생 누적 원장</strong>
-            <span class="badge badge-10">주가 · 환율 · 배당</span>
+            <strong>주가 · 환율 손익</strong>
           </div>
-          <div class="input-grid" style="margin-bottom:8px;">
+          <div class="input-grid" style="margin-bottom:10px;">
             <div class="field">
-              <label for="fxCohortSelect">매수 환율 추정 기준 (모를 때 자동)</label>
+              <label for="fxCohortSelect">매수 환율 기준</label>
               <select id="fxCohortSelect" class="select-input" style="padding:8px; font-size:12.5px;">
-                <option value="avg_6m">최근 6개월 평균 환율</option>
-                <option value="avg_1y">최근 1년 평균 환율</option>
-                <option value="avg_2y" selected>최근 2년 적립 평균</option>
-                <option value="avg_3y">최근 3년 적립 평균</option>
-                <option value="avg_5y">최근 5년 적립 평균</option>
-                <option value="custom">직접 입력 (₩/$)</option>
+                <option value="avg_6m">최근 6개월 평균</option>
+                <option value="avg_1y">최근 1년 평균</option>
+                <option value="avg_2y" selected>최근 2년 평균</option>
+                <option value="avg_3y">최근 3년 평균</option>
+                <option value="avg_5y">최근 5년 평균</option>
+                <option value="custom">직접 입력</option>
               </select>
             </div>
             <div class="field" id="customAvgFxWrap" style="display:none;">
-              <label for="customAvgFxInput">내 평균 매수 환율 (₩)</label>
+              <label for="customAvgFxInput">매수 환율 (₩)</label>
               <input id="customAvgFxInput" type="number" min="850" max="2200" step="10" value="1330" />
             </div>
-            <div class="field">
-              <label for="manualCumDivInput">누적 수령 배당 (만원 · 비우면 자동)</label>
-              <input id="manualCumDivInput" type="number" min="0" step="10" placeholder="자동 추정" />
-            </div>
-          </div>
-          <div class="field" style="margin-bottom:10px;">
-            <label for="manualRealizedInput">과거 확정 실현손익 보정 (만원 · 선택)</label>
-            <input id="manualRealizedInput" type="number" step="10" placeholder="0" />
           </div>
           <div id="attrBody"></div>
         </div>
 
         <div class="card">
           <div class="card-title">
-            <strong>진짜 수익률 (XIRR · TWR) &amp; VOO/QQQ 대결</strong>
-            <span class="badge badge-10">동시 적립 비교</span>
-          </div>
-          <div id="perfBody"></div>
-          <div id="benchBody"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>포트폴리오 100점 건강검진 (X-Ray)</strong>
-            <span class="badge badge-10">8대 진단 규칙</span>
+            <strong>포트폴리오 점수</strong>
           </div>
           <div id="xrayBody"></div>
         </div>
 
         <div class="card">
           <div class="card-title">
-            <strong>ETF 속살 투시 · 실질 종목 중복도</strong>
-            <span class="badge badge-10">Look-Through</span>
+            <strong>ETF 종목 중복</strong>
           </div>
           <div id="lookBody"></div>
         </div>
 
         <div class="card">
           <div class="card-title">
-            <strong>역사적 위기 스트레스 테스트</strong>
-            <span class="badge badge-00">Crash Replay</span>
+            <strong>해외 양도세 절세 (250만)</strong>
+            <span id="cgtStatusBadge" class="badge badge-10">-</span>
           </div>
-          <div class="chip-row" id="crashRow" style="margin-bottom:10px;"></div>
-          <div id="crashBody"></div>
-        </div>
-
-        <div class="card" style="padding:14px 18px;">
-          <button id="exportReportBtn2" class="primary-btn" type="button" style="margin-top:0;">월간 내 투자 리포트 카드 이미지 저장 (PNG)</button>
+          <div class="field" style="margin-bottom:10px;">
+            <label for="cgtRealizedInput">올해 실현손익 (만원)</label>
+            <input id="cgtRealizedInput" type="number" step="10" placeholder="0" />
+          </div>
+          <div id="tlhBody"></div>
         </div>
       </div>
     </section>
 
     <!-- ===================================================================== -->
-    <!-- TAB 2: 시장 · 탐색 (Market Pulse, Watchlist, N100, US ETFs, KRX)       -->
+    <!-- TAB 2: 시장 · 탐색 (Streamlined Market Pulse, Watchlist, Screeners)   -->
     <!-- ===================================================================== -->
     <section id="tab-explore" class="tab-panel">
       <div class="subnav-bar">
@@ -411,11 +395,11 @@
         </div>
       </div>
 
-      <!-- Sub-panel 2A: Market Overview & Watchlist -->
+      <!-- Sub-panel 2A: Clean 5-Card Market Overview -->
       <div id="explore-sub-overview" class="sub-panel active">
         <div class="card">
           <div class="card-title">
-            <strong>시장 심리 게이지</strong>
+            <strong>시장 심리</strong>
             <span id="macroLabel" class="badge badge-10">-</span>
           </div>
 
@@ -446,81 +430,77 @@
             <div id="signalBreadthBar" class="breadth-bar"></div>
             <div id="signalBreadthLegend" class="breadth-legend"></div>
           </div>
+
+          <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border-subtle); display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+            <div id="homeEtfPillBar" class="etf-quick-summary" style="margin:0;"></div>
+            <button id="goAllEtfsBtn" class="link-btn" type="button">미국 ETF 전체 보기 →</button>
+          </div>
         </div>
 
         <div class="card">
           <div class="card-title">
-            <strong>관심종목 · ETF 워치리스트</strong>
-            <span class="muted" style="font-size:11.5px">탭해서 5년 차트 · 분석</span>
+            <strong>관심 종목</strong>
           </div>
           <div id="watchlistContainer"></div>
         </div>
 
         <div class="card">
           <div class="card-title">
-            <strong>5년 원/달러 환율 밴드 · 환전 타이밍</strong>
-            <button id="openFxChartBtn" class="link-btn" type="button">5년 환율 차트 →</button>
+            <strong>원/달러 환율</strong>
+            <button id="openFxChartBtn" class="link-btn" type="button">5년 차트 →</button>
           </div>
           <div id="fxBandBody"></div>
         </div>
 
         <div class="card">
           <div class="card-title">
-            <strong>중장기 추세 · 시그널 전환 브리핑</strong>
-            <span class="muted" style="font-size:11px">단기 노이즈 제거</span>
+            <strong>눌림목 · 과열 종목</strong>
           </div>
           <div class="chip-row" style="margin-bottom:10px;">
-            <button class="chip" data-mh-yr="1W" type="button">1주 전 대비</button>
-            <button class="chip active" data-mh-yr="1M" type="button">1개월 전 대비</button>
-            <button class="chip" data-mh-yr="3M" type="button">3개월 전 대비</button>
-            <button class="chip" data-mh-yr="6M" type="button">6개월 전 대비</button>
+            <button class="chip" data-mh-yr="1W" type="button">1주</button>
+            <button class="chip active" data-mh-yr="1M" type="button">1개월</button>
+            <button class="chip" data-mh-yr="3M" type="button">3개월</button>
+            <button class="chip" data-mh-yr="6M" type="button">6개월</button>
           </div>
           <div id="moverBody"></div>
         </div>
 
         <div class="card">
           <div class="card-title">
-            <strong>실적 · 배당락 · FOMC/CPI 통합 캘린더</strong>
-            <label class="inline-check" style="font-size:11.5px;">
-              <input id="calMineToggle" type="checkbox" /> 내 종목만
-            </label>
-          </div>
-          <div id="calBody"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>대표 ETF 매수 · 비추천 요약</strong>
-            <button id="goAllEtfsBtn" class="link-btn" type="button">전체 ETF 보기 →</button>
-          </div>
-          <div id="homeEtfPillBar" class="etf-quick-summary"></div>
-          <div id="etfSummaryList"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>당일 등락 상위 · 하위</strong>
-            <span class="muted" style="font-size:11.5px">나스닥 100 기준</span>
-          </div>
-          <div class="movers-grid">
-            <div>
-              <div class="mover-col-title text-green">상승 TOP 3</div>
-              <div id="topGainersList"></div>
+            <strong>섹터 · 오늘 등락</strong>
+            <div class="segmented" id="marketPulseToggle" style="margin-bottom:0; width:154px;">
+              <button type="button" data-mpulse="heatmap" class="active">섹터</button>
+              <button type="button" data-mpulse="movers">등락 TOP3</button>
             </div>
-            <div>
-              <div class="mover-col-title text-red">하락 TOP 3</div>
-              <div id="topLosersList"></div>
+          </div>
+          <div id="marketPulseHeatmapWrap">
+            <div id="sectorHeatmap" class="heatmap-grid"></div>
+          </div>
+          <div id="marketPulseMoversWrap" style="display:none;">
+            <div class="movers-grid">
+              <div>
+                <div class="mover-col-title text-green">상승 TOP 3</div>
+                <div id="topGainersList"></div>
+              </div>
+              <div>
+                <div class="mover-col-title text-red">하락 TOP 3</div>
+                <div id="topLosersList"></div>
+              </div>
             </div>
           </div>
         </div>
 
-        <div class="card">
-          <div class="card-title">
-            <strong>섹터 히트맵</strong>
-            <span class="muted" style="font-size:11.5px">탭해서 섹터 필터</span>
+        <details class="clean-details">
+          <summary>실적 · 배당 · 주요 일정</summary>
+          <div class="details-body">
+            <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+              <label class="inline-check" style="font-size:11.5px;">
+                <input id="calMineToggle" type="checkbox" /> 내 종목만 보기
+              </label>
+            </div>
+            <div id="calBody"></div>
           </div>
-          <div id="sectorHeatmap" class="heatmap-grid"></div>
-        </div>
+        </details>
       </div>
 
       <!-- Sub-panel 2B: Nasdaq-100 Screener -->
@@ -578,7 +558,7 @@
           </div>
 
           <div style="display:flex; gap:6px; margin-bottom:8px;">
-            <input id="etfSearchInput" class="search-input" type="search" placeholder="ETF 티커 또는 이름 검색 (QQQM, SCHD, TLT)" />
+            <input id="etfSearchInput" class="search-input" type="search" placeholder="ETF 티커 또는 이름 검색 (QQQM, QLD, SCHD, TLT)" />
             <select id="etfSortSelect" class="select-input" style="width:120px; font-size:12.5px;">
               <option value="score" selected>매수점수순</option>
               <option value="dividend">배당률순</option>
@@ -607,14 +587,14 @@
           </div>
 
           <div style="display:flex; justify-content:space-between; align-items:center;">
-            <span class="muted" style="font-size:11.5px;">★ 탭 시 매수·리밸런싱 배분기에 포함</span>
+            <span class="muted" style="font-size:11.5px;">★ 탭 시 관심종목 등록 · 행 탭 시 5년 차트</span>
             <button class="secondary-btn" id="openEtfCompareBtn" type="button" style="padding:6px 11px; font-size:11.5px;">ETF 1:1 비교</button>
           </div>
         </div>
 
         <div class="card" id="exploreEtfsCard">
           <div class="card-title">
-            <strong>대표 ETF 매수 · 비추천 스크리너</strong>
+            <strong>미국 ETF</strong>
             <span id="etfExploreCount" class="muted">0개</span>
           </div>
           <div id="etfExploreList"></div>
@@ -625,8 +605,8 @@
       <div id="explore-sub-kr" class="sub-panel">
         <div class="card">
           <div class="card-title">
-            <strong>국내 주식 · 연금/ISA 필수 미국ETF (12선)</strong>
-            <span class="muted" style="font-size:11.5px">타미당 · TIGER S&amp;P500 포함</span>
+            <strong>국내 주식 · ETF</strong>
+            <span class="muted" style="font-size:11.5px">12종</span>
           </div>
           <div id="krAssetsList"></div>
         </div>
@@ -634,7 +614,7 @@
     </section>
 
     <!-- ===================================================================== -->
-    <!-- TAB 3: 매수 · 리밸런싱 (DCA Execution, No-Sell Rebalancing, Backtest)  -->
+    <!-- TAB 3: 매수 · 전략 (DCA Execution, Avg Cost, Forward Projection/FIRE) -->
     <!-- ===================================================================== -->
     <section id="tab-strategy" class="tab-panel">
       <div class="subnav-bar">
@@ -645,22 +625,21 @@
         </div>
       </div>
 
-      <!-- Sub-panel 3A: Periodic DCA & No-Sell Cashflow Rebalancing -->
+      <!-- Sub-panel 3A: Periodic DCA & Collapsible Spiderweb / Rebalancing -->
       <div id="strategy-sub-dca" class="sub-panel active">
         <div class="card">
           <div class="card-title">
-            <strong>이번 회차 분할매수 · 대기 현금</strong>
+            <strong>이번 달 분할매수</strong>
             <span class="muted" style="font-size:11.5px" id="allocFxLabel">-</span>
           </div>
 
           <div style="margin-bottom:12px; padding-bottom:12px; border-bottom:1px solid var(--border-subtle);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-              <span style="font-size:12px; font-weight:700; color:var(--text-strong);">내 매수 대상 종목 (1주 단위 정수 매수)</span>
-              <span class="muted" style="font-size:11px;">직접 지정</span>
+              <span style="font-size:12px; font-weight:700; color:var(--text-strong);">매수 종목 (1주 단위)</span>
             </div>
             <div id="dcaSelectedChips" class="chip-row" style="flex-wrap:wrap; margin-bottom:8px;"></div>
             <div class="ticker-combo">
-              <input id="dcaTickerSearch" class="search-input" type="search" autocomplete="off" placeholder="매수할 종목 검색 후 탭해 추가 (QQQM, JEPQ, 타미당, NVDA)" style="padding:9px 11px; font-size:12.5px;" />
+              <input id="dcaTickerSearch" class="search-input" type="search" autocomplete="off" placeholder="종목 검색 후 추가 (QQQM, QLD, 타미당)" style="padding:9px 11px; font-size:12.5px;" />
               <select id="dcaAddTickerSelect" style="display:none;"></select>
               <div id="dcaTickerSuggest" class="ticker-suggest"></div>
             </div>
@@ -668,11 +647,11 @@
 
           <div class="input-grid">
             <div class="field">
-              <label for="budgetInput" id="budgetLabel">1회 정기 예산 (₩)</label>
+              <label for="budgetInput" id="budgetLabel">1회 예산 (₩)</label>
               <input id="budgetInput" type="number" min="0" step="50000" value="1000000" />
             </div>
             <div class="field">
-              <label for="reserveInput" id="reserveLabel">대기 현금 잔액 (₩)</label>
+              <label for="reserveInput" id="reserveLabel">대기 현금 (₩)</label>
               <input id="reserveInput" type="number" min="0" step="50000" value="500000" />
             </div>
           </div>
@@ -680,14 +659,14 @@
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; gap:6px;">
             <div class="segmented" id="weightModeToggle" style="margin-bottom:0; width:196px;">
               <button type="button" data-wmode="equal" class="active">균등 비중</button>
-              <button type="button" data-wmode="custom">목표 비중(%)</button>
+              <button type="button" data-wmode="custom">직접 비중(%)</button>
             </div>
-            <span id="weightSumBadge" class="muted" style="font-size:11.5px;">지정 종목 균등</span>
+            <span id="weightSumBadge" class="muted" style="font-size:11.5px;">균등</span>
           </div>
 
           <div class="segmented" id="remainderModeToggle" style="margin-bottom:10px;">
-            <button type="button" data-rmode="reserve" class="active">1주 미만 잔돈 → 대기현금</button>
-            <button type="button" data-rmode="fill">잔돈으로 싼 종목 1주 추가</button>
+            <button type="button" data-rmode="reserve" class="active">남은 돈 저금</button>
+            <button type="button" data-rmode="fill">남은 돈 1주 더 매수</button>
           </div>
 
           <div id="customWeightsEditor" class="weight-editor-box" style="display:none;"></div>
@@ -704,7 +683,7 @@
               <div class="price-sub sensitive-num" id="allocDeltaSub">$0</div>
             </div>
             <div>
-              <div class="macro-label">매수 후 현금</div>
+              <div class="macro-label">남는 현금</div>
               <div class="macro-val text-green sensitive-num" id="allocEndReserve" style="font-size:14.5px;">₩0</div>
               <div class="price-sub sensitive-num" id="allocEndReserveSub">$0</div>
             </div>
@@ -714,69 +693,66 @@
 
           <label class="inline-check" style="margin-top:10px;">
             <input id="autoRecordBuyCheck" type="checkbox" checked />
-            <span>매수 완료 시 보유자산(평단가) · 매매이력 자동 반영</span>
+            <span>매수 후 내 자산에 자동 반영</span>
           </label>
-          <button class="primary-btn" id="applyReserveBtn" type="button">이번 회차 매수 완료 · 잔액 반영</button>
+          <button class="primary-btn" id="applyReserveBtn" type="button">매수 완료 기록</button>
         </div>
 
-        <div class="card">
-          <div class="card-title">
-            <strong>지정가 그물망 (Spiderweb) 3단계 예약주문표</strong>
-            <span class="badge badge-10">LOC · 지정가</span>
+        <details class="clean-details" open>
+          <summary>3단계 지정가 주문표</summary>
+          <div class="details-body">
+            <div class="chip-row" style="margin-bottom:10px;">
+              <button class="chip" data-spider="tight" type="button">적극</button>
+              <button class="chip active" data-spider="standard" type="button">표준</button>
+              <button class="chip" data-spider="deep" type="button">저점</button>
+            </div>
+            <div id="spiderBody"></div>
           </div>
-          <div class="chip-row" style="margin-bottom:10px;">
-            <button class="chip" data-spider="tight" type="button">적극 체결</button>
-            <button class="chip active" data-spider="standard" type="button">표준 그물망</button>
-            <button class="chip" data-spider="deep" type="button">저점 분할</button>
-          </div>
-          <div id="spiderBody"></div>
-        </div>
+        </details>
 
-        <div class="card">
-          <div class="card-title">
-            <strong>성장 · 배당 · 안전 리밸런싱 가이드</strong>
-            <span class="badge badge-10" style="font-size:10.5px;">무매도 적립식</span>
-          </div>
-          <div class="input-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom:8px;">
-            <div class="field">
-              <label for="rebalGrowthInput" style="color:#2563eb;">목표 성장 (%)</label>
-              <input id="rebalGrowthInput" type="number" min="0" max="100" step="5" value="60" />
+        <details class="clean-details">
+          <summary>비중 리밸런싱</summary>
+          <div class="details-body">
+            <div class="input-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom:8px;">
+              <div class="field">
+                <label for="rebalGrowthInput" style="color:#2563eb;">성장 (%)</label>
+                <input id="rebalGrowthInput" type="number" min="0" max="100" step="5" value="60" />
+              </div>
+              <div class="field">
+                <label for="rebalDivInput" style="color:#047857;">배당 (%)</label>
+                <input id="rebalDivInput" type="number" min="0" max="100" step="5" value="30" />
+              </div>
+              <div class="field">
+                <label for="rebalDefInput" style="color:#b45309;">안전·현금 (%)</label>
+                <input id="rebalDefInput" type="number" min="0" max="100" step="5" value="10" />
+              </div>
             </div>
-            <div class="field">
-              <label for="rebalDivInput" style="color:#047857;">목표 배당 (%)</label>
-              <input id="rebalDivInput" type="number" min="0" max="100" step="5" value="30" />
+            <div class="field" style="margin-bottom:10px;">
+              <label for="rebalAddInput">추가 투자금 (만원)</label>
+              <input id="rebalAddInput" type="number" min="0" step="10" value="100" />
             </div>
-            <div class="field">
-              <label for="rebalDefInput" style="color:#b45309;">목표 안전·현금 (%)</label>
-              <input id="rebalDefInput" type="number" min="0" max="100" step="5" value="10" />
-            </div>
+            <div id="rebalResultBox"></div>
           </div>
-          <div class="field" style="margin-bottom:10px;">
-            <label for="rebalAddInput">이번 신규 적립금 (만원 · 매도 없이 비중 보정)</label>
-            <input id="rebalAddInput" type="number" min="0" step="10" value="100" />
-          </div>
-          <div id="rebalResultBox"></div>
-        </div>
+        </details>
       </div>
 
       <!-- Sub-panel 3B: Average-Down / Average-Up Target Cost Calculator -->
       <div id="strategy-sub-avgcalc" class="sub-panel">
         <div class="card">
           <div class="card-title">
-            <strong>물타기 · 불타기 목표 평단가 계산기</strong>
-            <span class="badge badge-10">보유 종목 연동</span>
+            <strong>물타기 계산기</strong>
           </div>
           <div class="field" style="margin-bottom:10px;">
-            <label for="avgCalcTicker">보유 종목 선택</label>
+            <label for="avgCalcTicker">보유 종목</label>
             <select id="avgCalcTicker" class="select-input"></select>
           </div>
           <div class="input-grid">
             <div class="field">
-              <label for="avgCalcQty">추가 매수 수량 (주)</label>
+              <label for="avgCalcQty">추가 수량 (주)</label>
               <input id="avgCalcQty" type="number" min="0" step="any" placeholder="예: 10" value="10" />
             </div>
             <div class="field">
-              <label for="avgCalcPrice">추가 매수 단가 (<span id="avgCalcUnit">$</span>)</label>
+              <label for="avgCalcPrice">추가 단가 (<span id="avgCalcUnit">$</span>)</label>
               <input id="avgCalcPrice" type="number" min="0" step="any" placeholder="현재가 자동" />
             </div>
           </div>
@@ -784,45 +760,48 @@
         </div>
       </div>
 
-      <!-- Sub-panel 3C: Multi-Year Backtester, FIRE Glidepath & 10Y DRIP Simulator -->
+      <!-- Sub-panel 3C: Streamlined 2-Card Forward Projection & FIRE -->
       <div id="strategy-sub-backtest" class="sub-panel">
         <div class="card">
           <div class="card-title">
-            <strong>QQQ + SCHD 미래 자산 예측 (과거 패턴 투영)</strong>
-            <span id="btPeriodTag" class="muted" style="font-size:11px">-</span>
+            <div>
+              <strong>QQQ + SCHD 미래 예측</strong>
+              <div class="muted" style="font-size:11px; margin-top:2px;">세후 배당 재투자 포함</div>
+            </div>
+            <span id="btPeriodTag" class="badge badge-15" style="font-size:10.5px;">-</span>
           </div>
           <div class="chip-row" id="btYearsRow" style="margin-bottom:10px;">
-            <button class="chip" data-bt-yr="3">향후 3년</button>
-            <button class="chip" data-bt-yr="5">향후 5년</button>
-            <button class="chip active" data-bt-yr="10">향후 10년</button>
+            <button class="chip" data-bt-yr="3" type="button">3년</button>
+            <button class="chip" data-bt-yr="5" type="button">5년</button>
+            <button class="chip active" data-bt-yr="10" type="button">10년</button>
           </div>
           <div class="slider-group" style="margin-bottom:10px;">
             <div class="slider-head">
-              <span>성장(QQQ) : 배당(SCHD) 비중</span>
+              <span>QQQ : SCHD 비중</span>
               <span id="btMixLabel" class="text-accent">60% : 40%</span>
             </div>
             <input id="btMixSlider" type="range" min="0" max="100" step="10" value="60" />
           </div>
           <div class="input-grid" style="margin-bottom:10px;">
             <div class="field">
-              <label for="btInitialInput">초기 투자금 (만원 · 0원 시작 가능)</label>
+              <label for="btInitialInput">시작 금액 (만원)</label>
               <input id="btInitialInput" type="number" min="0" step="100" value="0" />
             </div>
             <div class="field">
-              <label for="btMonthlyInput">월 적립금 (만원 · 배당 재투자)</label>
+              <label for="btMonthlyInput">월 적립금 (만원)</label>
               <input id="btMonthlyInput" type="number" min="10" step="10" value="100" />
             </div>
           </div>
           <div id="btScrubHud" class="bt-box" style="margin-bottom:8px; padding:10px 12px;"></div>
-          <div id="btChartContainer" class="bt-chart-box">미래 예측 계산 중...</div>
+          <div id="btChartContainer" class="bt-chart-box">계산 중...</div>
           <div id="btLegend" class="chip-row" style="flex-wrap:wrap; margin:8px 0 10px;"></div>
           <table class="data-table">
             <thead>
               <tr>
-                <th>전략 (탭 시 강조)</th>
-                <th>총 원금</th>
+                <th>전략</th>
+                <th>원금</th>
                 <th>예상 수익</th>
-                <th>최종 평가금</th>
+                <th>최종 · 월배당</th>
               </tr>
             </thead>
             <tbody id="btResultTable"></tbody>
@@ -832,8 +811,7 @@
 
         <div class="card">
           <div class="card-title">
-            <strong>성장 → 배당 은퇴 전환기 (FIRE) 시뮬레이터</strong>
-            <span class="badge badge-15">원금 보존형</span>
+            <strong>은퇴(FIRE) 계산기</strong>
           </div>
           <div class="input-grid">
             <div class="field">
@@ -841,370 +819,36 @@
               <input id="fireSaveInput" type="number" min="0" step="10" value="150" />
             </div>
             <div class="field">
-              <label for="fireCagrInput">성장기 연 수익률 (%)</label>
+              <label for="fireCagrInput">예상 연 수익률 (%)</label>
               <input id="fireCagrInput" type="number" min="1" max="25" step="0.5" value="11" />
             </div>
           </div>
           <div class="input-grid">
             <div class="field">
-              <label for="fireYieldInput">은퇴 전환 세후 배당률 (%)</label>
+              <label for="fireYieldInput">은퇴 후 배당률 (%)</label>
               <input id="fireYieldInput" type="number" min="1" max="12" step="0.2" value="4.5" />
             </div>
             <div class="field">
-              <label for="fireTargetInput">목표 월 현금흐름 (만원)</label>
+              <label for="fireTargetInput">목표 월 배당 (만원)</label>
               <input id="fireTargetInput" type="number" min="10" step="10" value="250" />
             </div>
           </div>
           <div id="fireBody"></div>
         </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>SCHD 10년 배당 복리 시뮬레이터</strong>
-            <label style="font-size:11.5px; color:var(--text); display:flex; align-items:center; gap:5px; cursor:pointer;">
-              <input id="simDripCheck" type="checkbox" checked /> 배당 재투자(DRIP)
-            </label>
-          </div>
-          <div class="input-grid" style="grid-template-columns: repeat(3, 1fr);">
-            <div class="field">
-              <label for="simMonthlyAddInput">월 적립 (만원)</label>
-              <input id="simMonthlyAddInput" type="number" min="0" step="10" value="100" />
-            </div>
-            <div class="field">
-              <label for="simDivGrowthInput">배당성장 (%)</label>
-              <input id="simDivGrowthInput" type="number" min="0" max="20" step="1" value="10" />
-            </div>
-            <div class="field">
-              <label for="simPriceGrowthInput">주가상승 (%)</label>
-              <input id="simPriceGrowthInput" type="number" min="0" max="15" step="1" value="6" />
-            </div>
-          </div>
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>경과</th>
-                <th>예상 주수</th>
-                <th>예상 평가금</th>
-                <th>월 배당(세후)</th>
-              </tr>
-            </thead>
-            <tbody id="schdSimTable"></tbody>
-          </table>
-        </div>
       </div>
     </section>
 
     <!-- ===================================================================== -->
-    <!-- TAB 4: 배당 · 절세 (Integrated Dividend Calendar, SCHD Band, Taxes)   -->
+    <!-- TAB 4: 브리핑 (3대 신호등 · 월가 매크로 · 뉴스 요약 · 구글/아이폰 일정) -->
     <!-- ===================================================================== -->
-    <section id="tab-dividend" class="tab-panel">
-      <div class="subnav-bar">
-        <div class="segmented" id="dividendSubTabToggle">
-          <button type="button" data-dsub="income" class="active">배당 · SCHD</button>
-          <button type="button" data-dsub="tax">절세 · 계좌</button>
-        </div>
-      </div>
-
-      <!-- Sub-panel 4A: Dividend Calendar & SCHD Valuation/Income -->
-      <div id="dividend-sub-income" class="sub-panel active">
-        <div class="card">
-          <div class="card-title">
-            <strong>연간 배당 캘린더 (전체 보유 · 세후)</strong>
-            <span class="muted" style="font-size:11.5px" id="calTotalAnnNote">-</span>
-          </div>
-          <div id="divCalendarChart" class="cal-chart"></div>
-          <div id="divCalendarNote" class="sensitive-num" style="font-size:11.5px; color:var(--muted); margin-top:8px; text-align:center;">-</div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>배당 마일스톤 · YoC · 공짜 주식 · 빈틈 채우기</strong>
-            <span class="badge badge-15">통합 현금흐름</span>
-          </div>
-          <div id="divSuiteBody"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>SCHD 5년 배당률 밴드 (매수 타이밍)</strong>
-            <span id="schdValZoneBadge" class="badge badge-10">-</span>
-          </div>
-          <div class="yield-band-wrap">
-            <div class="range-track" style="height:8px; background:linear-gradient(90deg, #dc2626 0%, #f59e0b 30%, #94a3b8 50%, #10b981 75%, #059669 100%);">
-              <div id="schdYieldMarker" class="range-dot" style="left:50%; top:-4px; width:16px; height:16px; background:#191f28; border-color:#ffffff;"></div>
-            </div>
-            <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:6px;">
-              <span id="schdBandMin">5Y 최저 -%</span>
-              <span id="schdBandMed">중앙 -%</span>
-              <span id="schdBandMax">5Y 최고 -%</span>
-            </div>
-          </div>
-          <div class="stat-grid-2" style="margin-top:10px;">
-            <div class="stat-mini">
-              <div class="lbl">실제 5년 배당성장률 (CAGR)</div>
-              <div class="val text-green" id="schdCagr5y">-</div>
-            </div>
-            <div class="stat-mini">
-              <div class="lbl">다음 예상 배당락일</div>
-              <div class="val text-accent" id="schdNextExDiv">-</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>SCHD 배당 지표</strong>
-            <span id="schdYieldBadge" class="badge badge-15">연 -%</span>
-          </div>
-          <div class="macro-grid">
-            <div class="macro-box">
-              <div class="macro-label">1주 가격</div>
-              <div class="macro-val" id="schdPriceKrw" style="font-size:14.5px;">₩-</div>
-              <div class="price-sub" id="schdPrice">$-</div>
-            </div>
-            <div class="macro-box">
-              <div class="macro-label">1주 연 배당</div>
-              <div class="macro-val text-green" id="schdAnnualKrw" style="font-size:14.5px;">₩-</div>
-              <div class="price-sub" id="schdAnnualPerShare">$-</div>
-            </div>
-            <div class="macro-box">
-              <div class="macro-label">1주 월 환산</div>
-              <div class="macro-val text-accent" id="schdMonthlyKrw" style="font-size:14.5px;">₩-</div>
-              <div class="price-sub" id="schdMonthlyPerShare">$-</div>
-            </div>
-          </div>
-          <div style="font-size:11.5px; color:var(--muted); margin-top:10px; display:flex; justify-content:space-between; align-items:center;">
-            <span id="schdQuarterAvg">분기 평균: $-</span>
-            <button id="openSchdChartBtn" class="secondary-btn" type="button" style="padding:5px 10px; font-size:11.5px;">SCHD 5년 차트·평가</button>
-          </div>
-          <div style="font-size:11.5px; color:var(--muted); margin-top:4px;" id="schdKrwPerShare">세후 월 ₩- / 주</div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>SCHD 배당금 시뮬레이터 (내 자산과 분리)</strong>
-            <button id="syncSchdFromHoldBtn" class="link-btn" type="button">내 보유량 불러오기</button>
-          </div>
-
-          <div class="segmented" id="taxToggle">
-            <button type="button" data-tax="after" class="active">세후 (미국세 15% 공제)</button>
-            <button type="button" data-tax="before">세전 (100%)</button>
-          </div>
-
-          <div class="input-grid">
-            <div class="field">
-              <label for="schdSharesInput">SCHD 보유 수량 (주)</label>
-              <input id="schdSharesInput" type="number" min="0" step="10" value="500" />
-            </div>
-            <div class="field">
-              <label for="fxInput">적용 환율 (₩/$)</label>
-              <input id="fxInput" type="number" min="800" step="10" value="1334" />
-            </div>
-          </div>
-
-          <div class="chip-row" id="schdPresets" style="margin-bottom:12px;">
-            <button class="chip" data-shares="100">100주</button>
-            <button class="chip" data-shares="300">300주</button>
-            <button class="chip" data-shares="500">500주</button>
-            <button class="chip" data-shares="1000">1,000주</button>
-            <button class="chip" data-shares="3000">3,000주</button>
-            <button class="chip" data-shares="5000">5,000주</button>
-          </div>
-
-          <div class="schd-valuation-box">
-            <div>
-              <div style="font-size:11.5px; color:var(--muted);">SCHD 보유 평가금액</div>
-              <div class="schd-val-krw sensitive-num" id="myPortfolioKrw">₩0</div>
-            </div>
-            <div style="text-align:right;">
-              <div class="text-accent sensitive-num" style="font-size:13.5px; font-weight:700;" id="myPortfolioUsd">$0.00</div>
-              <div class="price-sub sensitive-num" id="mySharesCaption">0주</div>
-            </div>
-          </div>
-
-          <div class="div-highlight-box">
-            <div>
-              <div style="font-size:11.5px; color:var(--muted);">월 환산 배당금 (<span id="taxModeLabel">세후</span>)</div>
-              <div class="big-number sensitive-num" id="myMonthlyKrw">₩0</div>
-            </div>
-            <div style="text-align:right;">
-              <div class="text-green sensitive-num" style="font-size:14.5px; font-weight:700;" id="myMonthlyUsd">$0.00</div>
-              <div class="price-sub">매월 환산</div>
-            </div>
-          </div>
-
-          <div class="stat-grid-2">
-            <div class="stat-mini">
-              <div class="lbl">분기 수령액 (3·6·9·12월)</div>
-              <div class="val sensitive-num" id="myQuarterlyKrw">₩0</div>
-              <div class="price-sub sensitive-num" id="myQuarterlyUsd">$0.00</div>
-            </div>
-            <div class="stat-mini">
-              <div class="lbl">연간 총 배당금</div>
-              <div class="val text-green sensitive-num" id="myAnnualKrw">₩0</div>
-              <div class="price-sub sensitive-num" id="myAnnualUsd">$0.00</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>목표 월 배당금 역산</strong>
-            <span class="muted" style="font-size:11.5px">필요 수량 계산</span>
-          </div>
-          <div class="field" style="margin-bottom:10px;">
-            <label for="goalMonthlyKrwInput">목표 월 배당금 (만원)</label>
-            <input id="goalMonthlyKrwInput" type="number" min="1" step="10" value="100" />
-          </div>
-          <div class="bar-row">
-            <div class="bar-head">
-              <span id="goalSharesText">필요 수량: -주</span>
-              <strong id="goalProgressPct" class="text-accent">0%</strong>
-            </div>
-            <div class="bar-track">
-              <div id="goalProgressBar" class="bar-fill" style="width:0%; background:var(--blue);"></div>
-            </div>
-          </div>
-          <div style="font-size:12px; color:var(--muted);" id="goalNeedCapital">예상 필요 투자금: -</div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>보유량별 1달 배당금</strong>
-            <span class="muted" style="font-size:11.5px">행 선택 시 반영</span>
-          </div>
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>수량</th>
-                <th>평가금</th>
-                <th>월(세전)</th>
-                <th>월(세후)</th>
-              </tr>
-            </thead>
-            <tbody id="schdTierTable"></tbody>
-          </table>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>최근 4분기 배당 지급 내역</strong>
-            <span class="muted" style="font-size:11.5px">실지급 기준</span>
-          </div>
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>배당락일</th>
-                <th>1주당</th>
-                <th>내 수령액</th>
-              </tr>
-            </thead>
-            <tbody id="schdHistoryTable"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <!-- Sub-panel 4B: Korean Tax Optimization (Loss Harvesting, Account Coach, Pension/ISA, Health Ins & 20M Tax) -->
-      <div id="dividend-sub-tax" class="sub-panel">
-        <div class="card">
-          <div class="card-title">
-            <strong>해외주식 양도세 손익통산 시뮬레이터 (250만+)</strong>
-            <span id="cgtStatusBadge" class="badge badge-10">-</span>
-          </div>
-          <div class="field" style="margin-bottom:10px;">
-            <label for="cgtRealizedInput">올해 이미 확정한 해외주식 실현손익 (만원 · 손실은 -입력)</label>
-            <input id="cgtRealizedInput" type="number" step="10" placeholder="0" />
-          </div>
-          <div id="tlhBody"></div>
-          <div id="cgtTrackerBody" style="display:none;"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>계좌 배치 최적화 코치 (일반 · ISA · 연금)</strong>
-            <span class="badge badge-10">Asset Location</span>
-          </div>
-          <div id="coachBody"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>연금저축·IRP 세액공제(900만) &amp; ISA 한도</strong>
-            <label class="inline-check" style="font-size:11px;">
-              <input id="highIncomeCheck" type="checkbox" /> 총급여 5,500만 초과 (13.2%)
-            </label>
-          </div>
-          <div class="input-grid" style="grid-template-columns:repeat(3,1fr);">
-            <div class="field">
-              <label for="pensionInput">연금저축 (만)</label>
-              <input id="pensionInput" type="number" min="0" step="50" value="300" />
-            </div>
-            <div class="field">
-              <label for="irpInput">IRP (만)</label>
-              <input id="irpInput" type="number" min="0" step="50" value="150" />
-            </div>
-            <div class="field">
-              <label for="isaInput">ISA 올해 (만)</label>
-              <input id="isaInput" type="number" min="0" step="100" value="600" />
-            </div>
-          </div>
-          <div id="pensionBody"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>건보료 피부양자 · 종과세 2단계 방어선</strong>
-            <span class="badge badge-05">1,000만 / 2,000만</span>
-          </div>
-          <div id="healthBody"></div>
-        </div>
-
-        <div class="card">
-          <div class="card-title">
-            <strong>금융소득종합과세 (일반계좌 전체 합산)</strong>
-            <span id="taxLimitStatusBadge" class="badge badge-15">안전</span>
-          </div>
-          <div class="input-grid">
-            <div class="field">
-              <label for="taxThresholdInput">종합과세 기준 (만원/년, 세전)</label>
-              <input id="taxThresholdInput" type="number" min="100" step="100" value="2000" />
-            </div>
-            <div class="field">
-              <label for="otherFinIncomeInput">기타 이자·배당 (만원/년)</label>
-              <input id="otherFinIncomeInput" type="number" min="0" step="50" value="0" />
-            </div>
-          </div>
-
-          <div class="schd-valuation-box" style="margin-bottom:10px;">
-            <div>
-              <div style="font-size:11.5px; color:var(--muted);">초과 전 SCHD 최대 보유 수량</div>
-              <div class="schd-val-krw text-accent" id="taxMaxShares">-주</div>
-            </div>
-            <div style="text-align:right;">
-              <div style="font-size:13.5px; font-weight:700;" id="taxMaxCapitalKrw">₩0</div>
-              <div class="price-sub" id="taxMaxMonthlyNet">월 세후 ₩0</div>
-            </div>
-          </div>
-
-          <div class="bar-row">
-            <div class="bar-head">
-              <span id="taxUsageText">연 세전 금융소득: ₩0 / ₩20,000,000</span>
-              <strong id="taxUsagePct" class="text-green">0.0%</strong>
-            </div>
-            <div class="bar-track">
-              <div id="taxUsageBar" class="bar-fill" style="width:0%; background:var(--up);"></div>
-            </div>
-          </div>
-          <div style="font-size:12.5px; color:var(--muted); line-height:1.5;" id="taxRemainSummary">-</div>
-          <div id="taxAccountBreakdown" style="font-size:11.5px; color:var(--muted); margin-top:8px; padding-top:8px; border-top:1px solid var(--border-subtle);">
-            일반계좌 세전 이자+배당 합산 기준 (ISA · 연금저축 · IRP 제외)
-          </div>
-        </div>
-      </div>
+    <section id="tab-briefing" class="tab-panel">
+      <div class="card card-hero" id="briefingGuardCard"></div>
+      <div class="card" id="briefingNewsCard"></div>
+      <div class="card" id="briefingCalCard"></div>
     </section>
   </main>
 
-  <!-- Option B Bottom Tab Bar: 내 자산(홈) / 시장·탐색 / 매수·리밸런싱 / 배당·절세 -->
+  <!-- Bottom Tab Bar: 내 자산 / 시장·탐색 / 매수·전략 / 브리핑 -->
   <nav class="bottom-nav">
     <div class="bottom-nav-inner">
       <button class="nav-item active" data-tab="assets" type="button">
@@ -1219,12 +863,22 @@
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
         <span>매수·전략</span>
       </button>
-      <button class="nav-item" data-tab="dividend" type="button">
-        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-        <span>배당·절세</span>
+      <button class="nav-item" data-tab="briefing" type="button">
+        <span id="briefingUnreadDot" class="nav-unread-dot"></span>
+        <svg viewBox="0 0 24 24"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
+        <span>브리핑</span>
       </button>
     </div>
   </nav>
+
+  <!-- Goal Create / Edit Bottom Sheet Modal -->
+  <div id="goalModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="sheet-drag-zone"><div class="sheet-handle"></div></div>
+      <div id="goalModalBody"></div>
+      <button id="closeGoalModalBtn" class="secondary-btn" style="width:100%; margin-top:10px;" type="button">닫기</button>
+    </div>
+  </div>
 
   <!-- Stock / ETF / Compare Bottom Sheet Modal -->
   <div id="detailModal" class="modal-backdrop" role="dialog" aria-modal="true">
@@ -1375,11 +1029,11 @@
       </div>
 
       <div class="settings-group">
-        <div class="card-title"><strong>텔레그램 · 디스코드 스마트 알림</strong></div>
+        <div class="card-title"><strong>Gemini 뉴스 요약 · 아침 푸시 알림</strong></div>
         <ol style="font-size:11.5px; color:var(--muted); line-height:1.6; padding-left:16px; margin:0;">
           <li>GitHub 저장소 Settings → Secrets → Actions</li>
-          <li><code>TELEGRAM_BOT_TOKEN</code>, <code>TELEGRAM_CHAT_ID</code> 또는 <code>DISCORD_WEBHOOK_URL</code> 등록</li>
-          <li>매일 아침 ETF 매수/비추천 · 시그널 상향 전환 · 실적 D-3 · SCHD 배당락일 알림 수신</li>
+          <li><code>GEMINI_API_KEY</code> (Google AI Studio 무료 키) 등록 → 매일 아침 3줄 시황·기사별 1줄 요약 자동 생성</li>
+          <li><code>TELEGRAM_BOT_TOKEN</code>, <code>TELEGRAM_CHAT_ID</code> 또는 <code>DISCORD_WEBHOOK_URL</code> 등록 → 아이폰 잠금화면 아침 브리핑 푸시 수신</li>
         </ol>
       </div>
 
@@ -1388,6 +1042,6 @@
   </div>
 
   <script src="./lib/lightweight-charts.min.js?v=__APP_VERSION__"></script>
-  <script type="module" src="./js/app.js?v=__APP_VERSION__"></script>
+  <script type="module" src="./js/app.js?v=34"></script>
 </body>
 </html>

@@ -8,6 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+from briefing import build_daily_briefing
 from fetcher import (
     fetch_etf_summaries,
     fetch_fx_5y_band,
@@ -164,8 +165,9 @@ def main() -> None:
             s.signal_changed = old.get("multiplier") != s.multiplier
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    ics_path = out_path.parent / "calendar.ics"
     payload = {
-        "schema_version": "2.0",
+        "schema_version": "2.1",
         "generated_at": macro.as_of,
         "default_weights": asdict(weights),
         "macro": asdict(macro),
@@ -176,9 +178,11 @@ def main() -> None:
         "count": len(scored),
         "stocks": [s.to_dict() for s in scored],
     }
+    print("[7/7] Building Wall Street macro guardrails, Gemini news briefing & calendar.ics...")
+    payload["briefing"] = build_daily_briefing(payload, ics_path)
     out_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     _update_rolling_history(history_path, payload)
-    print(f"Saved -> {out_path} & {history_path}")
+    print(f"Saved -> {out_path}, {history_path} & {ics_path}")
 
     print("\n=== Top 10 Nasdaq-100 DCA Signals ===")
     for s in scored[:10]:
