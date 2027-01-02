@@ -32,8 +32,8 @@ import {
   applyThemeToDom,
 } from "./state.js";
 
-import { renderInsights } from "./insights.js?v=35";
-import { renderGoals, ensureGoalsInitialized } from "./goals.js?v=38";
+import { renderInsights } from "./insights.js?v=42";
+import { renderGoals, ensureGoalsInitialized, computeAutoScheduleStatus } from "./goals.js?v=42";
 import { renderBriefing, markBriefingRead } from "./briefing.js?v=34";
 
 import {
@@ -1832,9 +1832,349 @@ function renderPortfolioAndCalendar(evaluated, etfs) {
     rerender: renderAll,
   });
 
+  // Store latest portfolio snapshot for the "현황 확인" summary popup
+  lastAssetSummaryData = {
+    allItems,
+    totalValKrw,
+    totalCostKrw,
+    totalAnnDivUsdNet,
+    totalDayDeltaKrw,
+    fx,
+  };
+
   // Live two-way sync to Goals & Briefing tab
   renderGoals(allItems, { onJumpAddAsset: jumpToAddAssetForGoal });
   renderBriefing({ evaluated, etfs, krAssets });
+}
+
+let lastAssetSummaryData = null;
+let assetSummaryTab = "accounts";
+
+function escapeSummaryHtml(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatHoldingSummaryLine(it) {
+  if (it.kind !== "stock") {
+    return {
+      qtyAvg: `원금 ${fmtKrwCompact(it.costKrw || 0)}`,
+      curPx: "",
+    };
+  }
+  const qtyStr = `${Number(it.qty || 0).toLocaleString()}주`;
+  const avgStr = it.isKr
+    ? it.avgKrw > 0
+      ? `평단 ${fmtKrw(it.avgKrw)}`
+      : "평단 미입력"
+    : it.avgUsd > 0
+    ? `평단 ${fmtUsd(it.avgUsd, 2)}`
+    : "평단 미입력";
+  const curPx = it.isKr
+    ? it.priceKrw > 0
+      ? `현재 ${fmtKrw(it.priceKrw)}`
+      : ""
+    : it.price > 0
+    ? `현재 ${fmtUsd(it.price, 2)}`
+    : "";
+  return { qtyAvg: `${qtyStr} · ${avgStr}`, curPx };
+}
+
+function buildAssetSummaryModel() {
+  const snap = lastAssetSummaryData || {
+    allItems: [],
+    totalValKrw: 0,
+    totalCostKrw: 0,
+    totalAnnDivUsdNet: 0,
+    totalDayDeltaKrw: 0,
+    fx: getFx(),
+  };
+  const goals = ensureGoalsInitialized();
+  const byGoal = {};
+  (snap.allItems || []).forEach((it) => {
+    const gid = mapLegacyAccountToGoalId(it.accountId || it.account);
+    if (!byGoal[gid]) byGoal[gid] = [];
+    byGoal[gid].push(it);
+  });
+
+  const accounts = goals.map((g) => {
+    const items = (byGoal[g.id] || []).slice().sort((a, b) => (b.valKrw || 0) - (a.valKrw || 0));
+    const valKrw = items.reduce((a, x) => a + (x.valKrw || 0), 0);
+    const costKrw = items.reduce((a, x) => a + (x.costKrw || 0), 0);
+    const gainKrw = valKrw - costKrw;
+    const gainPct = costKrw > 0 ? (gainKrw / costKrw) * 100 : 0;
+    const sched = computeAutoScheduleStatus(g.autoSchedule);
+    const isOngoing = !!g.isAutoOngoing || (!!sched && (!g.targetManwon || g.targetManwon <= 0));
+    const curManwon = sched ? sched.totalNowManwon : Math.max(0, Number(g.currentManwon) || 0);
+    const tgtManwon = Math.max(0, Number(g.targetManwon) || 0);
+    return {
+      id: g.id,
+      name: g.name,
+      badge: g.badge || "",
+      isOngoing,
+      curManwon,
+      tgtManwon,
+      valKrw,
+      costKrw,
+      gainKrw,
+      gainPct,
+      weightPct: snap.totalValKrw > 0 ? (valKrw / snap.totalValKrw) * 100 : 0,
+      items,
+    };
+  });
+
+  // Include any orphaned holdings whose accountId doesn't match a goal
+  Object.keys(byGoal).forEach((gid) => {
+    if (!goals.some((g) => g.id === gid)) {
+      const items = byGoal[gid].slice().sort((a, b) => (b.valKrw || 0) - (a.valKrw || 0));
+      const valKrw = items.reduce((a, x) => a + (x.valKrw || 0), 0);
+      const costKrw = items.reduce((a, x) => a + (x.costKrw || 0), 0);
+      const gainKrw = valKrw - costKrw;
+      accounts.push({
+        id: gid,
+        name: getAccountDisplayName(gid),
+        badge: "기타",
+        isOngoing: false,
+        curManwon: 0,
+        tgtManwon: 0,
+        valKrw,
+        costKrw,
+        gainKrw,
+        gainPct: costKrw > 0 ? (gainKrw / costKrw) * 100 : 0,
+        weightPct: snap.totalValKrw > 0 ? (valKrw / snap.totalValKrw) * 100 : 0,
+        items,
+      });
+    }
+  });
+
+  const allSorted = (snap.allItems || []).slice().sort((a, b) => (b.valKrw || 0) - (a.valKrw || 0));
+  return { snap, accounts, allSorted };
+}
+
+function buildAssetSummaryPlainText() {
+  const { snap, accounts } = buildAssetSummaryModel();
+  const pnlKrw = snap.totalValKrw - snap.totalCostKrw;
+  const pnlPct = snap.totalCostKrw > 0 ? (pnlKrw / snap.totalCostKrw) * 100 : 0;
+  const sgn = pnlKrw > 0 ? "+" : pnlKrw < 0 ? "-" : "";
+  const lines = [
+    `[내 자산 · 계좌 현황 요약] (${todayLocalIso()})`,
+    `총 평가금액: ${fmtKrw(snap.totalValKrw)} (${fmtUsd(snap.totalValKrw / Math.max(1, snap.fx), 0)})`,
+    `총 투자원금: ${fmtKrw(snap.totalCostKrw)} | 평가손익: ${sgn}${fmtKrw(Math.abs(pnlKrw))} (${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(1)}%)`,
+    `예상 월 배당(세후): ${fmtKrw((snap.totalAnnDivUsdNet * snap.fx) / 12)} (연 ${fmtKrw(snap.totalAnnDivUsdNet * snap.fx)})`,
+    "",
+  ];
+  accounts.forEach((acc) => {
+    const contribTxt = acc.isOngoing
+      ? `적립 ${fmtKrwCompact(Math.round(acc.curManwon * 10000))}`
+      : acc.tgtManwon > 0
+      ? `납입 ${fmtKrwCompact(Math.round(acc.curManwon * 10000))}/${fmtKrwCompact(Math.round(acc.tgtManwon * 10000))}`
+      : "";
+    const accHead = `■ ${acc.name} — 평가 ${fmtKrw(acc.valKrw)} (${acc.weightPct.toFixed(1)}%)${contribTxt ? ` · ${contribTxt}` : ""}`;
+    lines.push(accHead);
+    if (!acc.items.length) {
+      lines.push("  - 등록된 보유 종목 없음");
+    } else {
+      acc.items.forEach((it) => {
+        const { qtyAvg } = formatHoldingSummaryLine(it);
+        const p = (it.valKrw || 0) - (it.costKrw || 0);
+        const pp = it.costKrw > 0 ? (p / it.costKrw) * 100 : 0;
+        const ps = p > 0 ? "+" : p < 0 ? "-" : "";
+        const pnlStr = it.hasCost ? `${ps}${fmtKrw(Math.abs(p))} (${pp >= 0 ? "+" : ""}${pp.toFixed(1)}%)` : "평단 미입력";
+        lines.push(`  - ${it.displayTitle || it.ticker}: ${qtyAvg} | ${fmtKrw(it.valKrw || 0)} | ${pnlStr}`);
+      });
+    }
+  });
+  return lines.join("\n");
+}
+
+function renderAssetSummaryModalBody() {
+  const bodyEl = document.getElementById("assetSummaryBody");
+  if (!bodyEl) return;
+  const { snap, accounts, allSorted } = buildAssetSummaryModel();
+  const totalValKrw = snap.totalValKrw || 0;
+  const totalCostKrw = snap.totalCostKrw || 0;
+  const pnlKrw = totalValKrw - totalCostKrw;
+  const pnlPct = totalCostKrw > 0 ? (pnlKrw / totalCostKrw) * 100 : 0;
+  const pnlCls = pnlKrw > 1 ? "text-green" : pnlKrw < -1 ? "text-red" : "muted";
+  const pnlSign = pnlKrw > 0 ? "+" : pnlKrw < 0 ? "-" : "";
+  const monthlyDivKrw = (snap.totalAnnDivUsdNet * snap.fx) / 12;
+  const activeAcctCount = accounts.filter((a) => a.items.length > 0 || a.curManwon > 0).length;
+
+  const accountsHtml = accounts
+    .map((acc) => {
+      const aCls = acc.gainKrw > 1 ? "text-green" : acc.gainKrw < -1 ? "text-red" : "muted";
+      const aSign = acc.gainKrw > 0 ? "+" : acc.gainKrw < 0 ? "-" : "";
+      const contribMeta = acc.isOngoing
+        ? `현재 총 적립액 <strong>${fmtKrwCompact(Math.round(acc.curManwon * 10000))}</strong>`
+        : acc.tgtManwon > 0
+        ? `납입 <strong>${fmtKrwCompact(Math.round(acc.curManwon * 10000))}</strong> / ${fmtKrwCompact(Math.round(acc.tgtManwon * 10000))} (${Math.min(100, (acc.curManwon / acc.tgtManwon) * 100).toFixed(0)}%)`
+        : "";
+      const holdItemsHtml = acc.items.length
+        ? acc.items
+            .map((it) => {
+              const title = it.displayTitle || it.ticker;
+              const { qtyAvg, curPx } = formatHoldingSummaryLine(it);
+              const val = it.valKrw || 0;
+              const cost = it.costKrw || 0;
+              const p = val - cost;
+              const pp = cost > 0 ? (p / cost) * 100 : 0;
+              const pCls = p > 1 ? "text-green" : p < -1 ? "text-red" : "muted";
+              const pSgn = p > 0 ? "+" : p < 0 ? "-" : "";
+              const wPct = totalValKrw > 0 ? (val / totalValKrw) * 100 : 0;
+              const pnlTxt = it.hasCost
+                ? `<span class="${pCls} sensitive-num" style="font-weight:700; white-space:nowrap;">${pSgn}${fmtKrw(Math.abs(p))} (${pp >= 0 ? "+" : ""}${pp.toFixed(1)}%)</span>`
+                : `<span class="muted" style="white-space:nowrap;">평단 미입력</span>`;
+              return `
+                <div class="summary-hold-item">
+                  <div class="summary-hold-top">
+                    <span class="summary-hold-name">${escapeSummaryHtml(title)}</span>
+                    <strong class="sensitive-num" style="font-size:13px; white-space:nowrap;">${fmtKrw(val)}</strong>
+                  </div>
+                  <div class="summary-hold-sub">
+                    <span class="sensitive-num">${escapeSummaryHtml(qtyAvg)}</span>
+                    <span>${pnlTxt}</span>
+                  </div>
+                  <div class="summary-hold-sub" style="margin-top:2px; font-size:10.5px;">
+                    <span class="sensitive-num">${curPx ? `${escapeSummaryHtml(curPx)} · ` : ""}비중 ${wPct.toFixed(1)}%</span>
+                    ${it.hasCost ? `<span class="sensitive-num" style="white-space:nowrap;">원금 ${fmtKrw(cost)}</span>` : ""}
+                  </div>
+                </div>
+              `;
+            })
+            .join("")
+        : `<div class="muted" style="font-size:11.5px; padding:8px 0 2px;">등록된 보유 종목이 없습니다.</div>`;
+
+      return `
+        <div class="summary-acct-card">
+          <div class="summary-acct-head">
+            <div style="min-width:0;">
+              <div class="summary-acct-title">
+                <span>${escapeSummaryHtml(acc.name)}</span>
+                ${acc.badge ? `<span class="etf-cat-pill" style="margin-left:0;">${escapeSummaryHtml(acc.badge)}</span>` : ""}
+              </div>
+              ${contribMeta ? `<div style="font-size:11px; color:var(--muted); margin-top:3px;" class="sensitive-num">${contribMeta}</div>` : ""}
+            </div>
+            <div style="text-align:right; flex-shrink:0;">
+              <div style="font-size:14px; font-weight:800; color:var(--text-strong);" class="sensitive-num">${fmtKrw(acc.valKrw)}</div>
+              <div style="font-size:11px; margin-top:1px;" class="sensitive-num">
+                ${
+                  acc.items.length
+                    ? `<span class="${aCls}" style="font-weight:700; white-space:nowrap;">${aSign}${fmtKrw(Math.abs(acc.gainKrw))} (${acc.gainPct >= 0 ? "+" : ""}${acc.gainPct.toFixed(1)}%)</span>`
+                    : `<span class="muted">비중 0.0%</span>`
+                }
+              </div>
+            </div>
+          </div>
+          ${
+            acc.items.length
+              ? `<div class="summary-acct-meta">
+                   <span>보유 ${acc.items.length}종목 · 원금 <strong class="sensitive-num">${fmtKrw(acc.costKrw)}</strong></span>
+                   <span>전체 비중 <strong>${acc.weightPct.toFixed(1)}%</strong></span>
+                 </div>`
+              : ""
+          }
+          <div class="summary-hold-list">${holdItemsHtml}</div>
+        </div>
+      `;
+    })
+    .join("");
+
+  const allItemsHtml = allSorted.length
+    ? `<div class="summary-acct-card" style="padding-top:6px; padding-bottom:6px;">
+         ${allSorted
+           .map((it) => {
+             const title = it.displayTitle || it.ticker;
+             const acctLbl = getAccountDisplayName(it.accountId || it.account);
+             const { qtyAvg, curPx } = formatHoldingSummaryLine(it);
+             const val = it.valKrw || 0;
+             const cost = it.costKrw || 0;
+             const p = val - cost;
+             const pp = cost > 0 ? (p / cost) * 100 : 0;
+             const pCls = p > 1 ? "text-green" : p < -1 ? "text-red" : "muted";
+             const pSgn = p > 0 ? "+" : p < 0 ? "-" : "";
+             const wPct = totalValKrw > 0 ? (val / totalValKrw) * 100 : 0;
+             const pnlTxt = it.hasCost
+               ? `<span class="${pCls} sensitive-num" style="font-weight:700; white-space:nowrap;">${pSgn}${fmtKrw(Math.abs(p))} (${pp >= 0 ? "+" : ""}${pp.toFixed(1)}%)</span>`
+               : `<span class="muted" style="white-space:nowrap;">평단 미입력</span>`;
+             return `
+               <div class="summary-hold-item">
+                 <div class="summary-hold-top">
+                   <span class="summary-hold-name">${escapeSummaryHtml(title)} <span class="acct-pill" style="font-size:10px; margin-left:3px;">${escapeSummaryHtml(acctLbl)}</span></span>
+                   <strong class="sensitive-num" style="font-size:13px; white-space:nowrap;">${fmtKrw(val)}</strong>
+                 </div>
+                 <div class="summary-hold-sub">
+                   <span class="sensitive-num">${escapeSummaryHtml(qtyAvg)}</span>
+                   <span>${pnlTxt}</span>
+                 </div>
+                 <div class="summary-hold-sub" style="margin-top:2px; font-size:10.5px;">
+                   <span class="sensitive-num">${curPx ? `${escapeSummaryHtml(curPx)} · ` : ""}비중 ${wPct.toFixed(1)}%</span>
+                   ${it.hasCost ? `<span class="sensitive-num" style="white-space:nowrap;">원금 ${fmtKrw(cost)}</span>` : ""}
+                 </div>
+               </div>
+             `;
+           })
+           .join("")}
+       </div>`
+    : `<div class="summary-acct-card" style="text-align:center; padding:18px; color:var(--muted); font-size:12.5px;">등록된 보유 종목이 없습니다.</div>`;
+
+  bodyEl.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:10px;">
+      <div>
+        <div style="font-size:17px; font-weight:800; color:var(--text-strong);">내 자산 · 계좌 현황</div>
+        <div class="muted" style="font-size:11px; margin-top:2px;">${todayLocalIso()} 기준 · ${activeAcctCount}개 계좌 · ${allSorted.length}종목</div>
+      </div>
+      <span class="badge ${pnlKrw >= 0 ? "badge-15" : "badge-00"}" style="font-size:11px;">
+        ${pnlPct >= 0 ? "+" : ""}${pnlPct.toFixed(1)}%
+      </span>
+    </div>
+
+    <div class="summary-hero-box">
+      <div style="font-size:11px; color:var(--muted); font-weight:600;">총 평가금액</div>
+      <div style="font-size:23px; font-weight:800; color:var(--text-strong); margin-top:2px;" class="sensitive-num">${fmtKrw(totalValKrw)}</div>
+      <div class="muted sensitive-num" style="font-size:11.5px; margin-top:1px;">${fmtUsd(totalValKrw / Math.max(1, snap.fx), 2)} · 환율 ₩${Math.round(snap.fx).toLocaleString()}/$</div>
+
+      <div class="summary-kpi-grid">
+        <div class="summary-kpi-cell">
+          <div class="lbl">총 투자원금</div>
+          <div class="val sensitive-num">${fmtKrw(totalCostKrw)}</div>
+        </div>
+        <div class="summary-kpi-cell">
+          <div class="lbl">총 평가손익</div>
+          <div class="val ${pnlCls} sensitive-num">${pnlSign}${fmtKrw(Math.abs(pnlKrw))}</div>
+        </div>
+        <div class="summary-kpi-cell">
+          <div class="lbl">예상 월 배당 (세후)</div>
+          <div class="val text-green sensitive-num">${fmtKrw(monthlyDivKrw)}</div>
+        </div>
+        <div class="summary-kpi-cell">
+          <div class="lbl">보유 계좌 · 종목</div>
+          <div class="val">${accounts.length}계좌 · ${allSorted.length}종목</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="segmented" id="assetSummaryViewToggle" style="margin-bottom:10px;">
+      <button type="button" data-sum-tab="accounts" class="${assetSummaryTab === "accounts" ? "active" : ""}">계좌별 정리 (${accounts.length})</button>
+      <button type="button" data-sum-tab="holdings" class="${assetSummaryTab === "holdings" ? "active" : ""}">전체 종목 (${allSorted.length})</button>
+    </div>
+
+    ${assetSummaryTab === "accounts" ? accountsHtml : allItemsHtml}
+  `;
+
+  bodyEl.querySelectorAll("#assetSummaryViewToggle button").forEach((btn) => {
+    btn.onclick = () => {
+      assetSummaryTab = btn.dataset.sumTab;
+      renderAssetSummaryModalBody();
+    };
+  });
+}
+
+function openAssetSummaryModal() {
+  renderAssetSummaryModalBody();
+  openModalSheet(document.getElementById("assetSummaryModal"));
 }
 
 // ---------------------------------------------------------------------------
@@ -3437,6 +3777,33 @@ function bindEvents() {
     if (e.target === modal) closeModal();
   });
   attachSheetSwipeDismiss(modal, closeModal);
+
+  // Portfolio & Accounts Summary Modal (현황 확인)
+  const summaryModal = document.getElementById("assetSummaryModal");
+  const closeSummaryModal = () => closeModalSheet(summaryModal);
+  document.getElementById("openAssetSummaryBtn")?.addEventListener("click", openAssetSummaryModal);
+  document.getElementById("closeAssetSummaryBtn")?.addEventListener("click", closeSummaryModal);
+  summaryModal?.addEventListener("click", (e) => {
+    if (e.target === summaryModal) closeSummaryModal();
+  });
+  attachSheetSwipeDismiss(summaryModal, closeSummaryModal);
+  document.getElementById("copyAssetSummaryBtn")?.addEventListener("click", async () => {
+    const txt = buildAssetSummaryPlainText();
+    try {
+      await navigator.clipboard.writeText(txt);
+      showToast("계좌 · 종목 현황 요약을 클립보드에 복사했습니다");
+    } catch (_) {
+      const ta = document.createElement("textarea");
+      ta.value = txt;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (_) {}
+      ta.remove();
+      showToast("계좌 · 종목 현황 요약을 클립보드에 복사했습니다");
+    }
+  });
 
   const schdChartBtn = document.getElementById("openSchdChartBtn");
   if (schdChartBtn) schdChartBtn.addEventListener("click", () => openEtfDetail("SCHD", true));

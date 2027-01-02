@@ -5,6 +5,7 @@ import {
   saveLocalState,
   fmtKrw,
   fmtKrwCompact,
+  fmtUsd,
   showToast,
   openModalSheet,
   closeModalSheet,
@@ -483,19 +484,16 @@ export function renderGoals(allItems = null, opts = {}) {
       const remain = Math.max(0, tgt - effectiveCurManwon);
       const dday = calcDDayInfo(g.deadlineDate);
 
-      // Clean top amount display: for ongoing auto-invest (Hanwha IRP), show ONLY current total accumulated amount
+      // Clean top amount display: for ongoing accounts (e.g. Hanwha IRP), show current total accumulated amount cleanly
       const amountBlockHtml = isOngoing
         ? `
-          <div class="goal-subbox" style="margin-top:6px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-            <div>
-              <div style="font-size:12px; font-weight:700; color:var(--text-strong);">현재 총 적립액</div>
-              <div class="muted" style="font-size:11px; margin-top:2px;">
-                ${sched ? `매월 ${sched.dayOfMonth}일 +${sched.monthlyAddManwon}만 자동 누적` : "정기 자동 적립 계좌"}
-              </div>
+          <div class="goal-subbox goal-ongoing-box">
+            <div style="min-width:0;">
+              <div style="font-size:12.5px; font-weight:700; color:var(--text-strong); white-space:nowrap;">현재 총 적립액</div>
             </div>
-            <div style="text-align:right;">
-              <div style="font-size:20px; font-weight:800; color:var(--blue);" class="sensitive-num">${fmtManwon(effectiveCurManwon)}</div>
-              <button type="button" class="link-btn" data-goal-quick-amt="${g.id}" style="font-size:11px; margin-top:2px;">기존 적립액 수정</button>
+            <div style="text-align:right; flex-shrink:0;">
+              <div style="font-size:20px; font-weight:800; color:var(--blue); line-height:1.2;" class="sensitive-num">${fmtManwon(effectiveCurManwon)}</div>
+              <button type="button" class="link-btn" data-goal-quick-amt="${g.id}" style="font-size:11.5px; margin-top:3px; white-space:nowrap;">기존 적립액 수정</button>
             </div>
           </div>
         `
@@ -514,16 +512,16 @@ export function renderGoals(allItems = null, opts = {}) {
               <span class="muted sensitive-num" style="font-size:11px;">
                 ${remain > 0 ? `남은 납입 ${fmtManwon(remain)}` : "목표 납입 달성"}
               </span>
-              <div style="display:flex; gap:10px; align-items:center;">
-                <button type="button" class="link-btn" data-goal-add-amt="${g.id}" style="font-size:11.5px; font-weight:700;">+ 납입 추가</button>
-                <button type="button" class="link-btn" data-goal-quick-amt="${g.id}" style="font-size:11.5px; color:var(--muted);">납입액 수정</button>
+              <div style="display:flex; gap:10px; align-items:center; flex-shrink:0;">
+                <button type="button" class="link-btn" data-goal-add-amt="${g.id}" style="font-size:11.5px; font-weight:700; white-space:nowrap;">+ 납입 추가</button>
+                <button type="button" class="link-btn" data-goal-quick-amt="${g.id}" style="font-size:11.5px; color:var(--muted); white-space:nowrap;">납입액 수정</button>
               </div>
             </div>
             ${g.monthlyNote ? `<div class="muted" style="font-size:11px; margin-top:4px;">${escHtml(g.monthlyNote)}</div>` : ""}
           </div>
         `;
 
-      // Toss-style Linked Holdings List (per-stock Valuation + P&L amount & %)
+      // Toss-style Linked Holdings List (full untruncated name + qty + avg price + current price + valuation & P&L)
       let linkedStripHtml = "";
       if (linked && linked.items.length) {
         const totalGainKrw = linked.gainKrw || 0;
@@ -541,11 +539,28 @@ export function renderGoals(allItems = null, opts = {}) {
             const cls = pnl > 1 ? "text-green" : pnl < -1 ? "text-red" : "muted";
             const sgn = pnl > 0 ? "+" : pnl < 0 ? "-" : "";
             const title = it.displayTitle || it.ticker;
-            const avatarTxt = it.isKr ? title.slice(0, 2) : String(it.ticker || title).slice(0, 3);
-            const subLeft =
+            const qtyStr = `${Number(it.qty || 0).toLocaleString()}주`;
+            const avgStr =
               it.kind === "stock"
-                ? `${Number(it.qty || 0).toLocaleString()}주`
+                ? it.isKr
+                  ? it.avgKrw > 0
+                    ? `평단 ${fmtKrw(it.avgKrw)}`
+                    : "평단 미입력"
+                  : it.avgUsd > 0
+                  ? `평단 ${fmtUsd(it.avgUsd, 2)}`
+                  : "평단 미입력"
                 : `원금 ${fmtKrwCompact(cost)}`;
+            const curPxStr =
+              it.kind === "stock"
+                ? it.isKr
+                  ? it.priceKrw > 0
+                    ? `현재 ${fmtKrw(it.priceKrw)}`
+                    : ""
+                  : it.price > 0
+                  ? `현재 ${fmtUsd(it.price, 2)}`
+                  : ""
+                : "";
+            const subLine1 = it.kind === "stock" ? `${qtyStr} · ${avgStr}` : avgStr;
             const pnlLine = it.hasCost
               ? `<span class="${cls} sensitive-num">${sgn}${fmtKrw(Math.abs(pnl))} (${pctVal >= 0 ? "+" : ""}${pctVal.toFixed(1)}%)</span>`
               : `<span class="muted">평단 미입력</span>`;
@@ -571,18 +586,20 @@ export function renderGoals(allItems = null, opts = {}) {
 
             return `
               <div class="toss-hold-row" ${tapAttr} style="${tapAttr ? "cursor:pointer;" : ""}">
-                <div class="toss-hold-left">
-                  <div class="toss-avatar">${escHtml(avatarTxt)}</div>
-                  <div style="min-width:0;">
-                    <div class="toss-hold-name">${escHtml(title)}</div>
-                    <div class="toss-hold-sub">${subLeft}</div>
+                <div class="toss-hold-top">
+                  <div class="toss-hold-name">${escHtml(title)}</div>
+                  ${actionBtns}
+                </div>
+                <div class="toss-hold-bottom">
+                  <div class="toss-hold-meta">
+                    <div class="toss-hold-sub sensitive-num">${subLine1}</div>
+                    ${curPxStr ? `<div class="toss-hold-sub-muted sensitive-num">${curPxStr}</div>` : ""}
+                  </div>
+                  <div class="toss-hold-right">
+                    <div class="toss-hold-val sensitive-num">${fmtKrw(val)}</div>
+                    <div class="toss-hold-pnl">${pnlLine}</div>
                   </div>
                 </div>
-                <div class="toss-hold-right">
-                  <div class="toss-hold-val sensitive-num">${fmtKrw(val)}</div>
-                  <div class="toss-hold-pnl">${pnlLine}</div>
-                </div>
-                ${actionBtns}
               </div>
             `;
           })

@@ -12,7 +12,7 @@
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <link rel="stylesheet" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
-  <link rel="stylesheet" href="./styles.css?v=41" />
+  <link rel="stylesheet" href="./styles.css?v=42" />
 </head>
 <body>
   <div id="toast" class="toast"></div>
@@ -49,7 +49,7 @@
         <div class="card-title">
           <strong>총 보유 자산</strong>
           <div style="display:flex; align-items:center; gap:6px;">
-            <button id="exportReportBtn" class="secondary-btn" type="button" style="padding:4px 9px; font-size:11px;">리포트 이미지</button>
+            <button id="openAssetSummaryBtn" class="secondary-btn" type="button" style="padding:4px 10px; font-size:11.5px; font-weight:700; white-space:nowrap;">현황 확인</button>
             <span id="assetCountBadge" class="badge badge-10">0종목</span>
           </div>
         </div>
@@ -880,6 +880,18 @@
     </div>
   </div>
 
+  <!-- Portfolio & Accounts Summary Bottom Sheet Modal (현황 확인) -->
+  <div id="assetSummaryModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-sheet">
+      <div class="sheet-drag-zone"><div class="sheet-handle"></div></div>
+      <div id="assetSummaryBody"></div>
+      <div style="display:flex; gap:8px; margin-top:12px;">
+        <button id="copyAssetSummaryBtn" class="secondary-btn" style="flex:1; height:42px; font-weight:700;" type="button">요약 복사</button>
+        <button id="closeAssetSummaryBtn" class="primary-btn" style="flex:1; margin-top:0; height:42px;" type="button">닫기</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Settings & Sync Bottom Sheet Modal -->
   <div id="settingsModal" class="modal-backdrop" role="dialog" aria-modal="true">
     <div class="modal-sheet">
@@ -1033,6 +1045,6 @@
   </div>
 
   <script src="./lib/lightweight-charts.min.js?v=__APP_VERSION__"></script>
-  <script type="module" src="./js/app.js?v=41"></script>
+  <script type="module" src="./js/app.js?v=42"></script>
 </body>
 </html>

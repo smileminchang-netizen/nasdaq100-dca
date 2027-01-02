@@ -17,7 +17,6 @@ import {
   computePensionIsaBenefit,
   computeDividendSuite,
   computeFireGlidepath,
-  exportMonthlyReportCardPng,
 } from "./calculators.js?v=26";
 
 let ctx = null;
@@ -635,30 +634,6 @@ function renderFire() {
   `;
 }
 
-async function exportReport() {
-  if (!ctx) return;
-  const total = ctx.attr.currentValKrw || 1;
-  const top = [...ctx.allItems]
-    .sort((a, b) => b.valKrw - a.valKrw)
-    .slice(0, 5)
-    .map((it) => ({ label: it.displayTitle || it.ticker, pct: (it.valKrw / total) * 100 }));
-  const totalPct = ctx.attr.truePrincipalKrw > 0 ? (ctx.attr.unrealizedTrueKrw / ctx.attr.truePrincipalKrw) * 100 : 0;
-  const ok = await exportMonthlyReportCardPng({
-    totalValKrw: ctx.attr.currentValKrw,
-    lifetimeReturnKrw: ctx.attr.unrealizedTrueKrw,
-    lifetimeReturnPct: totalPct,
-    xirrPct: totalPct,
-    alphaVsVooPct: null,
-    monthlyDivKrw: ctx.divSuite ? ctx.divSuite.avgMonthlyNetKrw : 0,
-    xrayScore: ctx.xray.score,
-    xrayGrade: ctx.xray.grade,
-    topHoldings: top,
-    zenMode: !!state.zenMode,
-    darkMode: isDarkActive(),
-  });
-  showToast(ok ? "월간 리포트 카드 이미지를 저장했습니다" : "이미지 생성에 실패했습니다");
-}
-
 function bindOnce() {
   if (bound) return;
   bound = true;
@@ -706,7 +681,6 @@ function bindOnce() {
     if (p) p.value = "";
     renderAvgCalc(false);
   });
-  $("exportReportBtn")?.addEventListener("click", exportReport);
 
   document.body.addEventListener("click", (e) => {
     const mh = e.target.closest("[data-mh-yr]");
