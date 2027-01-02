@@ -394,11 +394,11 @@ export function renderGoals(allItems = null, opts = {}) {
   const isaRes = resolved.find((r) => r.g.taxCategory === "isa");
   const cgtRes = resolved.find((r) => r.g.taxCategory === "cgt");
 
-  // Hanwha IRP personal contribution this year (half of monthly 40만 = 20만/회)
+  // Hanwha IRP full contribution this year (100% of monthly 40만 = 연 480만 + 연금저축 420만 = 900만)
   const irpPersonalYtd = irpRes?.sched
-    ? irpRes.sched.ytdCount * (irpRes.sched.monthlyAddManwon * 0.5)
+    ? irpRes.sched.ytdCount * irpRes.sched.monthlyAddManwon
     : irpRes
-    ? Math.round(irpRes.effectiveCurManwon * 0.5)
+    ? irpRes.effectiveCurManwon
     : 0;
   const penCur = penRes ? Math.min(600, penRes.effectiveCurManwon) : 0;
   const taxCreditCur = Math.min(900, irpPersonalYtd + penCur);
