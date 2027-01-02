@@ -102,23 +102,29 @@ TRUSTED_US_SOURCE_ALIASES: Dict[str, str] = {
 
 _GNEWS_SITES_CORE = "site:reuters.com+OR+site:bloomberg.com+OR+site:wsj.com+OR+site:cnbc.com+OR+site:barrons.com+OR+site:marketwatch.com+OR+site:apnews.com+OR+site:ft.com+OR+site:nytimes.com"
 
-# Direct official US publisher RSS feeds (clean direct URLs) + US Google News site-filtered feeds
+# Direct official US publisher RSS feeds (pure markets/economy/tech) + US Google News site-filtered feeds
 NEWS_FEEDS: List[Tuple[str, str, Optional[str]]] = [
     # Direct official RSS feeds (preferred: direct publisher article links)
     ("macro", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=20910258", "CNBC"),
     ("market", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=10000664", "CNBC"),
     ("tech", "https://search.cnbc.com/rs/search/combinedcms/view.xml?partnerId=wrss01&id=19854910", "CNBC"),
-    ("market", "https://feeds.content.dowjones.io/public/rss/mw_topstories", "MarketWatch"),
+    ("market", "https://feeds.content.dowjones.io/public/rss/mw_marketpulse", "MarketWatch"),
     ("macro", "https://feeds.content.dowjones.io/public/rss/RSSMarketsMain", "WSJ"),
     ("tech", "https://feeds.content.dowjones.io/public/rss/RSSWSJD", "WSJ"),
     ("macro", "https://rss.nytimes.com/services/xml/rss/nyt/Economy.xml", "NYT"),
-    ("tech", "https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml", "NYT"),
     # US Google News RSS strictly filtered to top-tier US outlets (captures Reuters, Bloomberg, Barron's, AP, FT)
     ("macro", f"https://news.google.com/rss/search?q=(Federal+Reserve+OR+FOMC+OR+CPI+OR+inflation+OR+interest+rates)+({_GNEWS_SITES_CORE})&hl=en-US&gl=US&ceid=US:en", None),
     ("tech", f"https://news.google.com/rss/search?q=(Nasdaq+OR+Nvidia+OR+Apple+OR+Microsoft+OR+semiconductor+OR+AI+stocks)+({_GNEWS_SITES_CORE})&hl=en-US&gl=US&ceid=US:en", None),
     ("fx", f"https://news.google.com/rss/search?q=(Treasury+yield+OR+10-year+yield+OR+US+dollar+OR+bond+market+OR+tariffs)+({_GNEWS_SITES_CORE})&hl=en-US&gl=US&ceid=US:en", None),
     ("market", f"https://news.google.com/rss/search?q=(S%26P+500+OR+Wall+Street+OR+ETF+OR+dividend+OR+stock+market)+({_GNEWS_SITES_CORE})&hl=en-US&gl=US&ceid=US:en", None),
 ]
+
+_LIFESTYLE_FLUFF_RE = re.compile(
+    r"\b(my husband|my wife|my brother|my sister|my mother|my father|my parents|my son|my daughter|"
+    r"forever home|inheritance|dolly parton|divorce|wedding|dream .* job|how to land|dating|recipe|"
+    r"horoscope|celebrity|vacation|road trip|college kids)\b",
+    re.IGNORECASE,
+)
 
 
 def _http_get_text(url: str, timeout: int = 12) -> str:
@@ -444,6 +450,8 @@ def _fetch_rss_items(
 
             canonical_source = _match_trusted_us_source(source, source_url, link, forced_source)
             if not canonical_source:
+                continue
+            if _LIFESTYLE_FLUFF_RE.search(f"{title} {desc[:120]}"):
                 continue
 
             # Clean redundant title repeat in Google News description
