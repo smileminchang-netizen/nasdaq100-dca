@@ -203,15 +203,41 @@ export function renderBriefing(ctx = null) {
   }
 
   // ------------------------------------------------------------------
-  // Card 2: News Briefing (Reputable US Outlets + Safari Direct Open)
+  // Card 2: News Briefing (Reputable US Outlets -> Korean + Auto-Translated Safari)
   // ------------------------------------------------------------------
   const news = briefing?.news || [];
   const digest = briefing?.digest_3lines || [];
   const filteredNews = activeNewsCat === "all" ? news : news.filter((a) => a.category === activeNewsCat);
 
-  const toSafariLinkAttrs = (rawUrl) => {
+  const toKoreanTranslatedUrl = (rawUrl) => {
     const url = String(rawUrl || "").trim();
-    if (!/^https?:\/\//i.test(url)) return { href: url, extra: 'target="_blank" rel="noopener noreferrer"' };
+    if (!/^https?:\/\//i.test(url)) return url;
+    try {
+      const u = new URL(url);
+      const host = u.hostname.toLowerCase();
+      if (host.endsWith(".translate.goog") || host === "translate.google.com") return url;
+      // Google News redirect tokens cannot be proxied directly via hostname rewrite; use translate.google.com
+      if (host === "news.google.com" || host.endsWith(".news.google.com")) {
+        return `https://translate.google.com/translate?sl=en&tl=ko&hl=ko&u=${encodeURIComponent(url)}`;
+      }
+      // Direct publisher URL -> official Google Translate .translate.goog proxy (opens immediately in Korean)
+      const encodedHost = `${host.replace(/-/g, "--").replace(/\./g, "-")}.translate.goog`;
+      const out = new URL(`${u.protocol}//${encodedHost}${u.pathname}${u.search}${u.hash}`);
+      out.searchParams.set("_x_tr_sl", "en");
+      out.searchParams.set("_x_tr_tl", "ko");
+      out.searchParams.set("_x_tr_hl", "ko");
+      out.searchParams.set("_x_tr_pto", "wapp");
+      return out.toString();
+    } catch (_) {
+      return `https://translate.google.com/translate?sl=en&tl=ko&hl=ko&u=${encodeURIComponent(url)}`;
+    }
+  };
+
+  const toSafariLinkAttrs = (rawUrl) => {
+    const translatedUrl = toKoreanTranslatedUrl(rawUrl);
+    if (!/^https?:\/\//i.test(translatedUrl)) {
+      return { href: translatedUrl, extra: 'target="_blank" rel="noopener noreferrer"' };
+    }
     const ua = navigator.userAgent || "";
     const isIos =
       /iPad|iPhone|iPod/i.test(ua) ||
@@ -221,9 +247,9 @@ export function renderBriefing(ctx = null) {
       (typeof window.matchMedia === "function" && window.matchMedia("(display-mode: standalone)").matches);
     const isInApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line|WebView|wv/i.test(ua) || (isIos && !/Safari/i.test(ua));
     if (isIos && (isStandalone || isInApp)) {
-      return { href: `x-safari-${url}`, extra: 'rel="external"' };
+      return { href: `x-safari-${translatedUrl}`, extra: 'rel="external"' };
     }
-    return { href: url, extra: 'target="_blank" rel="noopener noreferrer"' };
+    return { href: translatedUrl, extra: 'target="_blank" rel="noopener noreferrer"' };
   };
 
   const catChips = Object.entries(CAT_LABEL)
@@ -236,8 +262,8 @@ export function renderBriefing(ctx = null) {
   const digestHtml = digest.length
     ? `<div class="bt-box" style="margin-bottom:10px; padding:10px 12px;">
          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
-           <strong style="font-size:12px; color:var(--text-strong);">오늘 시황 3줄 요약</strong>
-           <span class="badge ${briefing?.ai_powered ? "badge-15" : "badge-10"}" style="font-size:10px;">${briefing?.ai_powered ? "Gemini 요약" : "핵심 요약"}</span>
+           <strong style="font-size:12px; color:var(--text-strong);">오늘 미국 시황 3줄 요약</strong>
+           <span class="badge ${briefing?.ai_powered ? "badge-15" : "badge-10"}" style="font-size:10px;">${briefing?.ai_powered ? "Gemini 요약" : "한글 핵심 요약"}</span>
          </div>
          <ul style="margin:0; padding-left:16px; font-size:12px; color:var(--text); line-height:1.55;">
            ${digest.map((ln) => `<li>${esc(ln)}</li>`).join("")}
@@ -256,10 +282,9 @@ export function renderBriefing(ctx = null) {
                 <span class="etf-cat-pill" style="margin-left:0;">${CAT_LABEL[a.category] || "뉴스"}</span>
                 <strong style="font-size:11px; color:var(--text-strong);">${esc(a.source)}</strong>
               </div>
-              <span class="muted" style="font-size:10.5px; white-space:nowrap;">${a.published ? `${esc(a.published)} · ` : ""}Safari ↗</span>
+              <span class="muted" style="font-size:10.5px; white-space:nowrap;">${a.published ? `${esc(a.published)} · ` : ""}한글 Safari ↗</span>
             </div>
             <div class="news-title">${esc(a.title)}</div>
-            ${a.title_en ? `<div class="muted" style="font-size:10.5px; margin-top:2px; line-height:1.35;">${esc(a.title_en)}</div>` : ""}
             ${a.summary ? `<div class="news-summary">${esc(a.summary)}</div>` : ""}
           </a>`;
         })
@@ -269,7 +294,7 @@ export function renderBriefing(ctx = null) {
   newsEl.innerHTML = `
     <div class="card-title">
       <strong>미국 주요 언론 브리핑</strong>
-      <span class="muted" style="font-size:11px;">공신력 매체 선별 · ${news.length}건</span>
+      <span class="muted" style="font-size:11px;">한글 번역 요약 · ${news.length}건</span>
     </div>
     ${digestHtml}
     <div class="chip-row" style="margin-bottom:10px;">${catChips}</div>

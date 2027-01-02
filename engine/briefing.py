@@ -122,7 +122,17 @@ NEWS_FEEDS: List[Tuple[str, str, Optional[str]]] = [
 _LIFESTYLE_FLUFF_RE = re.compile(
     r"\b(my husband|my wife|my brother|my sister|my mother|my father|my parents|my son|my daughter|"
     r"forever home|inheritance|dolly parton|divorce|wedding|dream .* job|how to land|dating|recipe|"
-    r"horoscope|celebrity|vacation|road trip|college kids)\b",
+    r"horoscope|celebrity|vacation|road trip|college kids|prada|wikipedia edits|millennial governors|"
+    r"air taxis|tourists|somalia|humanlike rights)\b",
+    re.IGNORECASE,
+)
+
+_FINANCE_RELEVANCE_RE = re.compile(
+    r"\b(fed|federal reserve|fomc|cpi|pce|inflation|interest rate|rates|yield|treasury|bond|"
+    r"stock|stocks|s&p|nasdaq|dow|etf|dividend|nvidia|tesla|apple|microsoft|alphabet|google|"
+    r"amazon|meta|broadcom|semiconductor|chip|ai|bank|oil|gold|dollar|tariff|tariffs|earnings|"
+    r"wall street|market|markets|economy|economic|recession|gdp|jobs|payroll|ipo|repo|"
+    r"central bank|investor|investors|bull|bear|rally|selloff|sell-off|deliveries|revenue|profit)\b",
     re.IGNORECASE,
 )
 
@@ -423,6 +433,80 @@ def _match_trusted_us_source(
     return None
 
 
+def _has_korean(text: str) -> bool:
+    return bool(re.search(r"[가-힣]", text or ""))
+
+
+def _clean_complete_snippet(desc: str, max_len: int = 240) -> str:
+    """Trim English/Korean description cleanly at sentence or word boundary (never mid-word)."""
+    txt = re.sub(r"\s+", " ", (desc or "")).strip()
+    if len(txt) <= max_len:
+        return txt
+    cut = txt[:max_len]
+    # Prefer ending at a full sentence punctuation within the latter half
+    for punct in (". ", "! ", "? ", "다. ", "요. "):
+        idx = cut.rfind(punct)
+        if idx >= int(max_len * 0.45):
+            return cut[: idx + len(punct) - 1].strip()
+    # Otherwise cut cleanly at last whitespace
+    sp = cut.rfind(" ")
+    if sp >= int(max_len * 0.5):
+        return cut[:sp].rstrip(" ,;:-") + "…"
+    return cut.rstrip(" ,;:-") + "…"
+
+
+def _translate_en_to_ko_free(text: str, timeout: int = 10) -> str:
+    """Translate short English text to Korean using Google Translate's public endpoint (stdlib only)."""
+    clean = re.sub(r"\s+", " ", (text or "")).strip()
+    if not clean or _has_korean(clean):
+        return clean
+    url = (
+        "https://translate.googleapis.com/translate_a/single"
+        f"?client=gtx&sl=en&tl=ko&dt=t&q={urllib.parse.quote(clean[:500])}"
+    )
+    try:
+        raw = _http_get_text(url, timeout=timeout)
+        data = json.loads(raw)
+        if isinstance(data, list) and data and isinstance(data[0], list):
+            translated = "".join(
+                str(seg[0]) for seg in data[0] if isinstance(seg, list) and seg and seg[0]
+            ).strip()
+            translated = re.sub(r"\s+", " ", translated).strip()
+            if translated and _has_korean(translated):
+                return translated
+    except Exception:
+        pass
+    return clean
+
+
+def _translate_articles_fallback_ko(articles: List[Dict]) -> None:
+    """Ensure every article has a Korean title and clean Korean 1-line summary even without GEMINI_API_KEY."""
+    if not articles:
+        return
+
+    def _translate_one(a: Dict) -> None:
+        title_en = a.get("title_en") or a.get("title") or ""
+        if not _has_korean(a.get("title") or "") and title_en:
+            ko_title = _translate_en_to_ko_free(title_en)
+            if _has_korean(ko_title):
+                a["title"] = ko_title
+
+        raw_snip = a.get("snippet") or a.get("summary") or ""
+        if raw_snip and not _has_korean(a.get("summary") or ""):
+            ko_sum = _translate_en_to_ko_free(raw_snip)
+            if _has_korean(ko_sum):
+                # Drop redundant summary if it merely repeats the translated headline
+                norm_t = re.sub(r"[^0-9a-zA-Z가-힣]", "", a["title"])[:18]
+                norm_s = re.sub(r"[^0-9a-zA-Z가-힣]", "", ko_sum)[:18]
+                if norm_t and norm_s and norm_t == norm_s and len(ko_sum) <= len(a["title"]) + 15:
+                    a["summary"] = ""
+                else:
+                    a["summary"] = _clean_complete_snippet(ko_sum, 110)
+
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        list(pool.map(_translate_one, articles))
+
+
 def _fetch_rss_items(
     category: str, url: str, forced_source: Optional[str] = None, limit: int = 10
 ) -> List[Dict]:
@@ -430,7 +514,7 @@ def _fetch_rss_items(
     try:
         xml_text = _http_get_text(url, timeout=12)
         root = ET.fromstring(xml_text)
-        for el in root.findall(".//item")[: limit * 2]:
+        for el in root.findall(".//item")[: limit * 3]:
             raw_title = _strip_html(el.findtext("title") or "")
             link = (el.findtext("link") or "").strip()
             pub_raw = (el.findtext("pubDate") or "").strip()
@@ -451,7 +535,7 @@ def _fetch_rss_items(
             canonical_source = _match_trusted_us_source(source, source_url, link, forced_source)
             if not canonical_source:
                 continue
-            if _LIFESTYLE_FLUFF_RE.search(f"{title} {desc[:120]}"):
+            if _LIFESTYLE_FLUFF_RE.search(f"{title} {desc[:160]}"):
                 continue
 
             # Clean redundant title repeat in Google News description
@@ -475,6 +559,8 @@ def _fetch_rss_items(
 
             if title and link and link.startswith(("http://", "https://")):
                 is_direct = "news.google.com" not in _extract_host(link)
+                clean_snip = _clean_complete_snippet(desc, 220) if len(desc) > 20 else ""
+                is_fin = bool(_FINANCE_RELEVANCE_RE.search(f"{title} {clean_snip}"))
                 items.append(
                     {
                         "category": category,
@@ -484,9 +570,10 @@ def _fetch_rss_items(
                         "published": pub_iso,
                         "ts": pub_ts,
                         "is_direct": is_direct,
+                        "is_fin": is_fin,
                         "link": link,
-                        "snippet": desc[:180],
-                        "summary": desc[:120] if len(desc) > 20 else "",
+                        "snippet": clean_snip,
+                        "summary": _clean_complete_snippet(clean_snip, 110) if clean_snip else "",
                     }
                 )
                 if len(items) >= limit:
@@ -564,13 +651,12 @@ def _summarize_news_with_gemini(articles: List[Dict], guardrails: List[Dict]) ->
 def fetch_and_summarize_news(guardrails: List[Dict], limit: int = 18) -> Dict:
     raw_items: List[Dict] = []
     with ThreadPoolExecutor(max_workers=6) as pool:
-        futs = [pool.submit(_fetch_rss_items, cat, url, forced, 8) for cat, url, forced in NEWS_FEEDS]
+        futs = [pool.submit(_fetch_rss_items, cat, url, forced, 10) for cat, url, forced in NEWS_FEEDS]
         for fut in as_completed(futs):
             raw_items.extend(fut.result())
 
-    # Prefer direct publisher links over Google News redirects when timestamps are close, and sort newest first
-    raw_items.sort(key=lambda x: (1 if x.get("is_direct") else 0, x.get("ts", 0)), reverse=True)
-    # Re-sort primarily by recency while preserving direct-link preference during dedup
+    # Prefer financial relevance + direct publisher links during deduplication
+    raw_items.sort(key=lambda x: (1 if x.get("is_fin") else 0, 1 if x.get("is_direct") else 0, x.get("ts", 0)), reverse=True)
     dedup_pool: Dict[str, Dict] = {}
     for it in raw_items:
         norm = re.sub(r"[^0-9a-zA-Z]", "", it["title"])[:28].lower()
@@ -582,7 +668,11 @@ def fetch_and_summarize_news(guardrails: List[Dict], limit: int = 18) -> Dict:
         elif it.get("is_direct") and not prev.get("is_direct"):
             dedup_pool[norm] = it
 
-    unique_items = sorted(dedup_pool.values(), key=lambda x: x.get("ts", 0), reverse=True)
+    unique_items = sorted(
+        dedup_pool.values(),
+        key=lambda x: (1 if x.get("is_fin") else 0, x.get("ts", 0)),
+        reverse=True,
+    )
 
     # Ensure balanced coverage across all 4 categories (macro, tech, fx, market)
     selected: List[Dict] = []
@@ -605,11 +695,21 @@ def fetch_and_summarize_news(guardrails: List[Dict], limit: int = 18) -> Dict:
     deduped = selected[:limit]
 
     digest_3lines, ai_powered = _summarize_news_with_gemini(deduped, guardrails)
+
+    # Guarantee Korean headlines & clean summaries even when GEMINI_API_KEY is not configured
+    _translate_articles_fallback_ko(deduped)
+
     if not digest_3lines:
-        # Clean factual fallback digest when GEMINI_API_KEY is not set
-        digest_3lines = [
-            f"{g['title']} {g['badge']} ({g['metric']})" for g in guardrails[:3]
-        ]
+        cat_ko = {"macro": "금리·연준", "tech": "나스닥·AI", "fx": "환율·채권", "market": "증시"}
+        picks: List[str] = []
+        used_cats = set()
+        for a in deduped:
+            if a["category"] not in used_cats and _has_korean(a.get("title") or ""):
+                used_cats.add(a["category"])
+                picks.append(f"[{cat_ko.get(a['category'], '시황')}] {a['source']} — {a['title']}")
+                if len(picks) >= 3:
+                    break
+        digest_3lines = picks or [f"{g['title']} {g['badge']} ({g['metric']})" for g in guardrails[:3]]
 
     # Remove internal sort keys before serializing
     clean_articles = [
